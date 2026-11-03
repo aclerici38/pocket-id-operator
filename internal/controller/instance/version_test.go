@@ -11,7 +11,7 @@ import (
 // The two gates must not both fire on the same version, and must leave a non-empty
 // supported range between them.
 func TestVersionBoundsAreConsistent(t *testing.T) {
-	for _, version := range []string{"2.13.0", "2.14.0", "2.99.99", "3.0.0", "4.0.0"} {
+	for _, version := range []string{"2.19.2", "3.0.0", "3.99.99", "4.0.0", "5.0.0"} {
 		if common.IsBelowMinimumVersion(version) && common.IsUnsupportedVersion(version) {
 			t.Errorf("version %q is both below the minimum and unsupported", version)
 		}
