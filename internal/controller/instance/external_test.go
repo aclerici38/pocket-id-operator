@@ -98,7 +98,7 @@ func TestReconcileExternal_Reachable(t *testing.T) {
 	ctx := context.Background()
 	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"currentVersion":"2.14.0"}`))
+		_, _ = w.Write([]byte(`{"currentVersion":"3.0.0"}`))
 	}))
 	srv.Start()
 
@@ -120,8 +120,8 @@ func TestReconcileExternal_Reachable(t *testing.T) {
 	if cond.Reason != "Ready" {
 		t.Errorf("reason: got %q, want %q", cond.Reason, "Ready")
 	}
-	if got.Status.Version != "2.14.0" {
-		t.Errorf("version: got %q, want %q", got.Status.Version, "2.14.0")
+	if got.Status.Version != "3.0.0" {
+		t.Errorf("version: got %q, want %q", got.Status.Version, "3.0.0")
 	}
 	if got.Status.StaticAPIKeySecretName != "" {
 		t.Errorf("StaticAPIKeySecretName should be cleared for external instances, got %q", got.Status.StaticAPIKeySecretName)
@@ -233,7 +233,7 @@ func TestReconcile_ExternalBuiltInAPICondition(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch req.URL.Path {
 		case "/api/version/current":
-			_, _ = w.Write([]byte(`{"currentVersion":"2.14.0"}`))
+			_, _ = w.Write([]byte(`{"currentVersion":"3.0.0"}`))
 		case "/api/admin/apis/" + pocketid.BuiltInAPIID:
 			_, _ = w.Write([]byte(`{"permissions":[{"id":"p1","key":"users:read"}]}`))
 		default:

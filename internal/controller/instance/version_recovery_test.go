@@ -99,7 +99,7 @@ func TestReconcile_AppliesImageBeforeHaltingOnOldVersion(t *testing.T) {
 	const newImage = "ghcr.io/pocket-id/pocket-id:v3.0.0"
 
 	inst := managedInstance(newImage)
-	r := newManagedReconciler(t, inst, "2.13.0")
+	r := newManagedReconciler(t, inst, "2.19.2")
 
 	if !runReconcile(t, r, inst) {
 		t.Error("expected the operator to halt on an unsupported version")
@@ -122,7 +122,7 @@ func TestReconcile_NoHaltOnceVersionIsSupported(t *testing.T) {
 	ctx := context.Background()
 
 	inst := managedInstance("ghcr.io/pocket-id/pocket-id:v3.0.0")
-	r := newManagedReconciler(t, inst, "2.14.0")
+	r := newManagedReconciler(t, inst, "3.0.0")
 
 	reconcileWith := func(replicas, updated int32, want string) {
 		t.Helper()
@@ -145,16 +145,16 @@ func TestReconcile_NoHaltOnceVersionIsSupported(t *testing.T) {
 		}
 	}
 
-	reconcileWith(1, 1, "2.14.0")
+	reconcileWith(1, 1, "3.0.0")
 	reconcileWith(2, 1, "")
-	reconcileWith(1, 1, "2.14.0")
+	reconcileWith(1, 1, "3.0.0")
 }
 
 // External instances have no operator-managed workload, so the halt is the whole story:
 // the user must upgrade pocket-id out of band. Recorded so the asymmetry is deliberate.
 func TestReconcileExternal_HaltsOnOldVersionWithNoWorkloadToPatch(t *testing.T) {
 	ctx := context.Background()
-	srv := versionServer(t, "2.13.0")
+	srv := versionServer(t, "2.19.2")
 
 	halted := 0
 	inst := newExternalInstance(srv.URL)
@@ -174,8 +174,8 @@ func TestReconcileExternal_HaltsOnOldVersionWithNoWorkloadToPatch(t *testing.T) 
 	if err := r.Get(ctx, client.ObjectKeyFromObject(inst), got); err != nil {
 		t.Fatalf("get instance: %v", err)
 	}
-	if got.Status.Version != "2.13.0" {
-		t.Errorf("status.version = %q, want %q", got.Status.Version, "2.13.0")
+	if got.Status.Version != "2.19.2" {
+		t.Errorf("status.version = %q, want %q", got.Status.Version, "2.19.2")
 	}
 }
 
@@ -205,8 +205,8 @@ func TestReconcile_NoAPIWriteBeforeHaltingOnUnsupportedVersion(t *testing.T) {
 		wantHalt  bool
 		wantWrite bool
 	}{
-		{version: "2.13.0", wantHalt: true},
-		{version: "2.14.0", wantWrite: true}, // proves the test would see the write
+		{version: "2.19.2", wantHalt: true},
+		{version: "3.0.0", wantWrite: true}, // proves the test would see the write
 	} {
 		t.Run("managed "+tc.version, func(t *testing.T) {
 			inst := managedInstance(DefaultPocketIDImage)
