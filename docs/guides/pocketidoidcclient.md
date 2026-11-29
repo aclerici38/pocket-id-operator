@@ -189,6 +189,8 @@ spec:
     name: orders
 ```
 
+See examples for [selecting a policy](../examples/pocketidclaimmappingpolicy.md#selecting-a-policy-from-a-client).
+
 `status.claimMappingPolicyID` reports the policy Pocket-ID assigned, and is empty while the client uses the default policy. Metadata document clients can be given a policy too, but Pocket-ID never lets them request custom scopes.
 
 ## Client ID Metadata Documents

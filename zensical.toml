@@ -24,6 +24,8 @@ nav = [
     "examples/pocketiduser.md",
     "examples/pocketidusergroup.md",
     "examples/pocketidoidcclient.md",
+    "examples/pocketidcustomscope.md",
+    "examples/pocketidclaimmappingpolicy.md",
   ] },
   { "API Reference" = [
     "reference/pocketidinstance.md",

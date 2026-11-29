@@ -24,15 +24,15 @@ spec:
 
 Each mapping takes its value from a `user_field` (`id`, `email`, `email_verified`, `first_name`, `last_name`, `display_name`, `full_name`, `username`, `locale`, `picture`, `groups`), a `custom_claim` (`*` passes every custom claim through), or a `static` value. It's released when the client requests any of its `scopes`, which are built-in scopes or the keys of [custom scopes](pocketidcustomscope.md), in the tokens it targets.
 
-See [the claim mapping policy reference](../reference/pocketidclaimmappingpolicy.md) for full documentation on each available field.
+See [the claim mapping policy reference](../reference/pocketidclaimmappingpolicy.md) for full documentation on each available field. For common configurations see [the examples](../examples/pocketidclaimmappingpolicy.md).
 
 ## Built-in Claims
 
-The built-in policy holds Pocket-ID's standard claims, and a policy replaces it entirely for its clients. With `spec.inheritBuiltIn: true`, the operator writes the built-in mappings into the policy alongside `spec.claimMappings`, so a client keeps the standard claims and gets the policy's own. A mapping in `spec.claimMappings` replaces the built-in mapping with the same `claimName`. The built-in mappings are re-read on every reconcile, so the policy follows changes to them in Pocket-ID upgrades.
+The built-in policy holds Pocket-ID's standard claims, and a policy replaces it entirely for its clients. With `spec.inheritBuiltIn: true`, the operator writes the built-in mappings into the policy alongside `spec.claimMappings`, so a client keeps the standard claims and gets the policy's own. A mapping in `spec.claimMappings` replaces the built-in mapping with the same `claimName`. The built-in mappings are re-read on every reconcile, so the policy follows changes to them in Pocket-ID upgrades. See examples for [adding a claim](../examples/pocketidclaimmappingpolicy.md#standard-claims-plus-one-more) and [replacing a built-in one](../examples/pocketidclaimmappingpolicy.md#replace-a-built-in-claim).
 
 ## Default Policy
 
-`spec.isDefault: true` makes the policy the default for every client without one of its own. At most one policy per instance may set it: when two do, both report `Ready=False` with reason `DefaultConflict`, and neither is written until one is unset. A policy that doesn't set it removes the flag from itself, and when no policy is the default, the built-in policy is.
+`spec.isDefault: true` makes the policy the default for every client without one of its own. At most one policy per instance may set it: when two do, both report `Ready=False` with reason `DefaultConflict`, and neither is written until one is unset. A policy that doesn't set it removes the flag from itself, and when no policy is the default, the built-in policy is. See [example](../examples/pocketidclaimmappingpolicy.md#instance-default-policy).
 
 ## Deletion
 
