@@ -99,8 +99,8 @@ spec:
             httpGet:
               path: /readyz
               port: 8081
-            initialDelaySeconds: 5
-            periodSeconds: 10
+            initialDelaySeconds: 0
+            periodSeconds: 5
           resources:
             {{- if .Values.operator.resources }}
             {{- toYaml .Values.operator.resources | nindent 12 }}
