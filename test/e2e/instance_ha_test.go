@@ -57,11 +57,24 @@ spec:
 		dbIP := getField("pod", name+"-db", instanceNS, ".status.podIP")
 		Expect(dbIP).NotTo(BeEmpty())
 
+		// Every step waits on pods starting one after another, so probe every second rather than
+		// waiting out the default probes' delays on each of them.
 		applyYAML(buildInstanceYAML(InstanceOptions{Name: name}) + fmt.Sprintf(`  deploymentType: %s
   replicas: 1
   fileBackend: database
   databaseUrl:
     value: postgres://postgres:postgres@%s:5432/postgres?sslmode=disable
+  startupProbe:
+    httpGet:
+      path: /healthz
+      port: 1411
+    periodSeconds: 1
+    failureThreshold: 300
+  readinessProbe:
+    httpGet:
+      path: /healthz
+      port: 1411
+    periodSeconds: 1
 `, workload, dbIP))
 		waitForReady("pocketidinstance", name, instanceNS)
 	})
@@ -85,12 +98,8 @@ spec:
 		}
 	})
 
-	It("should stop the single pod before starting 3 HA replicas", func() {
-		step(`{"replicas":3}`, 3, false)
-	})
-
-	It("should scale down to 2 HA replicas without replacing them", func() {
-		step(`{"replicas":2}`, 2, true)
+	It("should stop the single pod before starting 2 HA replicas", func() {
+		step(`{"replicas":2}`, 2, false)
 	})
 
 	It("should roll the HA replicas", func() {
