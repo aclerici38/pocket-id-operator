@@ -3,6 +3,7 @@ package pocketid
 import (
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/aclerici38/pocket-id-go-client/v3/client"
 )
@@ -82,7 +83,8 @@ func IsRateLimitedError(err error) bool {
 }
 
 // IsReservedKeyError reports a scope or permission key Pocket-ID rejects because a built-in
-// scope, a custom scope or an API permission already claims it.
+// scope, a custom scope or an API permission already claims it. The same code on another
+// field, such as an API resource reserved for the built-in API, is a different conflict.
 func IsReservedKeyError(err error) bool {
 	apiErr := AsAPIError(err)
 	if apiErr == nil || apiErr.Code != client.CodeValidationFailed {
@@ -91,7 +93,8 @@ func IsReservedKeyError(err error) bool {
 	fields, _ := apiErr.Details["fields"].([]any)
 	return slices.ContainsFunc(fields, func(field any) bool {
 		entry, _ := field.(map[string]any)
-		return entry["code"] == "reserved"
+		name, _ := entry["field"].(string)
+		return entry["code"] == "reserved" && (name == "key" || strings.HasSuffix(name, ".key"))
 	})
 }
 
