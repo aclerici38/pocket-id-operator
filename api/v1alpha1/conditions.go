@@ -44,3 +44,13 @@ func (i *PocketIDInstance) GetConditions() *[]metav1.Condition {
 func (a *PocketIDAPI) GetConditions() *[]metav1.Condition {
 	return &a.Status.Conditions
 }
+
+// GetConditions returns a pointer to the Conditions slice for PocketIDCustomScope
+func (s *PocketIDCustomScope) GetConditions() *[]metav1.Condition {
+	return &s.Status.Conditions
+}
+
+// GetConditions returns a pointer to the Conditions slice for PocketIDClaimMappingPolicy
+func (p *PocketIDClaimMappingPolicy) GetConditions() *[]metav1.Condition {
+	return &p.Status.Conditions
+}

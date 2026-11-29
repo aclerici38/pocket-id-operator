@@ -59,6 +59,8 @@ rules:
   - pocketid.internal
   resources:
   - pocketidapis
+  - pocketidclaimmappingpolicies
+  - pocketidcustomscopes
   - pocketidinstances
   - pocketidoidcclients
   - pocketidusergroups
@@ -75,6 +77,8 @@ rules:
   - pocketid.internal
   resources:
   - pocketidapis/finalizers
+  - pocketidclaimmappingpolicies/finalizers
+  - pocketidcustomscopes/finalizers
   - pocketidinstances/finalizers
   - pocketidoidcclients/finalizers
   - pocketidusergroups/finalizers
@@ -85,6 +89,8 @@ rules:
   - pocketid.internal
   resources:
   - pocketidapis/status
+  - pocketidclaimmappingpolicies/status
+  - pocketidcustomscopes/status
   - pocketidinstances/status
   - pocketidoidcclients/status
   - pocketidusergroups/status

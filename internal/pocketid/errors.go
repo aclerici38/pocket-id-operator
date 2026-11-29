@@ -80,3 +80,24 @@ func IsAlreadyExistsError(err error) bool {
 func IsRateLimitedError(err error) bool {
 	return classify(err, []client.Code{client.CodeRateLimited}, http.StatusTooManyRequests)
 }
+
+// IsReservedKeyError reports a scope or permission key Pocket-ID rejects because a built-in
+// scope, a custom scope or an API permission already claims it.
+func IsReservedKeyError(err error) bool {
+	apiErr := AsAPIError(err)
+	if apiErr == nil || apiErr.Code != client.CodeValidationFailed {
+		return false
+	}
+	fields, _ := apiErr.Details["fields"].([]any)
+	return slices.ContainsFunc(fields, func(field any) bool {
+		entry, _ := field.(map[string]any)
+		return entry["code"] == "reserved"
+	})
+}
+
+// IsClaimMappingPolicyNotFoundError reports a client write Pocket-ID rejects because the claim
+// mapping policy it names is gone, which must not be mistaken for the client being gone.
+func IsClaimMappingPolicyNotFoundError(err error) bool {
+	apiErr := AsAPIError(err)
+	return apiErr != nil && apiErr.Code == client.CodeNotFound && apiErr.Details["resource"] == "Claim mapping policy"
+}

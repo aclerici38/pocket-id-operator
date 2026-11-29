@@ -30,20 +30,22 @@ import (
 const fieldOwner = client.FieldOwner("pocket-id-e2e")
 
 var resourceGVK = map[string]schema.GroupVersionKind{
-	"pocketiduser":       {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDUser"},
-	"pocketidusergroup":  {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDUserGroup"},
-	"pocketidoidcclient": {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDOIDCClient"},
-	"pocketidapi":        {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDAPI"},
-	"pocketidinstance":   {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDInstance"},
-	"secret":             {Version: "v1", Kind: "Secret"},
-	"pod":                {Version: "v1", Kind: "Pod"},
-	"service":            {Version: "v1", Kind: "Service"},
-	"pvc":                {Version: "v1", Kind: "PersistentVolumeClaim"},
-	"configmap":          {Version: "v1", Kind: "ConfigMap"},
-	"deployment":         {Group: "apps", Version: "v1", Kind: "Deployment"},
-	"statefulset":        {Group: "apps", Version: "v1", Kind: "StatefulSet"},
-	"httproute":          {Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"},
-	"crd":                {Group: "apiextensions.k8s.io", Version: "v1", Kind: "CustomResourceDefinition"},
+	"pocketiduser":               {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDUser"},
+	"pocketidusergroup":          {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDUserGroup"},
+	"pocketidoidcclient":         {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDOIDCClient"},
+	"pocketidapi":                {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDAPI"},
+	"pocketidcustomscope":        {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDCustomScope"},
+	"pocketidclaimmappingpolicy": {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDClaimMappingPolicy"},
+	"pocketidinstance":           {Group: "pocketid.internal", Version: "v1alpha1", Kind: "PocketIDInstance"},
+	"secret":                     {Version: "v1", Kind: "Secret"},
+	"pod":                        {Version: "v1", Kind: "Pod"},
+	"service":                    {Version: "v1", Kind: "Service"},
+	"pvc":                        {Version: "v1", Kind: "PersistentVolumeClaim"},
+	"configmap":                  {Version: "v1", Kind: "ConfigMap"},
+	"deployment":                 {Group: "apps", Version: "v1", Kind: "Deployment"},
+	"statefulset":                {Group: "apps", Version: "v1", Kind: "StatefulSet"},
+	"httproute":                  {Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"},
+	"crd":                        {Group: "apiextensions.k8s.io", Version: "v1", Kind: "CustomResourceDefinition"},
 }
 
 // newObjectFor returns an empty object addressed at the given resource name.

@@ -51,6 +51,10 @@ func resourceKind(obj client.Object) string {
 		return "PocketIDInstance"
 	case *pocketidv1alpha1.PocketIDAPI:
 		return "PocketIDAPI"
+	case *pocketidv1alpha1.PocketIDCustomScope:
+		return "PocketIDCustomScope"
+	case *pocketidv1alpha1.PocketIDClaimMappingPolicy:
+		return "PocketIDClaimMappingPolicy"
 	default:
 		return obj.GetObjectKind().GroupVersionKind().Kind
 	}

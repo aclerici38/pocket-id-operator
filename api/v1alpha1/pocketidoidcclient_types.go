@@ -79,6 +79,36 @@ type NamespacedAPIReference struct {
 	Namespace string `json:"namespace,omitempty"`
 }
 
+// NamespacedClaimMappingPolicyReference selects a Pocket-ID claim mapping policy, either by the PocketIDClaimMappingPolicy CR that manages it or, for policies managed outside this cluster, by its name or ID in Pocket-ID.
+// +kubebuilder:validation:XValidation:rule="(has(self.name) ? 1 : 0) + (has(self.policyName) ? 1 : 0) + (has(self.policyID) ? 1 : 0) == 1",message="exactly one of name, policyName, or policyID must be set"
+// +kubebuilder:validation:XValidation:rule="!has(self.namespace) || has(self.name)",message="namespace may only be set together with name"
+type NamespacedClaimMappingPolicyReference struct {
+	// Name is the name of the PocketIDClaimMappingPolicy CR.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +optional
+	Name string `json:"name,omitempty"`
+
+	// Namespace is the namespace of the PocketIDClaimMappingPolicy CR.
+	// Defaults to the referencing resource's namespace.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
+
+	// PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=255
+	// +optional
+	PolicyName string `json:"policyName,omitempty"`
+
+	// PolicyID is the Pocket-ID ID of an existing claim mapping policy, for policies not managed by a PocketIDClaimMappingPolicy in this cluster.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=64
+	// +optional
+	PolicyID string `json:"policyID,omitempty"`
+}
+
 // OIDCClientAPIAccess grants a client scoped permissions on a referenced PocketIDAPI, or on the built-in Pocket ID API.
 // Permissions are referenced by their key and the operator resolves them to Pocket-ID permission IDs.
 // The access flags grant a flow that selects no permissions, so setting one to false alongside a permission list is rejected rather than silently ignoring the list.
@@ -407,6 +437,10 @@ type PocketIDOIDCClientSpec struct {
 	// +kubebuilder:validation:MaxItems=100
 	// +optional
 	APIAccess []OIDCClientAPIAccess `json:"apiAccess,omitempty"`
+
+	// ClaimMappingPolicyRef selects the claim mapping policy that releases this client's claims, either a PocketIDClaimMappingPolicy CR or an existing Pocket-ID policy by name or ID. When unset, the client uses the instance's default policy.
+	// +optional
+	ClaimMappingPolicyRef *NamespacedClaimMappingPolicyReference `json:"claimMappingPolicyRef,omitempty"`
 
 	// Secret defines how OIDC client credentials should be stored in a Kubernetes Secret.
 	// +optional

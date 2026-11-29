@@ -4,6 +4,8 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"net/http"
+	"slices"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -203,4 +205,76 @@ func lookupUserGroupByID(ctx context.Context, lookup *pocketid.Client, id string
 	}
 
 	return group.ID, nil
+}
+
+// ClaimMappingPolicyRef returns the PocketIDClaimMappingPolicy CR the OIDC client references, if any.
+func ClaimMappingPolicyRef(oidcClient *pocketidv1alpha1.PocketIDOIDCClient) (client.ObjectKey, bool) {
+	ref := oidcClient.Spec.ClaimMappingPolicyRef
+	if ref == nil || ref.Name == "" {
+		return client.ObjectKey{}, false
+	}
+	namespace := ref.Namespace
+	if namespace == "" {
+		namespace = oidcClient.Namespace
+	}
+	return client.ObjectKey{Namespace: namespace, Name: ref.Name}, true
+}
+
+// ResolveClaimMappingPolicyID returns the Pocket-ID ID of the policy the OIDC client references,
+// or "" for the instance's default policy. A policyID is passed through as is: Pocket-ID rejects
+// an unknown one on the client write.
+func ResolveClaimMappingPolicyID(ctx context.Context, c client.Client, lookup *pocketid.Client, oidcClient *pocketidv1alpha1.PocketIDOIDCClient) (string, error) {
+	ref := oidcClient.Spec.ClaimMappingPolicyRef
+	switch {
+	case ref == nil:
+		return "", nil
+	case ref.PolicyID != "":
+		return ref.PolicyID, nil
+	case ref.PolicyName != "":
+		ids, err := ClaimMappingPolicyIDsNamed(ctx, lookup, ref.PolicyName)
+		if err != nil {
+			return "", err
+		}
+		if len(ids) != 1 {
+			return "", fmt.Errorf("%d claim mapping policies are named %q, expected exactly one", len(ids), ref.PolicyName)
+		}
+		return ids[0], nil
+	}
+
+	key, _ := ClaimMappingPolicyRef(oidcClient)
+	policy := &pocketidv1alpha1.PocketIDClaimMappingPolicy{}
+	if err := c.Get(ctx, key, policy); err != nil {
+		return "", fmt.Errorf("get claim mapping policy %s: %w", key.Name, err)
+	}
+	if !IsResourceReady(policy.Status.Conditions) || policy.Status.PolicyID == "" {
+		return "", fmt.Errorf("claim mapping policy %s is not ready", key.Name)
+	}
+	return policy.Status.PolicyID, nil
+}
+
+// ClaimMappingPolicyIDsNamed returns the IDs of the Pocket-ID claim mapping policies named
+// exactly name, which needn't be unique. The search is server-side and paginated.
+func ClaimMappingPolicyIDsNamed(ctx context.Context, lookup *pocketid.Client, name string) ([]string, error) {
+	var ids []string
+	for policy, err := range pid.All[pid.OIDCClaimMappingPolicyMetadataDto](func(page int) (*http.Response, error) {
+		return lookup.ListOIDCClaimMappingPolicies(ctx, &pid.ListOIDCClaimMappingPoliciesParams{Search: &name, PaginationPage: &page})
+	}) {
+		if err != nil {
+			return nil, fmt.Errorf("list claim mapping policies matching %q: %w", name, err)
+		}
+		if policy.Name == name {
+			ids = append(ids, policy.ID)
+		}
+	}
+	return ids, nil
+}
+
+// ClaimMappingPolicyScopes returns every scope key the policy releases claims with.
+func ClaimMappingPolicyScopes(policy *pocketidv1alpha1.PocketIDClaimMappingPolicy) []string {
+	var keys []string
+	for _, mapping := range policy.Spec.ClaimMappings {
+		keys = append(keys, mapping.Scopes...)
+	}
+	slices.Sort(keys)
+	return slices.Compact(keys)
 }

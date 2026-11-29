@@ -24,6 +24,12 @@ const (
 
 	// OIDCClientAPIAccessIndexKey is the index key for OIDC clients that reference a PocketIDAPI
 	OIDCClientAPIAccessIndexKey = "pocketidoidcclient.apiAccess"
+
+	// OIDCClientClaimMappingPolicyIndexKey is the index key for OIDC clients that reference a PocketIDClaimMappingPolicy
+	OIDCClientClaimMappingPolicyIndexKey = "pocketidoidcclient.claimMappingPolicy"
+
+	// ClaimMappingPolicyScopeIndexKey is the index key for the scope keys a PocketIDClaimMappingPolicy releases claims with
+	ClaimMappingPolicyScopeIndexKey = "pocketidclaimmappingpolicy.scope"
 )
 
 var (

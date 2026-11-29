@@ -120,6 +120,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusergroups,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis,verbs=get;list;watch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidclaimmappingpolicies,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core,resources=configmaps,verbs=get
 
@@ -201,7 +202,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	current, err := r.pushOIDCClientState(ctx, oidcClient, apiClient)
 	if err != nil {
-		if pocketid.IsNotFoundError(err) {
+		if pocketid.IsNotFoundError(err) && !pocketid.IsClaimMappingPolicyNotFoundError(err) {
 			log.Info("OIDC client was deleted externally, will recreate", "clientID", oidcClient.Status.ClientID)
 			metrics.ExternalDeletions.WithLabelValues("PocketIDOIDCClient").Inc()
 			if err := r.clearClientStatus(ctx, oidcClient); err != nil {
@@ -489,6 +490,11 @@ func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocket
 		return pid.OIDCClientWithAllowedUserGroupsDto{}, err
 	}
 
+	policyID, err := helpers.ResolveClaimMappingPolicyID(ctx, r.Client, apiClient, oidcClient)
+	if err != nil {
+		return pid.OIDCClientWithAllowedUserGroupsDto{}, err
+	}
+
 	// Pocket-ID clears groups when a PATCH leaves the client unrestricted. Write the
 	// desired groups before enabling restriction so allowed users stay signed in.
 	// For an already restricted client, skip a matching groups write because even
@@ -496,6 +502,8 @@ func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocket
 	id := pid.OIDCClientID(oidcClient.Status.ClientID)
 	restricted := len(groupIDs) > 0
 	patch := oidcClientPatch(oidcClient, restricted, identities)
+	// An unset ref sends "", which moves the client to the default policy.
+	patch.ClaimMappingPolicyID = &policyID
 	if restricted {
 		patch.IsGroupRestricted = nil
 	}
@@ -1943,6 +1951,23 @@ func (r *Reconciler) requestsForAPI(ctx context.Context, obj client.Object) []re
 	return requests
 }
 
+// requestsForClaimMappingPolicy enqueues the OIDC clients that reference the given policy.
+func (r *Reconciler) requestsForClaimMappingPolicy(ctx context.Context, obj client.Object) []reconcile.Request {
+	clients := &pocketidinternalv1alpha1.PocketIDOIDCClientList{}
+	if err := r.List(ctx, clients, client.MatchingFields{
+		common.OIDCClientClaimMappingPolicyIndexKey: client.ObjectKeyFromObject(obj).String(),
+	}); err != nil {
+		logf.FromContext(ctx).Error(err, "Failed to list OIDC clients for claim mapping policy", "policy", client.ObjectKeyFromObject(obj))
+		return nil
+	}
+
+	requests := make([]reconcile.Request, 0, len(clients.Items))
+	for i := range clients.Items {
+		requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&clients.Items[i])})
+	}
+	return requests
+}
+
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	ctx := context.Background()
@@ -1998,6 +2023,15 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return err
 	}
 
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &pocketidinternalv1alpha1.PocketIDOIDCClient{}, common.OIDCClientClaimMappingPolicyIndexKey, func(raw client.Object) []string {
+		if ref, ok := helpers.ClaimMappingPolicyRef(raw.(*pocketidinternalv1alpha1.PocketIDOIDCClient)); ok {
+			return []string{ref.String()}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, builder.WithPredicates(oidcClientPredicate())).
 		Watches(
@@ -2012,6 +2046,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDAPI{},
 			handler.EnqueueRequestsFromMapFunc(r.requestsForAPI),
+		).
+		// Unfiltered for the same reason: clients resolve their policy from its status.policyID.
+		Watches(
+			&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{},
+			handler.EnqueueRequestsFromMapFunc(r.requestsForClaimMappingPolicy),
 		).
 		Named("pocketidoidcclient").
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).

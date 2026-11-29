@@ -43,6 +43,7 @@ PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient
 | [`federatedIdentities`](#pocketidoidcclientspecfederatedidentities) | []object |  |  | FederatedIdentities configures JWT assertion identities. |
 | [`allowedUserGroups`](#pocketidoidcclientspecallowedusergroups) | []object |  |  | AllowedUserGroups restricts access to the listed user groups.<br />Each entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID. |
 | [`apiAccess`](#pocketidoidcclientspecapiaccess) | []object |  |  | APIAccess grants this client permission to request scoped access on the referenced PocketIDAPIs or the built-in Pocket ID API. The operator owns all of the client's grants: access granted outside the operator is revoked.<br />_MaxItems: 100_ |
+| [`claimMappingPolicyRef`](#pocketidoidcclientspecclaimmappingpolicyref) | object |  |  | ClaimMappingPolicyRef selects the claim mapping policy that releases this client's claims, either a PocketIDClaimMappingPolicy CR or an existing Pocket-ID policy by name or ID. When unset, the client uses the instance's default policy. |
 | [`secret`](#pocketidoidcclientspecsecret) | object |  |  | Secret defines how OIDC client credentials should be stored in a Kubernetes Secret. |
 | [`scim`](#pocketidoidcclientspecscim) | object |  |  | SCIM configures SCIM provisioning for this OIDC client. The operator syncs users and groups to the endpoint every reconcile, and the client is only Ready once the sync succeeds. |
 | [`clientSecretRotation`](#pocketidoidcclientspecclientsecretrotation) | object |  |  | ClientSecretRotation configures automatic, scheduled regeneration of the client secret.<br />When unset the secret is only regenerated on create/adopt, on self-heal, or when the regenerate-client-secret annotation is set. |
@@ -159,6 +160,24 @@ NamespacedAPIReference references a PocketIDAPI by name and namespace.
 | --- | --- | --- | --- | --- |
 | `name` | string | yes |  | Name is the name of the PocketIDAPI CR. |
 | `namespace` | string |  |  | Namespace is the namespace of the PocketIDAPI CR.<br />Defaults to the referencing resource's namespace. |
+
+## `PocketIDOIDCClient.spec.claimMappingPolicyRef`
+
+<sup>[↩ PocketIDOIDCClient.spec](#pocketidoidcclientspec)</sup>
+
+NamespacedClaimMappingPolicyReference selects a Pocket-ID claim mapping policy, either by the PocketIDClaimMappingPolicy CR that manages it or, for policies managed outside this cluster, by its name or ID in Pocket-ID.
+
+**Validation rules:**
+
+- exactly one of name, policyName, or policyID must be set
+- namespace may only be set together with name
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string |  |  | Name is the name of the PocketIDClaimMappingPolicy CR.<br />_MaxLength: 253_<br />_MinLength: 1_ |
+| `namespace` | string |  |  | Namespace is the namespace of the PocketIDClaimMappingPolicy CR.<br />Defaults to the referencing resource's namespace.<br />_MaxLength: 63_<br />_MinLength: 1_ |
+| `policyName` | string |  |  | PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy.<br />_MaxLength: 255_<br />_MinLength: 1_ |
+| `policyID` | string |  |  | PolicyID is the Pocket-ID ID of an existing claim mapping policy, for policies not managed by a PocketIDClaimMappingPolicy in this cluster.<br />_MaxLength: 64_<br />_MinLength: 1_ |
 
 ## `PocketIDOIDCClient.spec.secret`
 

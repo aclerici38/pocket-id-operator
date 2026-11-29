@@ -211,6 +211,72 @@
           "spec": {}
         }
       }
+    },
+    "customScopes": {
+      "type": "array",
+      "description": "List of PocketIDCustomScope custom resources to create",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the PocketIDCustomScope resource"
+          },
+          "labels": {
+            "type": "object",
+            "description": "Additional labels for the PocketIDCustomScope resource",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "annotations": {
+            "type": "object",
+            "description": "Additional annotations for the PocketIDCustomScope resource",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "spec": {}
+        }
+      }
+    },
+    "claimMappingPolicies": {
+      "type": "array",
+      "description": "List of PocketIDClaimMappingPolicy custom resources to create",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the PocketIDClaimMappingPolicy resource"
+          },
+          "labels": {
+            "type": "object",
+            "description": "Additional labels for the PocketIDClaimMappingPolicy resource",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "annotations": {
+            "type": "object",
+            "description": "Additional annotations for the PocketIDClaimMappingPolicy resource",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "spec": {}
+        }
+      }
     }
   }
 }

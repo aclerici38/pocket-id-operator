@@ -207,6 +207,62 @@
             "null"
           ]
         },
+        "claimMappingPolicyRef": {
+          "additionalProperties": false,
+          "description": "ClaimMappingPolicyRef selects the claim mapping policy that releases this client's claims, either a PocketIDClaimMappingPolicy CR or an existing Pocket-ID policy by name or ID. When unset, the client uses the instance's default policy.",
+          "properties": {
+            "name": {
+              "description": "Name is the name of the PocketIDClaimMappingPolicy CR.",
+              "maxLength": 253,
+              "minLength": 1,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "namespace": {
+              "description": "Namespace is the namespace of the PocketIDClaimMappingPolicy CR.\nDefaults to the referencing resource's namespace.",
+              "maxLength": 63,
+              "minLength": 1,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "policyID": {
+              "description": "PolicyID is the Pocket-ID ID of an existing claim mapping policy, for policies not managed by a PocketIDClaimMappingPolicy in this cluster.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "policyName": {
+              "description": "PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy.",
+              "maxLength": 255,
+              "minLength": 1,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "exactly one of name, policyName, or policyID must be set",
+              "rule": "(has(self.name) ? 1 : 0) + (has(self.policyName) ? 1 : 0) + (has(self.policyID) ? 1 : 0) == 1"
+            },
+            {
+              "message": "namespace may only be set together with name",
+              "rule": "!has(self.namespace) || has(self.name)"
+            }
+          ]
+        },
         "clientID": {
           "description": "ClientID is the optional OIDC client ID to use instead of a generated one. The Client ID is immutable and cannot be changed once the oidc client is created.\nAn https:// URL marks the client as an OAuth Client ID Metadata Document (CIMD) client, which the operator adopts but never creates and only partially manages.",
           "maxLength": 512,

@@ -37,6 +37,8 @@ var (
 			&PocketIDUserGroup{}, &PocketIDUserGroupList{},
 			&PocketIDOIDCClient{}, &PocketIDOIDCClientList{},
 			&PocketIDAPI{}, &PocketIDAPIList{},
+			&PocketIDCustomScope{}, &PocketIDCustomScopeList{},
+			&PocketIDClaimMappingPolicy{}, &PocketIDClaimMappingPolicyList{},
 		)
 		metav1.AddToGroupVersion(s, GroupVersion)
 		return nil

@@ -24,7 +24,9 @@ jq --slurpfile instance dist/schemas/pocketidinstance_v1alpha1.json \
   --slurpfile usergroup dist/schemas/pocketidusergroup_v1alpha1.json \
   --slurpfile oidcclient dist/schemas/pocketidoidcclient_v1alpha1.json \
   --slurpfile api dist/schemas/pocketidapi_v1alpha1.json \
-  '.properties.instance.then.properties.spec = $instance[0].properties.spec | .properties.users.items.properties.spec = $user[0].properties.spec | .properties.userGroups.items.properties.spec = $usergroup[0].properties.spec | .properties.oidcClients.items.properties.spec = $oidcclient[0].properties.spec | .properties.apis.items.properties.spec = $api[0].properties.spec' \
+  --slurpfile customscope dist/schemas/pocketidcustomscope_v1alpha1.json \
+  --slurpfile claimmappingpolicy dist/schemas/pocketidclaimmappingpolicy_v1alpha1.json \
+  '.properties.instance.then.properties.spec = $instance[0].properties.spec | .properties.users.items.properties.spec = $user[0].properties.spec | .properties.userGroups.items.properties.spec = $usergroup[0].properties.spec | .properties.oidcClients.items.properties.spec = $oidcclient[0].properties.spec | .properties.apis.items.properties.spec = $api[0].properties.spec | .properties.customScopes.items.properties.spec = $customscope[0].properties.spec | .properties.claimMappingPolicies.items.properties.spec = $claimmappingpolicy[0].properties.spec' \
   charts/pocket-id-instance/values.schema.skeleton.json > charts/pocket-id-instance/values.schema.json
 
 jq --slurpfile subchart charts/pocket-id-instance/values.schema.json \

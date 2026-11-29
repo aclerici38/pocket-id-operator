@@ -173,6 +173,24 @@ See examples for a [machine-to-machine token with External Secrets](../examples/
 
 Clients registered through a [Client ID Metadata Document](#client-id-metadata-documents) often have no custom resource to grant from, so access can instead be granted to every such client at the API with [`spec.cimdAccess`](pocketidapi.md#granting-metadata-document-clients), or for the built-in API with the `PocketIDInstance`'s `spec.builtInAPI.cimdPermissions`.
 
+## Claim Mapping Policy
+
+`spec.claimMappingPolicyRef` selects the policy that releases the client's claims, and with them the [custom scopes](pocketidcustomscope.md) the client may request. When it's unset, the client uses the instance's default policy, and a policy picked in the UI is removed.
+
+Set exactly one of:
+
+- `name` (and optionally `namespace`): a [`PocketIDClaimMappingPolicy`](pocketidclaimmappingpolicy.md), whose deletion is blocked while the client references it.
+- `policyName`: an existing Pocket-ID policy, such as one another operator manages. It must match exactly one policy, and `Built-in Policy` pins the client to the built-in policy.
+- `policyID`: an existing Pocket-ID policy by ID.
+
+```yaml
+spec:
+  claimMappingPolicyRef:
+    name: orders
+```
+
+Metadata document clients can be given a policy too, but Pocket-ID never lets them request custom scopes.
+
 ## Client ID Metadata Documents
 
 A `cimd` client is created by Pocket-ID from an OAuth Client ID Metadata Document that the app publishes at an https URL, rather than being provisioned ahead of time. Enable the feature with [`spec.cimdUrlAllowlist`](../reference/pocketidinstance.md#pocketidinstancespec) on the instance. To manage one with the operator, set `spec.clientID` to the metadata document URL. `status.clientType` reports `standard` or `cimd`. See [example](../examples/pocketidoidcclient.md#client-id-metadata-document-client).
