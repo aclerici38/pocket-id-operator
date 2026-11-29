@@ -15,11 +15,13 @@ import (
 )
 
 // Each workload type gets its own container, instance and database, so the two run in parallel.
-var _ = Describe("PocketIDInstance High Availability with a Deployment", Ordered, func() {
+// They're the suite's longest containers, so they're scheduled first: started last, either would
+// keep the suite running on its own.
+var _ = Describe("PocketIDInstance High Availability with a Deployment", Ordered, SpecPriority(1), func() {
 	describeHA("Deployment")
 })
 
-var _ = Describe("PocketIDInstance High Availability with a StatefulSet", Ordered, func() {
+var _ = Describe("PocketIDInstance High Availability with a StatefulSet", Ordered, SpecPriority(1), func() {
 	describeHA("StatefulSet")
 })
 

@@ -115,8 +115,9 @@ var _ = Describe("PocketIDInstance", Ordered, func() {
 	})
 })
 
-// Tests that require creating additional instances - must run serially
-var _ = Describe("PocketIDInstance Multi-Instance Features", Ordered, func() {
+// Each spec brings up an instance of its own, which every resource it makes names explicitly,
+// so they run in parallel with each other and with the specs on the shared instance.
+var _ = Describe("PocketIDInstance Multi-Instance Features", func() {
 	Context("Instance Selector", func() {
 		It("should reconcile a labeled instance with a matching user selector", func() {
 			const selectorUser = "selector-test-user"
