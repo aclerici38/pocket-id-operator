@@ -121,6 +121,10 @@ func TestE2E(t *testing.T) {
 	RunSpecs(t, "Pocket-ID Operator E2E Suite")
 }
 
+// settleWindow is how long a spec watches for drift to show a resource settled: about 5
+// resyncs at the operator's e2e RESYNC_INTERVAL of 2s, while a push-read-push loop shows on the first.
+const settleWindow = 10 * time.Second
+
 var _ = SynchronizedBeforeSuite(func() []byte {
 	// This runs only on process 1
 	var err error

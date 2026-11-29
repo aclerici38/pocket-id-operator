@@ -381,7 +381,7 @@ var _ = Describe("PocketIDAPI CIMD Access", Ordered, func() {
 
 		By("letting several reconciles pass and confirming the state stopped moving")
 		before := getFromPocketID("/api/admin/apis/" + apiID)
-		time.Sleep(30 * time.Second)
+		time.Sleep(settleWindow)
 		after := getFromPocketID("/api/admin/apis/" + apiID)
 		Expect(after).To(Equal(before),
 			"an API with cimdAccess false and marked permissions must reach a stable state")
@@ -493,7 +493,7 @@ var _ = Describe("PocketIDAPI Scopeless Client Grant", Ordered, func() {
 	// Pocket-ID stores differently from the request would show up as a changing grant.
 	It("should settle on a stable grant", func() {
 		before := getFromPocketID("/api/admin/api-access/" + clientID + "/apis")
-		time.Sleep(30 * time.Second)
+		time.Sleep(settleWindow)
 		after := getFromPocketID("/api/admin/api-access/" + clientID + "/apis")
 		Expect(after).To(Equal(before), "a scopeless grant must reach a stable state")
 		waitForReady("pocketidoidcclient", clientName, userNS)

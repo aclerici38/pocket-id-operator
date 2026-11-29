@@ -115,7 +115,7 @@ var _ = Describe("Client ID Metadata Documents", Ordered, func() {
 		It("settles instead of drifting", func() {
 			By("recording the current state and letting several reconciles pass")
 			before := getOIDCClientFromPocketID(encodeCIMDClientID(cimdMetadataURL))
-			time.Sleep(30 * time.Second)
+			time.Sleep(settleWindow)
 			after := getOIDCClientFromPocketID(encodeCIMDClientID(cimdMetadataURL))
 
 			Expect(after).To(Equal(before), "a managed CIMD client must reach a stable state")
