@@ -206,17 +206,25 @@ func (r *Reconciler) reconcileFinalizers(ctx context.Context, scope *pocketidint
 	})
 }
 
+// isScopeReferencedByPolicy reports whether a policy for the scope's instance releases claims
+// with its key. Keys are per instance, so policies for other instances don't count, and a scope
+// whose instance can't be selected can't be deleted from Pocket-ID, so it has nothing to protect.
 func (r *Reconciler) isScopeReferencedByPolicy(ctx context.Context, scope *pocketidinternalv1alpha1.PocketIDCustomScope) (bool, error) {
-	return common.IsReferencedByList(
-		ctx,
-		r.Client,
-		common.ClaimMappingPolicyScopeIndexKey,
-		scope.Spec.Key,
-		&pocketidinternalv1alpha1.PocketIDClaimMappingPolicyList{},
-		func(item client.Object) bool {
-			return slices.Contains(helpers.ClaimMappingPolicyScopes(item.(*pocketidinternalv1alpha1.PocketIDClaimMappingPolicy)), scope.Spec.Key)
-		},
-	)
+	instance, err := common.SelectInstance(ctx, r.Client, scope.Spec.InstanceSelector)
+	if err != nil {
+		return false, nil
+	}
+
+	policies := &pocketidinternalv1alpha1.PocketIDClaimMappingPolicyList{}
+	if err := r.List(ctx, policies, client.MatchingFields{common.ClaimMappingPolicyScopeIndexKey: scope.Spec.Key}); err != nil {
+		return false, err
+	}
+	for i := range policies.Items {
+		if common.SelectsInstance(ctx, r.Client, policies.Items[i].Spec.InstanceSelector, instance) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinternalv1alpha1.PocketIDCustomScope) (ctrl.Result, error) {

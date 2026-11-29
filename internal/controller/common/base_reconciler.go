@@ -327,6 +327,12 @@ func IsReferencedByList(
 	return false, nil
 }
 
+// SelectsInstance reports whether selector selects instance.
+func SelectsInstance(ctx context.Context, c client.Client, selector *metav1.LabelSelector, instance *pocketidv1alpha1.PocketIDInstance) bool {
+	selected, err := SelectInstance(ctx, c, selector)
+	return err == nil && selected.UID == instance.UID
+}
+
 // InstanceReady checks if a PocketIDInstance has the Ready condition set to True
 func InstanceReady(instance *pocketidv1alpha1.PocketIDInstance) bool {
 	for _, cond := range instance.Status.Conditions {

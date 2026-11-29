@@ -174,8 +174,7 @@ func (r *Reconciler) checkDefaultConflict(ctx context.Context, policy *pocketidi
 		if other.UID == policy.UID || !other.Spec.IsDefault || !other.DeletionTimestamp.IsZero() {
 			continue
 		}
-		otherInstance, err := common.SelectInstance(ctx, r.Client, other.Spec.InstanceSelector)
-		if err == nil && otherInstance.UID == instance.UID {
+		if common.SelectsInstance(ctx, r.Client, other.Spec.InstanceSelector, instance) {
 			conflicts = append(conflicts, client.ObjectKeyFromObject(other).String())
 		}
 	}
