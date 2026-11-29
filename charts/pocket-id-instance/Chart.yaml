@@ -48,3 +48,18 @@ annotations:
       name: pocketidoidcclients.pocketid.internal
       displayName: PocketID OIDC Client
       description: Manages an OIDC client in a Pocket ID instance
+    - kind: PocketIDAPI
+      version: v1alpha1
+      name: pocketidapis.pocketid.internal
+      displayName: PocketID API
+      description: Manages an API and its permissions in a Pocket ID instance
+    - kind: PocketIDCustomScope
+      version: v1alpha1
+      name: pocketidcustomscopes.pocketid.internal
+      displayName: PocketID Custom Scope
+      description: Manages a custom OIDC scope in a Pocket ID instance
+    - kind: PocketIDClaimMappingPolicy
+      version: v1alpha1
+      name: pocketidclaimmappingpolicies.pocketid.internal
+      displayName: PocketID Claim Mapping Policy
+      description: Manages a claim mapping policy in a Pocket ID instance

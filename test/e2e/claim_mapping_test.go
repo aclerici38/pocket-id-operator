@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"net/url"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -157,5 +158,75 @@ var _ = Describe("PocketIDClaimMappingPolicy default", Serial, Ordered, func() {
 		deleteObject("pocketidclaimmappingpolicy", first, userNS)
 		waitForResourceDeleted("pocketidclaimmappingpolicy", first, userNS)
 		Expect(getFromPocketID("/api/admin/oidc/claim-mapping-policies/" + pocketid.BuiltInClaimMappingPolicyID)).To(ContainSubstring(`"isDefault":true`))
+	})
+})
+
+var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy External Deletion Recovery", Ordered, func() {
+	const (
+		scopeName  = "external-delete-scope"
+		policyName = "external-delete-policy"
+	)
+
+	It("should recreate the scope and the policy after external deletion from Pocket-ID", func() {
+		createCustomScopeAndWaitReady(CustomScopeOptions{Name: scopeName, Key: "claims:ext-delete"})
+		createClaimMappingPolicyAndWaitReady(ClaimMappingPolicyOptions{Name: policyName, InheritBuiltIn: true})
+		originalScopeID := waitForStatusFieldNotEmpty("pocketidcustomscope", scopeName, userNS, ".status.scopeID")
+		originalPolicyID := waitForStatusFieldNotEmpty("pocketidclaimmappingpolicy", policyName, userNS, ".status.policyID")
+
+		By("deleting both directly from Pocket-ID")
+		deleteFromPocketID("/api/admin/oidc/custom-scopes/" + originalScopeID)
+		deleteFromPocketID("/api/admin/oidc/claim-mapping-policies/" + originalPolicyID)
+
+		By("waiting for the operator to detect the deletions and recreate both with new IDs")
+		Eventually(func(g Gomega) {
+			scopeID := getField("pocketidcustomscope", scopeName, userNS, ".status.scopeID")
+			g.Expect(scopeID).NotTo(BeEmpty())
+			g.Expect(scopeID).NotTo(Equal(originalScopeID), "scope should have a new ID after recreation")
+			policyID := getField("pocketidclaimmappingpolicy", policyName, userNS, ".status.policyID")
+			g.Expect(policyID).NotTo(BeEmpty())
+			g.Expect(policyID).NotTo(Equal(originalPolicyID), "policy should have a new ID after recreation")
+		}).Should(Succeed())
+		waitForReady("pocketidcustomscope", scopeName, userNS)
+		waitForReady("pocketidclaimmappingpolicy", policyName, userNS)
+	})
+
+	cleanupAfterAll(func() {
+		_ = deleteObjectAndWait("pocketidclaimmappingpolicy", policyName, userNS, time.Minute)
+		_ = deleteObjectAndWait("pocketidcustomscope", scopeName, userNS, time.Minute)
+	})
+})
+
+var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy Adoption", Ordered, func() {
+	const (
+		scopeName  = "adopt-scope"
+		scopeKey   = "claims:adopt"
+		policyName = "adopt-policy"
+	)
+
+	It("should adopt a pre-existing scope matched by key and take ownership", func() {
+		existingID := createCustomScopeInPocketID(scopeKey, "Pre-created description")
+
+		createCustomScopeAndWaitReady(CustomScopeOptions{Name: scopeName, Key: scopeKey, Description: "Adopted description"})
+		waitForStatusField("pocketidcustomscope", scopeName, userNS, ".status.scopeID", existingID)
+		Expect(getFromPocketID("/api/admin/oidc/custom-scopes?search=" + url.QueryEscape(scopeKey))).To(ContainSubstring("Adopted description"))
+	})
+
+	It("should adopt a pre-existing policy matched by name and own its full mapping list", func() {
+		existingID := createClaimMappingPolicyInPocketID(policyName, "profile")
+
+		createClaimMappingPolicyAndWaitReady(ClaimMappingPolicyOptions{
+			Name:          policyName,
+			ClaimMappings: []ClaimMappingOption{{ClaimName: "adopted_claim", SourceType: "static", SourceValue: "yes", Scopes: []string{"profile"}}},
+		})
+		waitForStatusField("pocketidclaimmappingpolicy", policyName, userNS, ".status.policyID", existingID)
+
+		body := getFromPocketID("/api/admin/oidc/claim-mapping-policies/" + existingID)
+		Expect(body).To(ContainSubstring("adopted_claim"))
+		Expect(body).NotTo(ContainSubstring("ui_claim"), "the mapping made outside the operator should be removed")
+	})
+
+	cleanupAfterAll(func() {
+		_ = deleteObjectAndWait("pocketidclaimmappingpolicy", policyName, userNS, time.Minute)
+		_ = deleteObjectAndWait("pocketidcustomscope", scopeName, userNS, time.Minute)
 	})
 })

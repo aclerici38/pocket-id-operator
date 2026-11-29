@@ -40,7 +40,9 @@ import (
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	pocketidapi "github.com/aclerici38/pocket-id-operator/internal/controller/api"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/claimmappingpolicy"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/customscope"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/instance"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/oidcclient"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/user"
@@ -156,6 +158,22 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	err = (&pocketidapi.Reconciler{
+		Client:         k8sManager.GetClient(),
+		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
+		APIReader:      k8sManager.GetAPIReader(),
+		Scheme:         k8sManager.GetScheme(),
+	}).SetupWithManager(k8sManager)
+	Expect(err).NotTo(HaveOccurred())
+
+	err = (&customscope.Reconciler{
+		Client:         k8sManager.GetClient(),
+		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
+		APIReader:      k8sManager.GetAPIReader(),
+		Scheme:         k8sManager.GetScheme(),
+	}).SetupWithManager(k8sManager)
+	Expect(err).NotTo(HaveOccurred())
+
+	err = (&claimmappingpolicy.Reconciler{
 		Client:         k8sManager.GetClient(),
 		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
 		APIReader:      k8sManager.GetAPIReader(),

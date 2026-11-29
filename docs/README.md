@@ -6,7 +6,7 @@ See the guides, examples, and API reference for more in-depth documentation how 
 If installing Pocket-ID for the first time with this operator the procedure should be straightforward. The only difference in features are with the `PocketIDUser` custom resources, when a user is created through the operator a one-time passcode will be generated and stored in the status of the custom resource for 60 minutes.
 
 # Migrating from an existing setup
-This operator will only try to manage the resources present in k8s, not the Pocket-ID instance as a whole. In addition each resource created will adopt any existing resource in pocket-id if there's a match. This allows users, user groups, oidc clients, and APIs to be migrated to custom resources gradually (or not at all) with no data loss.
+This operator will only try to manage the resources present in k8s, not the Pocket-ID instance as a whole. In addition each resource created will adopt any existing resource in pocket-id if there's a match. This allows users, user groups, oidc clients, APIs, custom scopes, and claim mapping policies to be migrated to custom resources gradually (or not at all) with no data loss.
 
 *IMPORTANT*: Once the operator takes control of a resource its state will be continuously synced into pocket-id, so ensure any migrated custom resource contains the proper spec to prevent data loss.
 
@@ -32,6 +32,14 @@ On creation a PocketIDOIDCClient is matched to an existing OIDC client by `spec.
 
 On creation a PocketIDAPI is matched to an existing API in pocket-id by `spec.resource`, its permanent and immutable audience identifier. See [PocketIDAPI](guides/pocketidapi.md) for more details.
 
+**PocketIDCustomScope**
+
+On creation a PocketIDCustomScope is matched to an existing custom scope in pocket-id by `spec.key`, which is unique and immutable. See [PocketIDCustomScope](guides/pocketidcustomscope.md) for more details.
+
+**PocketIDClaimMappingPolicy**
+
+On creation a PocketIDClaimMappingPolicy is matched to an existing policy by `spec.name`, falling back to the resource's name. Pocket-ID doesn't require unique policy names, so a name several policies share is an error rather than a guess. See [PocketIDClaimMappingPolicy](guides/pocketidclaimmappingpolicy.md) for more details.
+
 
 # JSON Schemas
 
@@ -53,6 +61,8 @@ Add to the top of any YAML file:
 | PocketIDUserGroup | `pocketidusergroup_v1alpha1.json` |
 | PocketIDOIDCClient | `pocketidoidcclient_v1alpha1.json` |
 | PocketIDAPI | `pocketidapi_v1alpha1.json` |
+| PocketIDCustomScope | `pocketidcustomscope_v1alpha1.json` |
+| PocketIDClaimMappingPolicy | `pocketidclaimmappingpolicy_v1alpha1.json` |
 | Helm values (operator chart) | `charts/pocket-id-operator/values.schema.json` |
 | Helm values (instance chart) | `charts/pocket-id-instance/values.schema.json` |
 | FluxCD HelmRelease (operator chart) | `helmrelease_v2_pocket-id-operator.json` |

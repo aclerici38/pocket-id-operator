@@ -34,7 +34,7 @@ pocketid.internal/instance: {{ include "pocket-id-instance.instanceName" . }}
 
 {{/*
 Common recommended labels applied to every rendered resource.
-Call with a context dict: {"root": $, "component": "<instance|user|usergroup|oidcclient>"}.
+Call with a context dict: {"root": $, "component": "<instance|user|usergroup|oidcclient|api|custom-scope|claim-mapping-policy>"}.
 
 app.kubernetes.io/name is intentionally NOT emitted here: it is hardcoded to
 "pocket-id" as a literal in each template so the value stays stable across

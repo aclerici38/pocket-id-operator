@@ -198,3 +198,32 @@ pocket-id-instance:
     #     pkceEnabled: true
     #     allowedUserGroups:
     #       - name: admins
+
+  # apis are PocketIDAPI resources.
+  apis: []
+    # - name: orders-api
+    #   spec:
+    #     resource: https://orders.example.com
+    #     permissions:
+    #       - key: read:orders
+    #         name: Read orders
+    #       - key: write:orders
+    #         name: Write orders
+
+  # customScopes are PocketIDCustomScope resources.
+  customScopes: []
+    # - name: read-orders
+    #   spec:
+    #     key: read:orders
+    #     description: Read your orders
+
+  # claimMappingPolicies are PocketIDClaimMappingPolicy resources.
+  claimMappingPolicies: []
+    # - name: orders
+    #   spec:
+    #     claimMappings:
+    #       - claimName: order_limit
+    #         sourceType: custom_claim
+    #         sourceValue: order_limit
+    #         scopes: [read:orders]
+    #         idToken: true

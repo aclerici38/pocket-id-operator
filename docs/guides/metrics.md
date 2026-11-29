@@ -117,7 +117,7 @@ Counts changes the operator made in Pocket-ID. An increment means the operator a
 
 | Label | Values |
 | --- | --- |
-| `kind` | `PocketIDUser`, `PocketIDUserGroup`, `PocketIDOIDCClient`, `PocketIDAPI` |
+| `kind` | `PocketIDUser`, `PocketIDUserGroup`, `PocketIDOIDCClient`, `PocketIDAPI`, `PocketIDCustomScope`, `PocketIDClaimMappingPolicy` |
 | `operation` | `created`, `adopted`, `deleted` |
 
 - **`created`**: the resource did not exist in Pocket-ID and was created.
@@ -132,7 +132,7 @@ Current readiness of each custom resource: `1` when the `Ready` condition is `Tr
 
 | Label | Values |
 | --- | --- |
-| `kind` | `PocketIDInstance`, `PocketIDUser`, `PocketIDUserGroup`, `PocketIDOIDCClient`, `PocketIDAPI` |
+| `kind` | `PocketIDInstance`, `PocketIDUser`, `PocketIDUserGroup`, `PocketIDOIDCClient`, `PocketIDAPI`, `PocketIDCustomScope`, `PocketIDClaimMappingPolicy` |
 | `namespace` | Namespace of the resource |
 | `name` | Name of the resource |
 
@@ -144,7 +144,7 @@ Counts resources deleted from Pocket-ID **outside** the operator, e.g. in the Po
 
 | Label | Values |
 | --- | --- |
-| `kind` | `PocketIDUser`, `PocketIDUserGroup`, `PocketIDOIDCClient`, `PocketIDAPI`, `APIKey` |
+| `kind` | `PocketIDUser`, `PocketIDUserGroup`, `PocketIDOIDCClient`, `PocketIDAPI`, `PocketIDCustomScope`, `PocketIDClaimMappingPolicy`, `APIKey` |
 
 ### API Keys
 

@@ -1202,6 +1202,18 @@ func createAPIInPocketID(name, resource string) string {
 	return api.ID
 }
 
+// createCustomScopeInPocketID creates a custom scope directly via the Pocket-ID API,
+// simulating one made in the UI, and returns the new scope's ID.
+func createCustomScopeInPocketID(key, description string) string {
+	GinkgoHelper()
+	ctx, cancel := testCtx()
+	defer cancel()
+
+	scope, err := pid.Decode[pid.CustomScopeDto](pocketID.CreateCustomOIDCScope(ctx, pid.CustomScopeInputDto{Key: key, Name: key, Description: description}))
+	Expect(err).NotTo(HaveOccurred(), "creating custom scope %q", key)
+	return scope.ID
+}
+
 // createClaimMappingPolicyInPocketID creates a policy directly via the Pocket-ID API,
 // simulating one made in the UI, that releases a static claim with scope. It returns the
 // new policy's ID.
