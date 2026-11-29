@@ -17,16 +17,19 @@ PocketIDInstance: {{ include "pocket-id-instance.instanceName" . }}
 {{- end }}
   Selector: {{ include "pocket-id-instance.selectorLabels" . | fromYaml | toJson }}
 {{- else }}
-PocketIDInstance: disabled (managing users/groups/clients only).
+PocketIDInstance: disabled (managing the other resources only).
 {{- end }}
 
 Rendered resources:
-  Users:        {{ len .Values.users }}
-  User groups:  {{ len .Values.userGroups }}
-  OIDC clients: {{ len .Values.oidcClients }}
+  Users:                  {{ len .Values.users }}
+  User groups:            {{ len .Values.userGroups }}
+  OIDC clients:           {{ len .Values.oidcClients }}
+  APIs:                   {{ len .Values.apis }}
+  Custom scopes:          {{ len .Values.customScopes }}
+  Claim mapping policies: {{ len .Values.claimMappingPolicies }}
 
 Check reconciliation status with:
-  kubectl -n {{ .Release.Namespace }} get pocketidinstances,pocketidusers,pocketidusergroups,pocketidoidcclients
+  kubectl -n {{ .Release.Namespace }} get pocketidinstances,pocketidusers,pocketidusergroups,pocketidoidcclients,pocketidapis,pocketidcustomscopes,pocketidclaimmappingpolicies
 
 Reminder: the CRDs and controller are provided by the pocket-id-operator chart,
 which must be installed for these resources to be reconciled.

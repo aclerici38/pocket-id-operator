@@ -35,6 +35,8 @@ This deploys a Pocket ID instance with persistence enabled. You must supply an
 | `userGroups` | List of `{name, spec, labels?, annotations?}` → `PocketIDUserGroup` | `[]` |
 | `oidcClients` | List of `{name, spec, labels?, annotations?}` → `PocketIDOIDCClient` | `[]` |
 | `apis` | List of `{name, spec, labels?, annotations?}` → `PocketIDAPI` | `[]` |
+| `customScopes` | List of `{name, spec, labels?, annotations?}` → `PocketIDCustomScope` | `[]` |
+| `claimMappingPolicies` | List of `{name, spec, labels?, annotations?}` → `PocketIDClaimMappingPolicy` | `[]` |
 
 Every `spec` maps 1:1 to the corresponding CRD, so any operator field is
 settable even if not listed above. See the per-resource docs:
@@ -44,6 +46,8 @@ settable even if not listed above. See the per-resource docs:
 - [PocketIDUserGroup](https://pocket-id-operator.pages.dev/guides/pocketidusergroup/)
 - [PocketIDOIDCClient](https://pocket-id-operator.pages.dev/guides/pocketidoidcclient/)
 - [PocketIDAPI](https://pocket-id-operator.pages.dev/guides/pocketidapi/)
+- [PocketIDCustomScope](https://pocket-id-operator.pages.dev/guides/pocketidcustomscope/)
+- [PocketIDClaimMappingPolicy](https://pocket-id-operator.pages.dev/guides/pocketidclaimmappingpolicy/)
 
 ## Values Schema
 

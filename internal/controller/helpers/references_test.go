@@ -496,3 +496,102 @@ func TestResolveUserGroupReferences_KeepsDuplicates(t *testing.T) {
 		}
 	}
 }
+
+// --- ResolveClaimMappingPolicyID ---
+
+// claimMappingPolicyServer serves claim mapping policies from a fixed set, mimicking
+// Pocket-ID's substring search.
+func claimMappingPolicyServer(t *testing.T, policies ...pid.OIDCClaimMappingPolicyMetadataDto) *pocketid.Client {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/admin/oidc/claim-mapping-policies", func(w http.ResponseWriter, r *http.Request) {
+		var data []pid.OIDCClaimMappingPolicyMetadataDto
+		for _, policy := range policies {
+			if strings.Contains(policy.Name, r.URL.Query().Get("search")) {
+				data = append(data, policy)
+			}
+		}
+		writeJSON(w, http.StatusOK, pid.PaginatedClaimmappingpolicyOIDCClaimMappingPolicyMetadataDto{Data: data})
+	})
+	return pocketidtest.NewClient(t, mux)
+}
+
+func clientWithPolicyRef(ref *pocketidv1alpha1.NamespacedClaimMappingPolicyReference) *pocketidv1alpha1.PocketIDOIDCClient {
+	return &pocketidv1alpha1.PocketIDOIDCClient{
+		ObjectMeta: metav1.ObjectMeta{Name: "client", Namespace: "default"},
+		Spec:       pocketidv1alpha1.PocketIDOIDCClientSpec{ClaimMappingPolicyRef: ref},
+	}
+}
+
+// A nil lookup proves no Pocket-ID call is made.
+func TestResolveClaimMappingPolicyID_WithoutLookup(t *testing.T) {
+	ctx := context.Background()
+	fc := fake.NewClientBuilder().WithScheme(newScheme(t)).Build()
+
+	for _, tc := range []struct {
+		name string
+		ref  *pocketidv1alpha1.NamespacedClaimMappingPolicyReference
+		want string
+	}{
+		{"unset ref uses the default policy", nil, ""},
+		{"policyID passes through", &pocketidv1alpha1.NamespacedClaimMappingPolicyReference{PolicyID: "pid-1"}, "pid-1"},
+		{"Built-in Policy resolves to the fixed ID", &pocketidv1alpha1.NamespacedClaimMappingPolicyReference{PolicyName: pocketid.BuiltInClaimMappingPolicyName}, pocketid.BuiltInClaimMappingPolicyID},
+	} {
+		got, err := ResolveClaimMappingPolicyID(ctx, fc, nil, clientWithPolicyRef(tc.ref))
+		if err != nil || got != tc.want {
+			t.Errorf("%s: got (%q, %v), want %q", tc.name, got, err, tc.want)
+		}
+	}
+}
+
+func TestResolveClaimMappingPolicyID_ByPolicyName(t *testing.T) {
+	ctx := context.Background()
+	fc := fake.NewClientBuilder().WithScheme(newScheme(t)).Build()
+	// "orders" is a substring of "orders-v2", so only the exact name may resolve.
+	lookup := claimMappingPolicyServer(t,
+		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-orders", Name: "orders"},
+		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-orders-v2", Name: "orders-v2"},
+		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-dup-1", Name: "dup"},
+		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-dup-2", Name: "dup"},
+	)
+
+	got, err := ResolveClaimMappingPolicyID(ctx, fc, lookup, clientWithPolicyRef(&pocketidv1alpha1.NamespacedClaimMappingPolicyReference{PolicyName: "orders"}))
+	if err != nil || got != "pid-orders" {
+		t.Errorf("exact name: got (%q, %v), want pid-orders", got, err)
+	}
+
+	for _, name := range []string{"dup", "order"} {
+		if _, err := ResolveClaimMappingPolicyID(ctx, fc, lookup, clientWithPolicyRef(&pocketidv1alpha1.NamespacedClaimMappingPolicyReference{PolicyName: name})); err == nil {
+			t.Errorf("%q: expected an error, since it doesn't match exactly one policy", name)
+		}
+	}
+}
+
+func TestResolveClaimMappingPolicyID_ByCR(t *testing.T) {
+	ctx := context.Background()
+	policy := func(name, namespace, id string, conditions []metav1.Condition) *pocketidv1alpha1.PocketIDClaimMappingPolicy {
+		return &pocketidv1alpha1.PocketIDClaimMappingPolicy{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+			Status:     pocketidv1alpha1.PocketIDClaimMappingPolicyStatus{PolicyID: id, Conditions: conditions},
+		}
+	}
+	fc := fake.NewClientBuilder().WithScheme(newScheme(t)).WithObjects(
+		policy("ready", "default", "pid-ready", readyConditions()),
+		policy("ready", "other", "pid-other", readyConditions()),
+		policy("not-ready", "default", "pid-not-ready", notReadyConditions()),
+	).Build()
+
+	got, err := ResolveClaimMappingPolicyID(ctx, fc, nil, clientWithPolicyRef(&pocketidv1alpha1.NamespacedClaimMappingPolicyReference{Name: "ready"}))
+	if err != nil || got != "pid-ready" {
+		t.Errorf("same namespace: got (%q, %v), want pid-ready", got, err)
+	}
+	got, err = ResolveClaimMappingPolicyID(ctx, fc, nil, clientWithPolicyRef(&pocketidv1alpha1.NamespacedClaimMappingPolicyReference{Name: "ready", Namespace: "other"}))
+	if err != nil || got != "pid-other" {
+		t.Errorf("explicit namespace: got (%q, %v), want pid-other", got, err)
+	}
+	for _, name := range []string{"not-ready", "missing"} {
+		if _, err := ResolveClaimMappingPolicyID(ctx, fc, nil, clientWithPolicyRef(&pocketidv1alpha1.NamespacedClaimMappingPolicyReference{Name: name})); err == nil {
+			t.Errorf("%q: expected an error", name)
+		}
+	}
+}

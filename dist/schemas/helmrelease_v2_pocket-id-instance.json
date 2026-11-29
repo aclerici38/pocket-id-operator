@@ -7389,6 +7389,62 @@
                           "null"
                         ]
                       },
+                      "claimMappingPolicyRef": {
+                        "additionalProperties": false,
+                        "description": "ClaimMappingPolicyRef selects the claim mapping policy that releases this client's claims, either a PocketIDClaimMappingPolicy CR or an existing Pocket-ID policy by name or ID. When unset, the client uses the instance's default policy.",
+                        "properties": {
+                          "name": {
+                            "description": "Name is the name of the PocketIDClaimMappingPolicy CR.",
+                            "maxLength": 253,
+                            "minLength": 1,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "namespace": {
+                            "description": "Namespace is the namespace of the PocketIDClaimMappingPolicy CR.\nDefaults to the referencing resource's namespace.",
+                            "maxLength": 63,
+                            "minLength": 1,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "policyID": {
+                            "description": "PolicyID is the Pocket-ID ID of an existing claim mapping policy, for policies not managed by a PocketIDClaimMappingPolicy in this cluster.",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "policyName": {
+                            "description": "PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy, except \"Built-in Policy\", which always selects the built-in policy.",
+                            "maxLength": 255,
+                            "minLength": 1,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "exactly one of name, policyName, or policyID must be set",
+                            "rule": "(has(self.name) ? 1 : 0) + (has(self.policyName) ? 1 : 0) + (has(self.policyID) ? 1 : 0) == 1"
+                          },
+                          {
+                            "message": "namespace may only be set together with name",
+                            "rule": "!has(self.namespace) || has(self.name)"
+                          }
+                        ]
+                      },
                       "clientID": {
                         "description": "ClientID is the optional OIDC client ID to use instead of a generated one. The Client ID is immutable and cannot be changed once the oidc client is created.\nAn https:// URL marks the client as an OAuth Client ID Metadata Document (CIMD) client, which the operator adopts but never creates and only partially manages.",
                         "maxLength": 512,
@@ -8307,6 +8363,348 @@
                         "message": "permission key is reserved by Pocket ID",
                         "rule": "!has(self.permissions) || self.permissions.all(p, !(p.key.lowerAscii() in ['openid','profile','email','email_verified','groups','offline_access']))"
                       }
+                    ]
+                  }
+                }
+              }
+            },
+            "customScopes": {
+              "type": "array",
+              "description": "List of PocketIDCustomScope custom resources to create",
+              "default": [],
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Name of the PocketIDCustomScope resource"
+                  },
+                  "labels": {
+                    "type": "object",
+                    "description": "Additional labels for the PocketIDCustomScope resource",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "annotations": {
+                    "type": "object",
+                    "description": "Additional annotations for the PocketIDCustomScope resource",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "spec": {
+                    "additionalProperties": false,
+                    "description": "spec defines the desired state of PocketIDCustomScope",
+                    "properties": {
+                      "description": {
+                        "description": "Description explains what the scope releases, and is shown on the consent screen.",
+                        "maxLength": 1000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "instanceSelector": {
+                        "additionalProperties": false,
+                        "description": "InstanceSelector selects the PocketIDInstance to reconcile against.\nIf omitted, the controller expects exactly one instance in the cluster.",
+                        "properties": {
+                          "matchExpressions": {
+                            "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
+                            "items": {
+                              "additionalProperties": false,
+                              "description": "A label selector requirement is a selector that contains values, a key, and an operator that\nrelates the key and values.",
+                              "properties": {
+                                "key": {
+                                  "description": "key is the label key that the selector applies to.",
+                                  "type": "string"
+                                },
+                                "operator": {
+                                  "description": "operator represents a key's relationship to a set of values.\nValid operators are In, NotIn, Exists and DoesNotExist.",
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "description": "values is an array of string values. If the operator is In or NotIn,\nthe values array must be non-empty. If the operator is Exists or DoesNotExist,\nthe values array must be empty. This array is replaced during a strategic\nmerge patch.",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": [
+                                    "array",
+                                    "null"
+                                  ],
+                                  "x-kubernetes-list-type": "atomic"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "operator"
+                              ],
+                              "type": "object"
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "x-kubernetes-list-type": "atomic"
+                          },
+                          "matchLabels": {
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels\nmap is equivalent to an element of matchExpressions, whose key field is \"key\", the\noperator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "x-kubernetes-map-type": "atomic"
+                      },
+                      "key": {
+                        "description": "Key is the scope clients request, e.g. \"read:orders\". It is the permanent identifier used to adopt an existing scope and is immutable once set.\nIt must be a valid RFC 6749 scope token, and may not be a scope Pocket ID reserves or an API permission's key.",
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "pattern": "^[\\x21\\x23-\\x5B\\x5D-\\x7E]+$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "Name is the scope's display name. If omitted, defaults to metadata.name of the PocketIDCustomScope resource.",
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "description",
+                      "key"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "key is immutable",
+                        "rule": "self.key == oldSelf.key"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "claimMappingPolicies": {
+              "type": "array",
+              "description": "List of PocketIDClaimMappingPolicy custom resources to create",
+              "default": [],
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Name of the PocketIDClaimMappingPolicy resource"
+                  },
+                  "labels": {
+                    "type": "object",
+                    "description": "Additional labels for the PocketIDClaimMappingPolicy resource",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "annotations": {
+                    "type": "object",
+                    "description": "Additional annotations for the PocketIDClaimMappingPolicy resource",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "spec": {
+                    "additionalProperties": false,
+                    "description": "spec defines the desired state of PocketIDClaimMappingPolicy",
+                    "properties": {
+                      "claimMappings": {
+                        "description": "ClaimMappings are the claims the policy releases. The operator owns the full list: mappings added outside the operator are removed.",
+                        "items": {
+                          "additionalProperties": false,
+                          "description": "ClaimMapping releases one claim, sourced from a user field, a custom claim or a static value.",
+                          "properties": {
+                            "accessToken": {
+                              "description": "AccessToken includes the claim in access tokens.",
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "claimName": {
+                              "description": "ClaimName is the claim's name in the tokens and userinfo.",
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "idToken": {
+                              "description": "IDToken includes the claim in ID tokens.",
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "scopes": {
+                              "description": "Scopes release the claim when the client requests any of them. Each is a built-in scope (openid, profile, email, groups, offline_access) or the key of a custom scope.",
+                              "items": {
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "sourceType": {
+                              "description": "SourceType is where the claim's value comes from.",
+                              "enum": [
+                                "user_field",
+                                "custom_claim",
+                                "static"
+                              ],
+                              "type": "string"
+                            },
+                            "sourceValue": {
+                              "description": "SourceValue is the user field (e.g. \"email\", \"groups\"), the custom claim key (\"*\" passes every custom claim through), or the static value.",
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "userInfo": {
+                              "description": "UserInfo includes the claim in the userinfo response.",
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "claimName",
+                            "scopes",
+                            "sourceType",
+                            "sourceValue"
+                          ],
+                          "type": "object",
+                          "x-kubernetes-validations": [
+                            {
+                              "message": "at least one of accessToken, idToken or userInfo must be true",
+                              "rule": "(has(self.accessToken) && self.accessToken) || (has(self.idToken) && self.idToken) || (has(self.userInfo) && self.userInfo)"
+                            },
+                            {
+                              "message": "claimName \"*\" requires sourceType custom_claim",
+                              "rule": "self.claimName != '*' || self.sourceType == 'custom_claim'"
+                            }
+                          ]
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "x-kubernetes-list-map-keys": [
+                          "claimName"
+                        ],
+                        "x-kubernetes-list-type": "map"
+                      },
+                      "inheritBuiltIn": {
+                        "description": "InheritBuiltIn also releases the built-in policy's claims, Pocket ID's standard OIDC claims. A mapping in claimMappings replaces the built-in one with the same claimName. The built-in mappings are re-read on every reconcile, so they follow Pocket ID upgrades.",
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "instanceSelector": {
+                        "additionalProperties": false,
+                        "description": "InstanceSelector selects the PocketIDInstance to reconcile against.\nIf omitted, the controller expects exactly one instance in the cluster.",
+                        "properties": {
+                          "matchExpressions": {
+                            "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
+                            "items": {
+                              "additionalProperties": false,
+                              "description": "A label selector requirement is a selector that contains values, a key, and an operator that\nrelates the key and values.",
+                              "properties": {
+                                "key": {
+                                  "description": "key is the label key that the selector applies to.",
+                                  "type": "string"
+                                },
+                                "operator": {
+                                  "description": "operator represents a key's relationship to a set of values.\nValid operators are In, NotIn, Exists and DoesNotExist.",
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "description": "values is an array of string values. If the operator is In or NotIn,\nthe values array must be non-empty. If the operator is Exists or DoesNotExist,\nthe values array must be empty. This array is replaced during a strategic\nmerge patch.",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": [
+                                    "array",
+                                    "null"
+                                  ],
+                                  "x-kubernetes-list-type": "atomic"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "operator"
+                              ],
+                              "type": "object"
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "x-kubernetes-list-type": "atomic"
+                          },
+                          "matchLabels": {
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels\nmap is equivalent to an element of matchExpressions, whose key field is \"key\", the\noperator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "x-kubernetes-map-type": "atomic"
+                      },
+                      "isDefault": {
+                        "description": "IsDefault makes this the policy of every client without one of its own. At most one policy per instance may set it; when none does, the built-in policy is the default.",
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "description": "Name of the policy in Pocket ID. If omitted, defaults to metadata.name of the PocketIDClaimMappingPolicy resource.",
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
                     ]
                   }
                 }

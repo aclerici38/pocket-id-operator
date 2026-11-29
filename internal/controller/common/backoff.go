@@ -12,6 +12,10 @@ const MaxRateLimitRequeue = 5 * time.Minute
 // ReasonRateLimited is the Ready reason for a reconcile Pocket-ID throttled.
 const ReasonRateLimited = "RateLimited"
 
+// ReasonKeyConflict is the Ready reason for a scope or permission key another scope, API
+// permission or Pocket-ID itself already claims.
+const ReasonKeyConflict = "KeyConflict"
+
 // RequeueAfterFor returns how long to wait before retrying a failed reconcile. A throttled
 // call waits as long as Pocket-ID asked; every other failure keeps the standard delay.
 func RequeueAfterFor(err error) time.Duration {
@@ -24,10 +28,14 @@ func RequeueAfterFor(err error) time.Duration {
 
 // ErrorReason returns the Ready reason for a failed reconcile. A throttled call reports
 // ReasonRateLimited rather than reason, so a reconcile Pocket-ID never evaluated isn't
-// mistaken for one it rejected.
+// mistaken for one it rejected, and a key collision reports ReasonKeyConflict, since only
+// renaming one of the two keys resolves it.
 func ErrorReason(err error, reason string) string {
-	if pocketid.IsRateLimitedError(err) {
+	switch {
+	case pocketid.IsRateLimitedError(err):
 		return ReasonRateLimited
+	case pocketid.IsReservedKeyError(err):
+		return ReasonKeyConflict
 	}
 	return reason
 }

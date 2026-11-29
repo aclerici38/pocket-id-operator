@@ -113,7 +113,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		requeue, err := r.createOrAdoptAPI(ctx, api, apiClient)
 		if err != nil {
 			log.Error(err, "Failed to create or adopt API")
-			_ = r.SetReadyCondition(ctx, api, metav1.ConditionFalse, "ReconcileError", err.Error())
+			_ = r.SetReadyCondition(ctx, api, metav1.ConditionFalse, common.ErrorReason(err, "ReconcileError"), err.Error())
 			return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
 		}
 		if requeue {
@@ -133,7 +133,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 		}
 		log.Error(err, "Failed to push API state")
-		_ = r.SetReadyCondition(ctx, api, metav1.ConditionFalse, "ReconcileError", err.Error())
+		_ = r.SetReadyCondition(ctx, api, metav1.ConditionFalse, common.ErrorReason(err, "ReconcileError"), err.Error())
 		return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
 	}
 

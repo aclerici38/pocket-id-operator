@@ -37,6 +37,8 @@ spec:
       name: Write orders
 ```
 
+A permission key may not be a [custom scope](pocketidcustomscope.md#key-conflicts)'s key. Pocket-ID rejects the permissions while one is, and the API reports `Ready=False` with reason `KeyConflict`.
+
 See [the API reference](../reference/pocketidapi.md) for full documentation on each available field.
 
 ## Granting Client Access

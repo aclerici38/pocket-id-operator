@@ -324,7 +324,8 @@ func deleteNamespace(ns string) {
 
 func cleanupAllResources() {
 	resources := []string{
-		"pocketiduser", "pocketidusergroup", "pocketidoidcclient", "pocketidapi", "pocketidinstance",
+		"pocketiduser", "pocketidusergroup", "pocketidoidcclient", "pocketidapi",
+		"pocketidcustomscope", "pocketidclaimmappingpolicy", "pocketidinstance",
 	}
 
 	// Clear finalizers first: a controller that is itself being torn down would otherwise

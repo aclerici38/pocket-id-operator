@@ -7,6 +7,8 @@ resources:
   - bases/pocketid.internal_pocketidoidcclients.yaml
   - bases/pocketid.internal_pocketidusergroups.yaml
   - bases/pocketid.internal_pocketidapis.yaml
+  - bases/pocketid.internal_pocketidcustomscopes.yaml
+  - bases/pocketid.internal_pocketidclaimmappingpolicies.yaml
   # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

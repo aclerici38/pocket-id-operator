@@ -15,6 +15,8 @@ As I get more comfortable with Go and k8s development I will continue to go thro
 - `PocketIDUserGroup`
 - `PocketIDOIDCClient`
 - `PocketIDAPI`
+- `PocketIDCustomScope`
+- `PocketIDClaimMappingPolicy`
 
 ## Documentation
 See **https://pocket-id-operator.pages.dev** for the full documentation. The full CRD reference is available there as well.

@@ -51,6 +51,10 @@ func resourceKind(obj client.Object) string {
 		return "PocketIDInstance"
 	case *pocketidv1alpha1.PocketIDAPI:
 		return "PocketIDAPI"
+	case *pocketidv1alpha1.PocketIDCustomScope:
+		return "PocketIDCustomScope"
+	case *pocketidv1alpha1.PocketIDClaimMappingPolicy:
+		return "PocketIDClaimMappingPolicy"
 	default:
 		return obj.GetObjectKind().GroupVersionKind().Kind
 	}
@@ -321,6 +325,12 @@ func IsReferencedByList(
 	}
 
 	return false, nil
+}
+
+// SelectsInstance reports whether selector selects instance.
+func SelectsInstance(ctx context.Context, c client.Client, selector *metav1.LabelSelector, instance *pocketidv1alpha1.PocketIDInstance) bool {
+	selected, err := SelectInstance(ctx, c, selector)
+	return err == nil && selected.UID == instance.UID
 }
 
 // InstanceReady checks if a PocketIDInstance has the Ready condition set to True

@@ -420,14 +420,17 @@ type OIDCClientOptions struct {
 	AccessTokenDurationMinutes  int64
 	RefreshTokenDurationMinutes int64
 
-	FederatedIdentities []FederatedIdentity
-	AllowedUserGroups   []string // spec.allowedUserGroups[].name: PocketIDUserGroup CRs
-	AllowedGroupNames   []string // spec.allowedUserGroups[].groupName: Pocket-ID groups with no CR
-	AllowedGroupIDs     []string // spec.allowedUserGroups[].groupID: Pocket-ID groups with no CR
-	APIAccess           []APIAccessGrant
-	Logo                *OIDCLogoConfig
-	Secret              *OIDCSecretConfig
-	SCIM                *SCIMConfig
+	FederatedIdentities    []FederatedIdentity
+	AllowedUserGroups      []string // spec.allowedUserGroups[].name: PocketIDUserGroup CRs
+	AllowedGroupNames      []string // spec.allowedUserGroups[].groupName: Pocket-ID groups with no CR
+	AllowedGroupIDs        []string // spec.allowedUserGroups[].groupID: Pocket-ID groups with no CR
+	APIAccess              []APIAccessGrant
+	ClaimMappingPolicy     string // spec.claimMappingPolicyRef.name: PocketIDClaimMappingPolicy CR
+	ClaimMappingPolicyName string // spec.claimMappingPolicyRef.policyName: Pocket-ID policy with no CR
+	ClaimMappingPolicyID   string // spec.claimMappingPolicyRef.policyID: Pocket-ID policy with no CR
+	Logo                   *OIDCLogoConfig
+	Secret                 *OIDCSecretConfig
+	SCIM                   *SCIMConfig
 }
 
 // FederatedIdentity configures a spec.federatedIdentities entry.
@@ -616,6 +619,15 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 		}
 	}
 
+	switch {
+	case opts.ClaimMappingPolicy != "":
+		spec.WriteString(fmt.Sprintf("  claimMappingPolicyRef:\n    name: %s\n", opts.ClaimMappingPolicy))
+	case opts.ClaimMappingPolicyName != "":
+		spec.WriteString(fmt.Sprintf("  claimMappingPolicyRef:\n    policyName: %q\n", opts.ClaimMappingPolicyName))
+	case opts.ClaimMappingPolicyID != "":
+		spec.WriteString(fmt.Sprintf("  claimMappingPolicyRef:\n    policyID: %q\n", opts.ClaimMappingPolicyID))
+	}
+
 	if len(opts.APIAccess) > 0 {
 		spec.WriteString("  apiAccess:\n")
 		for _, grant := range opts.APIAccess {
@@ -783,6 +795,85 @@ spec:
 %s`, opts.Name, opts.Namespace, spec.String())
 }
 
+// CustomScopeOptions configures a PocketIDCustomScope YAML.
+type CustomScopeOptions struct {
+	Name        string
+	Namespace   string
+	Key         string
+	Description string
+}
+
+func (o CustomScopeOptions) withDefaults() CustomScopeOptions {
+	if o.Namespace == "" {
+		o.Namespace = userNS
+	}
+	if o.Description == "" {
+		o.Description = "Grants " + o.Key
+	}
+	return o
+}
+
+func buildCustomScopeYAML(opts CustomScopeOptions) string {
+	opts = opts.withDefaults()
+	return fmt.Sprintf(`apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDCustomScope
+metadata:
+  name: %s
+  namespace: %s
+spec:
+%s  key: %q
+  description: %q
+`, opts.Name, opts.Namespace, instanceSelectorYAML(sharedInstanceLabels), opts.Key, opts.Description)
+}
+
+// ClaimMappingPolicyOptions configures a PocketIDClaimMappingPolicy YAML.
+type ClaimMappingPolicyOptions struct {
+	Name           string
+	Namespace      string
+	IsDefault      bool
+	InheritBuiltIn bool
+	ClaimMappings  []ClaimMappingOption
+}
+
+// ClaimMappingOption configures a spec.claimMappings entry released in the ID token.
+type ClaimMappingOption struct {
+	ClaimName   string
+	SourceType  string
+	SourceValue string
+	Scopes      []string
+}
+
+func (o ClaimMappingPolicyOptions) withDefaults() ClaimMappingPolicyOptions {
+	if o.Namespace == "" {
+		o.Namespace = userNS
+	}
+	return o
+}
+
+func buildClaimMappingPolicyYAML(opts ClaimMappingPolicyOptions) string {
+	opts = opts.withDefaults()
+
+	var spec strings.Builder
+	spec.WriteString(instanceSelectorYAML(sharedInstanceLabels))
+	spec.WriteString(fmt.Sprintf("  isDefault: %t\n", opts.IsDefault))
+	spec.WriteString(fmt.Sprintf("  inheritBuiltIn: %t\n", opts.InheritBuiltIn))
+	if len(opts.ClaimMappings) > 0 {
+		spec.WriteString("  claimMappings:\n")
+		for _, m := range opts.ClaimMappings {
+			spec.WriteString(fmt.Sprintf("  - claimName: %s\n    sourceType: %s\n    sourceValue: %q\n    scopes: [%s]\n    idToken: true\n",
+				m.ClaimName, m.SourceType, m.SourceValue, `"`+strings.Join(m.Scopes, `", "`)+`"`))
+		}
+	}
+
+	return fmt.Sprintf(`apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDClaimMappingPolicy
+metadata:
+  name: %s
+  namespace: %s
+spec:
+%s`, opts.Name, opts.Namespace, spec.String())
+}
+
 // --- kubectl Helpers ---
 
 // secretData returns one decoded value from a Secret, or "" when the Secret or
@@ -800,7 +891,8 @@ func secretData(secretName, namespace, key string) string {
 // so teardown cannot hang on a controller that is already being torn down itself.
 func removeFinalizers(namespace string) {
 	for _, resource := range []string{
-		"pocketiduser", "pocketidusergroup", "pocketidoidcclient", "pocketidapi", "pocketidinstance",
+		"pocketiduser", "pocketidusergroup", "pocketidoidcclient", "pocketidapi",
+		"pocketidcustomscope", "pocketidclaimmappingpolicy", "pocketidinstance",
 	} {
 		list := &unstructured.UnstructuredList{}
 		gvk := resourceGVK[resource]
@@ -983,6 +1075,22 @@ func createAPIAndWaitReady(opts APIOptions) {
 	waitForReady("pocketidapi", opts.Name, opts.Namespace)
 }
 
+func createCustomScopeAndWaitReady(opts CustomScopeOptions) {
+	opts = opts.withDefaults()
+	applyYAML(buildCustomScopeYAML(opts))
+	waitForReady("pocketidcustomscope", opts.Name, opts.Namespace)
+}
+
+func createClaimMappingPolicy(opts ClaimMappingPolicyOptions) {
+	applyYAML(buildClaimMappingPolicyYAML(opts))
+}
+
+func createClaimMappingPolicyAndWaitReady(opts ClaimMappingPolicyOptions) {
+	opts = opts.withDefaults()
+	createClaimMappingPolicy(opts)
+	waitForReady("pocketidclaimmappingpolicy", opts.Name, opts.Namespace)
+}
+
 func createOIDCClient(opts OIDCClientOptions) {
 	applyYAML(buildOIDCClientYAML(opts))
 }
@@ -1092,6 +1200,40 @@ func createAPIInPocketID(name, resource string) string {
 	Expect(err).NotTo(HaveOccurred(), "creating API %q", name)
 	Expect(api.ID).NotTo(BeEmpty())
 	return api.ID
+}
+
+// createCustomScopeInPocketID creates a custom scope directly via the Pocket-ID API,
+// simulating one made in the UI, and returns the new scope's ID.
+func createCustomScopeInPocketID(key, description string) string {
+	GinkgoHelper()
+	ctx, cancel := testCtx()
+	defer cancel()
+
+	scope, err := pid.Decode[pid.CustomScopeDto](pocketID.CreateCustomOIDCScope(ctx, pid.CustomScopeInputDto{Key: key, Name: key, Description: description}))
+	Expect(err).NotTo(HaveOccurred(), "creating custom scope %q", key)
+	return scope.ID
+}
+
+// createClaimMappingPolicyInPocketID creates a policy directly via the Pocket-ID API,
+// simulating one made in the UI, that releases a static claim with scope. It returns the
+// new policy's ID.
+func createClaimMappingPolicyInPocketID(name, scope string) string {
+	GinkgoHelper()
+	ctx, cancel := testCtx()
+	defer cancel()
+
+	policy, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](pocketID.CreateOIDCClaimMappingPolicy(ctx, pid.OIDCClaimMappingPolicyInputDto{
+		Name: name,
+		ClaimMappings: nullable.NewNullableWithValue([]pid.OIDCClaimMappingInputDto{{
+			ClaimName:   "ui_claim",
+			SourceType:  pid.OIDCClaimMappingInputDtoSourceTypeStatic,
+			SourceValue: "ui",
+			Scope:       &[]string{scope},
+			IDToken:     new(true),
+		}}),
+	}))
+	Expect(err).NotTo(HaveOccurred(), "creating claim mapping policy %q", name)
+	return policy.ID
 }
 
 // grantAPIAccessInPocketID grants a client delegated access to an API directly via the

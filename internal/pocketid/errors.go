@@ -3,6 +3,7 @@ package pocketid
 import (
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/aclerici38/pocket-id-go-client/v3/client"
 )
@@ -79,4 +80,33 @@ func IsAlreadyExistsError(err error) bool {
 // Pocket-ID asked.
 func IsRateLimitedError(err error) bool {
 	return classify(err, []client.Code{client.CodeRateLimited}, http.StatusTooManyRequests)
+}
+
+// IsReservedKeyError reports a scope or permission key Pocket-ID rejects because a built-in
+// scope, a custom scope or an API permission already claims it. The same code on another
+// field, such as an API resource reserved for the built-in API, is a different conflict.
+func IsReservedKeyError(err error) bool {
+	apiErr := AsAPIError(err)
+	if apiErr == nil || apiErr.Code != client.CodeValidationFailed {
+		return false
+	}
+	fields, _ := apiErr.Details["fields"].([]any)
+	return slices.ContainsFunc(fields, func(field any) bool {
+		entry, _ := field.(map[string]any)
+		name, _ := entry["field"].(string)
+		return entry["code"] == "reserved" && (name == "key" || strings.HasSuffix(name, ".key"))
+	})
+}
+
+// IsClaimMappingPolicyNotFoundError reports a client write Pocket-ID rejects because the claim
+// mapping policy it names is gone, which must not be mistaken for the client being gone.
+func IsClaimMappingPolicyNotFoundError(err error) bool {
+	apiErr := AsAPIError(err)
+	return apiErr != nil && apiErr.Code == client.CodeNotFound && apiErr.Details["resource"] == "Claim mapping policy"
+}
+
+// IsCustomScopeInUseError reports a custom scope delete Pocket-ID refuses because a claim
+// mapping policy still releases claims with the scope. Its message names the policy.
+func IsCustomScopeInUseError(err error) bool {
+	return classify(err, []client.Code{client.CodeValidationFailed}, http.StatusBadRequest)
 }

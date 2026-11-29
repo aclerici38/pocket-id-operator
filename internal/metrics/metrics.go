@@ -343,7 +343,7 @@ func init() {
 	)
 
 	// Init ExternalDeletions to 0 so increase() works in rules
-	for _, kind := range []string{"PocketIDUser", "PocketIDUserGroup", "PocketIDOIDCClient", "PocketIDAPI"} {
+	for _, kind := range []string{"PocketIDUser", "PocketIDUserGroup", "PocketIDOIDCClient", "PocketIDAPI", "PocketIDCustomScope", "PocketIDClaimMappingPolicy"} {
 		ExternalDeletions.WithLabelValues(kind).Add(0)
 	}
 }
