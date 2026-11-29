@@ -36,9 +36,11 @@ var _ = Describe("PocketIDInstance", Ordered, func() {
 			})
 
 			By("creating an instance of its own to rotate the key on")
+			// It waits on two pod starts in a row: creating the instance, then the rollout.
 			createInstanceAndWaitReady(InstanceOptions{
-				Name:   keyInstance,
-				Labels: keyInstanceLabels,
+				Name:       keyInstance,
+				Labels:     keyInstanceLabels,
+				FastProbes: true,
 			})
 
 			By("reading the original token")

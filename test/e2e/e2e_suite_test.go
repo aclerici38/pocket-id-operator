@@ -210,6 +210,8 @@ var _ = SynchronizedBeforeSuite(func() []byte {
 		// Most specs share this instance, so the limit on starting user sessions would
 		// serialize every API key spec.
 		RateLimitingDisabled: true,
+		// Every spec waits on it starting.
+		FastProbes: true,
 	})
 
 	By("waiting for the shared instance to be Ready")

@@ -23,3 +23,10 @@ patches:
     - op: replace
       path: /spec/template/spec/containers/0/args/2
       value: --zap-log-level=debug
+    # Every spec waits on the operator becoming ready.
+    - op: replace
+      path: /spec/template/spec/containers/0/readinessProbe/initialDelaySeconds
+      value: 0
+    - op: replace
+      path: /spec/template/spec/containers/0/readinessProbe/periodSeconds
+      value: 1

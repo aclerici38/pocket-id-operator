@@ -72,6 +72,9 @@ type InstanceOptions struct {
 	// the same port on the host (see setup-test-e2e). Set on the shared instance so the
 	// suite can call Pocket-ID's API directly instead of through a pod in the cluster.
 	NodePort int
+	// FastProbes probes the instance every second instead of waiting out the default probes'
+	// delays, for an instance whose pod starts are on a spec's or the suite's critical path.
+	FastProbes bool
 }
 
 const defaultPocketIDImage = "ghcr.io/pocket-id/pocket-id:v2.19.3@sha256:189e03bb73bb86d7108fe81cbe2237c408cff2176b14cd7a39cc12a2ee8b2762"
@@ -149,6 +152,21 @@ func buildInstanceYAML(opts InstanceOptions) string {
     - name: http
       nodePort: %d
 `, opts.NodePort)
+	}
+
+	if opts.FastProbes {
+		persistence += `  startupProbe:
+    httpGet:
+      path: /healthz
+      port: 1411
+    periodSeconds: 1
+    failureThreshold: 300
+  readinessProbe:
+    httpGet:
+      path: /healthz
+      port: 1411
+    periodSeconds: 1
+`
 	}
 
 	scheme := "http"
