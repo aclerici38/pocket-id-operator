@@ -16,7 +16,23 @@ spec:
     singular: pocketidclaimmappingpolicy
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.name
+      name: Policy Name
+      type: string
+    - jsonPath: .status.isDefault
+      name: Default
+      type: boolean
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: PocketIDClaimMappingPolicy is the Schema for the pocketidclaimmappingpolicies
@@ -99,10 +115,18 @@ spec:
                       be true
                     rule: (has(self.accessToken) && self.accessToken) || (has(self.idToken)
                       && self.idToken) || (has(self.userInfo) && self.userInfo)
+                  - message: claimName "*" requires sourceType custom_claim
+                    rule: self.claimName != '*' || self.sourceType == 'custom_claim'
                 type: array
                 x-kubernetes-list-map-keys:
                 - claimName
                 x-kubernetes-list-type: map
+              inheritBuiltIn:
+                description: InheritBuiltIn also releases the built-in policy's claims,
+                  Pocket ID's standard OIDC claims. A mapping in claimMappings replaces
+                  the built-in one with the same claimName. The built-in mappings
+                  are re-read on every reconcile, so they follow Pocket ID upgrades.
+                type: boolean
               instanceSelector:
                 description: |-
                   InstanceSelector selects the PocketIDInstance to reconcile against.

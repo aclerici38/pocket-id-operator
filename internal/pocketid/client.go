@@ -26,6 +26,9 @@ const BuiltInAPIID = "00000000-0000-0000-0000-000000000000"
 // read-only except for its default flag.
 const BuiltInClaimMappingPolicyID = "00000000-0000-0000-0000-000000000000"
 
+// BuiltInClaimMappingPolicyName is the name of Pocket ID's built-in claim mapping policy.
+const BuiltInClaimMappingPolicyName = "Built-in Policy"
+
 // sessionsBlockedUntil maps a server URL to when Pocket-ID will next accept a session exchange.
 // Clients are built per reconcile, so this outlives them.
 var sessionsBlockedUntil sync.Map

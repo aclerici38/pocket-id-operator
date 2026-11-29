@@ -287,7 +287,23 @@ spec:
     singular: pocketidclaimmappingpolicy
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.name
+      name: Policy Name
+      type: string
+    - jsonPath: .status.isDefault
+      name: Default
+      type: boolean
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: PocketIDClaimMappingPolicy is the Schema for the pocketidclaimmappingpolicies
@@ -370,10 +386,18 @@ spec:
                       be true
                     rule: (has(self.accessToken) && self.accessToken) || (has(self.idToken)
                       && self.idToken) || (has(self.userInfo) && self.userInfo)
+                  - message: claimName "*" requires sourceType custom_claim
+                    rule: self.claimName != '*' || self.sourceType == 'custom_claim'
                 type: array
                 x-kubernetes-list-map-keys:
                 - claimName
                 x-kubernetes-list-type: map
+              inheritBuiltIn:
+                description: InheritBuiltIn also releases the built-in policy's claims,
+                  Pocket ID's standard OIDC claims. A mapping in claimMappings replaces
+                  the built-in one with the same claimName. The built-in mappings
+                  are re-read on every reconcile, so they follow Pocket ID upgrades.
+                type: boolean
               instanceSelector:
                 description: |-
                   InstanceSelector selects the PocketIDInstance to reconcile against.
@@ -535,7 +559,20 @@ spec:
     singular: pocketidcustomscope
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .spec.key
+      name: Key
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: PocketIDCustomScope is the Schema for the pocketidcustomscopes
@@ -4708,7 +4745,8 @@ spec:
                   policyName:
                     description: PolicyName is the name of an existing claim mapping
                       policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy
-                      in this cluster. It must match exactly one policy.
+                      in this cluster. It must match exactly one policy, except "Built-in
+                      Policy", which always selects the built-in policy.
                     maxLength: 255
                     minLength: 1
                     type: string
@@ -5252,6 +5290,11 @@ spec:
                 items:
                   type: string
                 type: array
+              claimMappingPolicyID:
+                description: ClaimMappingPolicyID is the Pocket-ID ID of the claim
+                  mapping policy assigned to the client, or empty when it uses the
+                  instance's default policy.
+                type: string
               clientID:
                 description: ClientID is the ID assigned by Pocket-ID.
                 type: string

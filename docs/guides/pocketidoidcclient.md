@@ -180,7 +180,7 @@ Clients registered through a [Client ID Metadata Document](#client-id-metadata-d
 Set exactly one of:
 
 - `name` (and optionally `namespace`): a [`PocketIDClaimMappingPolicy`](pocketidclaimmappingpolicy.md), whose deletion is blocked while the client references it.
-- `policyName`: an existing Pocket-ID policy, such as one another operator manages. It must match exactly one policy, and `Built-in Policy` pins the client to the built-in policy.
+- `policyName`: an existing Pocket-ID policy, such as one another operator manages. It must match exactly one policy, except `Built-in Policy`, which always pins the client to the built-in policy.
 - `policyID`: an existing Pocket-ID policy by ID.
 
 ```yaml
@@ -189,7 +189,7 @@ spec:
     name: orders
 ```
 
-Metadata document clients can be given a policy too, but Pocket-ID never lets them request custom scopes.
+`status.claimMappingPolicyID` reports the policy Pocket-ID assigned, and is empty while the client uses the default policy. Metadata document clients can be given a policy too, but Pocket-ID never lets them request custom scopes.
 
 ## Client ID Metadata Documents
 

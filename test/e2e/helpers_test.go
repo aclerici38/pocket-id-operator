@@ -828,10 +828,11 @@ spec:
 
 // ClaimMappingPolicyOptions configures a PocketIDClaimMappingPolicy YAML.
 type ClaimMappingPolicyOptions struct {
-	Name          string
-	Namespace     string
-	IsDefault     bool
-	ClaimMappings []ClaimMappingOption
+	Name           string
+	Namespace      string
+	IsDefault      bool
+	InheritBuiltIn bool
+	ClaimMappings  []ClaimMappingOption
 }
 
 // ClaimMappingOption configures a spec.claimMappings entry released in the ID token.
@@ -855,6 +856,7 @@ func buildClaimMappingPolicyYAML(opts ClaimMappingPolicyOptions) string {
 	var spec strings.Builder
 	spec.WriteString(instanceSelectorYAML(sharedInstanceLabels))
 	spec.WriteString(fmt.Sprintf("  isDefault: %t\n", opts.IsDefault))
+	spec.WriteString(fmt.Sprintf("  inheritBuiltIn: %t\n", opts.InheritBuiltIn))
 	if len(opts.ClaimMappings) > 0 {
 		spec.WriteString("  claimMappings:\n")
 		for _, m := range opts.ClaimMappings {
@@ -1198,6 +1200,28 @@ func createAPIInPocketID(name, resource string) string {
 	Expect(err).NotTo(HaveOccurred(), "creating API %q", name)
 	Expect(api.ID).NotTo(BeEmpty())
 	return api.ID
+}
+
+// createClaimMappingPolicyInPocketID creates a policy directly via the Pocket-ID API,
+// simulating one made in the UI, that releases a static claim with scope. It returns the
+// new policy's ID.
+func createClaimMappingPolicyInPocketID(name, scope string) string {
+	GinkgoHelper()
+	ctx, cancel := testCtx()
+	defer cancel()
+
+	policy, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](pocketID.CreateOIDCClaimMappingPolicy(ctx, pid.OIDCClaimMappingPolicyInputDto{
+		Name: name,
+		ClaimMappings: nullable.NewNullableWithValue([]pid.OIDCClaimMappingInputDto{{
+			ClaimName:   "ui_claim",
+			SourceType:  pid.OIDCClaimMappingInputDtoSourceTypeStatic,
+			SourceValue: "ui",
+			Scope:       &[]string{scope},
+			IDToken:     new(true),
+		}}),
+	}))
+	Expect(err).NotTo(HaveOccurred(), "creating claim mapping policy %q", name)
+	return policy.ID
 }
 
 // grantAPIAccessInPocketID grants a client delegated access to an API directly via the

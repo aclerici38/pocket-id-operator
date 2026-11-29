@@ -104,3 +104,9 @@ func IsClaimMappingPolicyNotFoundError(err error) bool {
 	apiErr := AsAPIError(err)
 	return apiErr != nil && apiErr.Code == client.CodeNotFound && apiErr.Details["resource"] == "Claim mapping policy"
 }
+
+// IsCustomScopeInUseError reports a custom scope delete Pocket-ID refuses because a claim
+// mapping policy still releases claims with the scope. Its message names the policy.
+func IsCustomScopeInUseError(err error) bool {
+	return classify(err, []client.Code{client.CodeValidationFailed}, http.StatusBadRequest)
+}

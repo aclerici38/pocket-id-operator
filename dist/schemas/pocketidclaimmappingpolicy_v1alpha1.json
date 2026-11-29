@@ -94,6 +94,10 @@
               {
                 "message": "at least one of accessToken, idToken or userInfo must be true",
                 "rule": "(has(self.accessToken) \u0026\u0026 self.accessToken) || (has(self.idToken) \u0026\u0026 self.idToken) || (has(self.userInfo) \u0026\u0026 self.userInfo)"
+              },
+              {
+                "message": "claimName \"*\" requires sourceType custom_claim",
+                "rule": "self.claimName != '*' || self.sourceType == 'custom_claim'"
               }
             ]
           },
@@ -105,6 +109,13 @@
             "claimName"
           ],
           "x-kubernetes-list-type": "map"
+        },
+        "inheritBuiltIn": {
+          "description": "InheritBuiltIn also releases the built-in policy's claims, Pocket ID's standard OIDC claims. A mapping in claimMappings replaces the built-in one with the same claimName. The built-in mappings are re-read on every reconcile, so they follow Pocket ID upgrades.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "instanceSelector": {
           "additionalProperties": false,

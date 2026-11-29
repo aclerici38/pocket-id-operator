@@ -22,6 +22,7 @@ import (
 
 // ClaimMapping releases one claim, sourced from a user field, a custom claim or a static value.
 // +kubebuilder:validation:XValidation:rule="(has(self.accessToken) && self.accessToken) || (has(self.idToken) && self.idToken) || (has(self.userInfo) && self.userInfo)",message="at least one of accessToken, idToken or userInfo must be true"
+// +kubebuilder:validation:XValidation:rule="self.claimName != '*' || self.sourceType == 'custom_claim'",message="claimName \"*\" requires sourceType custom_claim"
 type ClaimMapping struct {
 	// ClaimName is the claim's name in the tokens and userinfo.
 	// +kubebuilder:validation:MinLength=1
@@ -72,6 +73,10 @@ type PocketIDClaimMappingPolicySpec struct {
 	// +optional
 	IsDefault bool `json:"isDefault,omitempty"`
 
+	// InheritBuiltIn also releases the built-in policy's claims, Pocket ID's standard OIDC claims. A mapping in claimMappings replaces the built-in one with the same claimName. The built-in mappings are re-read on every reconcile, so they follow Pocket ID upgrades.
+	// +optional
+	InheritBuiltIn bool `json:"inheritBuiltIn,omitempty"`
+
 	// ClaimMappings are the claims the policy releases. The operator owns the full list: mappings added outside the operator are removed.
 	// +listType=map
 	// +listMapKey=claimName
@@ -107,6 +112,11 @@ type PocketIDClaimMappingPolicyStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=pidpolicy
+// +kubebuilder:printcolumn:name="Policy Name",type=string,JSONPath=`.status.name`
+// +kubebuilder:printcolumn:name="Default",type=boolean,JSONPath=`.status.isDefault`
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // PocketIDClaimMappingPolicy is the Schema for the pocketidclaimmappingpolicies API
 type PocketIDClaimMappingPolicy struct {

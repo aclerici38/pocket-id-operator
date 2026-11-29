@@ -230,6 +230,9 @@ func ResolveClaimMappingPolicyID(ctx context.Context, c client.Client, lookup *p
 		return "", nil
 	case ref.PolicyID != "":
 		return ref.PolicyID, nil
+	case ref.PolicyName == pocketid.BuiltInClaimMappingPolicyName:
+		// The built-in policy's ID is fixed, so another policy given its name can't make it ambiguous.
+		return pocketid.BuiltInClaimMappingPolicyID, nil
 	case ref.PolicyName != "":
 		ids, err := ClaimMappingPolicyIDsNamed(ctx, lookup, ref.PolicyName)
 		if err != nil {

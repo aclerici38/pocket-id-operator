@@ -29,9 +29,11 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 		scopeID = waitForStatusFieldNotEmpty("pocketidcustomscope", scopeName, userNS, ".status.scopeID")
 
 		createClaimMappingPolicyAndWaitReady(ClaimMappingPolicyOptions{
-			Name: policyName,
+			Name:           policyName,
+			InheritBuiltIn: true,
 			ClaimMappings: []ClaimMappingOption{
 				{ClaimName: "order_tier", SourceType: "static", SourceValue: "gold", Scopes: []string{scopeKey}},
+				{ClaimName: "name", SourceType: "static", SourceValue: "Orders User", Scopes: []string{"profile"}},
 			},
 		})
 		policyID = waitForStatusFieldNotEmpty("pocketidclaimmappingpolicy", policyName, userNS, ".status.policyID")
@@ -48,9 +50,13 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 
 	It("should assign the policy to the client and release its claims with the custom scope", func() {
 		Expect(getFromPocketID("/api/admin/oidc/clients/" + clientID)).To(ContainSubstring(`"claimMappingPolicyId":"` + policyID + `"`))
+		Expect(getField("pocketidoidcclient", clientName, userNS, ".status.claimMappingPolicyID")).To(Equal(policyID))
 
-		preview := getFromPocketID("/api/admin/oidc/clients/" + clientID + "/preview/" + userID + "?scopes=" + url.QueryEscape("openid "+scopeKey))
+		By("releasing the inherited built-in claims, with the policy's own mapping replacing the built-in name")
+		preview := getFromPocketID("/api/admin/oidc/clients/" + clientID + "/preview/" + userID + "?scopes=" + url.QueryEscape("openid email profile "+scopeKey))
 		Expect(preview).To(ContainSubstring(`"order_tier":"gold"`))
+		Expect(preview).To(ContainSubstring(`"email":"` + userName + `@example.local"`))
+		Expect(preview).To(ContainSubstring(`"name":"Orders User"`))
 	})
 
 	It("should report KeyConflict on an API whose permission key is a custom scope's", func() {
@@ -70,6 +76,9 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 	})
 
 	It("should block deleting the policy and scope while they are in use, then delete both", func() {
+		const uiPolicyName = "claims-orders-ui-policy"
+		uiPolicyID := createClaimMappingPolicyInPocketID(uiPolicyName, scopeKey)
+
 		By("deleting the scope while the policy releases claims with it")
 		waitForFinalizer("pocketidcustomscope", scopeName, userNS, "pocketid.internal/claim-mapping-policy-scope-finalizer")
 		deleteObject("pocketidcustomscope", scopeName, userNS)
@@ -86,9 +95,20 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 			return getFromPocketID("/api/admin/oidc/clients/" + clientID)
 		}).Should(ContainSubstring(`"claimMappingPolicyId":""`))
 
-		By("waiting for the policy and then the scope to leave Kubernetes and Pocket-ID")
+		By("waiting for the policy to leave Kubernetes and Pocket-ID")
 		waitForResourceDeleted("pocketidclaimmappingpolicy", policyName, userNS)
 		Expect(getStatusFromPocketID("/api/admin/oidc/claim-mapping-policies/" + policyID)).To(Equal(404))
+
+		By("reporting the policy made outside the operator that still blocks the scope's deletion")
+		Eventually(func(g Gomega) {
+			obj, err := getObject("pocketidcustomscope", scopeName, userNS)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(conditionField(obj, "Ready", "reason")).To(Equal("DeletionBlocked"))
+			g.Expect(conditionField(obj, "Ready", "message")).To(ContainSubstring(uiPolicyName))
+		}).Should(Succeed())
+
+		By("waiting for the scope to leave Kubernetes and Pocket-ID once that policy is gone")
+		deleteFromPocketID("/api/admin/oidc/claim-mapping-policies/" + uiPolicyID)
 		waitForResourceDeleted("pocketidcustomscope", scopeName, userNS)
 		Expect(getFromPocketID("/api/admin/oidc/custom-scopes?search=" + url.QueryEscape(scopeKey))).NotTo(ContainSubstring(scopeID))
 	})

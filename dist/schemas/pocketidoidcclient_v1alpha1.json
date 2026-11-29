@@ -239,7 +239,7 @@
               ]
             },
             "policyName": {
-              "description": "PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy.",
+              "description": "PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy, except \"Built-in Policy\", which always selects the built-in policy.",
               "maxLength": 255,
               "minLength": 1,
               "type": [
@@ -1034,6 +1034,13 @@
           },
           "type": [
             "array",
+            "null"
+          ]
+        },
+        "claimMappingPolicyID": {
+          "description": "ClaimMappingPolicyID is the Pocket-ID ID of the claim mapping policy assigned to the client, or empty when it uses the instance's default policy.",
+          "type": [
+            "string",
             "null"
           ]
         },

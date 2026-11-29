@@ -5850,7 +5850,7 @@
                     ]
                   },
                   "policyName": {
-                    "description": "PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy.",
+                    "description": "PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy, except \"Built-in Policy\", which always selects the built-in policy.",
                     "maxLength": 255,
                     "minLength": 1,
                     "type": [
@@ -7032,6 +7032,10 @@
                     {
                       "message": "at least one of accessToken, idToken or userInfo must be true",
                       "rule": "(has(self.accessToken) && self.accessToken) || (has(self.idToken) && self.idToken) || (has(self.userInfo) && self.userInfo)"
+                    },
+                    {
+                      "message": "claimName \"*\" requires sourceType custom_claim",
+                      "rule": "self.claimName != '*' || self.sourceType == 'custom_claim'"
                     }
                   ]
                 },
@@ -7043,6 +7047,13 @@
                   "claimName"
                 ],
                 "x-kubernetes-list-type": "map"
+              },
+              "inheritBuiltIn": {
+                "description": "InheritBuiltIn also releases the built-in policy's claims, Pocket ID's standard OIDC claims. A mapping in claimMappings replaces the built-in one with the same claimName. The built-in mappings are re-read on every reconcile, so they follow Pocket ID upgrades.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               },
               "instanceSelector": {
                 "additionalProperties": false,

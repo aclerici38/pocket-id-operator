@@ -96,7 +96,7 @@ type NamespacedClaimMappingPolicyReference struct {
 	// +optional
 	Namespace string `json:"namespace,omitempty"`
 
-	// PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy.
+	// PolicyName is the name of an existing claim mapping policy in Pocket-ID, for policies not managed by a PocketIDClaimMappingPolicy in this cluster. It must match exactly one policy, except "Built-in Policy", which always selects the built-in policy.
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=255
 	// +optional
@@ -564,6 +564,10 @@ type PocketIDOIDCClientStatus struct {
 	// DarkLogoReachable reports whether Pocket-ID could fetch and store the dark logo from the URL the spec resolves to.
 	// +optional
 	DarkLogoReachable *bool `json:"darkLogoReachable,omitempty"`
+
+	// ClaimMappingPolicyID is the Pocket-ID ID of the claim mapping policy assigned to the client, or empty when it uses the instance's default policy.
+	// +optional
+	ClaimMappingPolicyID string `json:"claimMappingPolicyID,omitempty"`
 
 	// SCIMProviderID is the pocket-id ID of the SCIM service provider for this client, if configured.
 	// +optional

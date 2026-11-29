@@ -28,4 +28,4 @@ A custom scope's key may not be a scope Pocket-ID reserves or the key of any [AP
 
 ## Deletion
 
-Deleting a scope is blocked while a `PocketIDClaimMappingPolicy` releases claims with it. Pocket-ID also refuses to delete a scope a policy made in the UI still uses, and the operator retries until the policy stops using it.
+Deleting a scope is blocked while a `PocketIDClaimMappingPolicy` releases claims with it. Pocket-ID also refuses to delete a scope a policy made in the UI still uses. The scope then reports reason `DeletionBlocked` with Pocket-ID's message naming that policy, and the operator retries until the policy stops using it.

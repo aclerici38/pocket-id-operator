@@ -13,6 +13,7 @@ PocketIDClaimMappingPolicySpec defines the desired state of PocketIDClaimMapping
 | `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
 | `name` | string |  |  | Name of the policy in Pocket ID. If omitted, defaults to metadata.name of the PocketIDClaimMappingPolicy resource.<br />_MaxLength: 255_<br />_MinLength: 1_ |
 | `isDefault` | boolean |  |  | IsDefault makes this the policy of every client without one of its own. At most one policy per instance may set it; when none does, the built-in policy is the default. |
+| `inheritBuiltIn` | boolean |  |  | InheritBuiltIn also releases the built-in policy's claims, Pocket ID's standard OIDC claims. A mapping in claimMappings replaces the built-in one with the same claimName. The built-in mappings are re-read on every reconcile, so they follow Pocket ID upgrades. |
 | [`claimMappings`](#pocketidclaimmappingpolicyspecclaimmappings) | []object |  |  | ClaimMappings are the claims the policy releases. The operator owns the full list: mappings added outside the operator are removed. |
 
 ## `PocketIDClaimMappingPolicy.spec.claimMappings[]`
@@ -24,6 +25,7 @@ ClaimMapping releases one claim, sourced from a user field, a custom claim or a 
 **Validation rules:**
 
 - at least one of accessToken, idToken or userInfo must be true
+- claimName "*" requires sourceType custom_claim
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

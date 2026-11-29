@@ -1042,6 +1042,7 @@ func (r *Reconciler) UpdateOIDCClientStatus(ctx context.Context, oidcClient *poc
 	oidcClient.Status.CallbackURLs = current.CallbackURLs
 	oidcClient.Status.LogoutCallbackURLs = current.LogoutCallbackURLs
 	oidcClient.Status.AllowedUserGroupIDs = groupIDs
+	oidcClient.Status.ClaimMappingPolicyID = current.ClaimMappingPolicyID
 	// Pocket-ID keeps PKCESupported set even after PKCE is enabled, so gate on
 	// PKCEEnabled to mean "PKCE can be enabled". Only surface the status field when
 	// the recommendation is active.

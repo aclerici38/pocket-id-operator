@@ -13,13 +13,8 @@ metadata:
   name: orders
   namespace: pocket-id
 spec:
+  inheritBuiltIn: true
   claimMappings:
-    - claimName: email
-      sourceType: user_field
-      sourceValue: email
-      scopes: [email]
-      idToken: true
-      userInfo: true
     - claimName: order_limit
       sourceType: custom_claim
       sourceValue: order_limit
@@ -29,9 +24,11 @@ spec:
 
 Each mapping takes its value from a `user_field` (`id`, `email`, `email_verified`, `first_name`, `last_name`, `display_name`, `full_name`, `username`, `locale`, `picture`, `groups`), a `custom_claim` (`*` passes every custom claim through), or a `static` value. It's released when the client requests any of its `scopes`, which are built-in scopes or the keys of [custom scopes](pocketidcustomscope.md), in the tokens it targets.
 
-The built-in policy holds Pocket-ID's standard claims. A policy replaces it entirely for its clients, so copy the standard mappings you still need.
-
 See [the claim mapping policy reference](../reference/pocketidclaimmappingpolicy.md) for full documentation on each available field.
+
+## Built-in Claims
+
+The built-in policy holds Pocket-ID's standard claims, and a policy replaces it entirely for its clients. With `spec.inheritBuiltIn: true`, the operator writes the built-in mappings into the policy alongside `spec.claimMappings`, so a client keeps the standard claims and gets the policy's own. A mapping in `spec.claimMappings` replaces the built-in mapping with the same `claimName`. The built-in mappings are re-read on every reconcile, so the policy follows changes to them in Pocket-ID upgrades.
 
 ## Default Policy
 
