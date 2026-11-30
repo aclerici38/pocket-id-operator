@@ -115,6 +115,9 @@ jobs:
           echo "::warning::Released chart install failed — skipping upgrade test. The released chart may have a known issue."
           helm uninstall test-release --namespace pocket-id-operator-system --ignore-not-found || true
 
+      - name: Apply current CRDs
+        run: kubectl apply -f charts/pocket-id-operator/crds/
+
       - name: Upgrade to current chart
         env:
           IMAGE_REPO: ${{ inputs.image_repo }}
