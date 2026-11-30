@@ -33,6 +33,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-logr/logr"
 	"golang.org/x/mod/semver"
@@ -140,6 +141,10 @@ func (r *Reconciler) halt(code int) {
 	os.Exit(code)
 }
 
+// apiTimeout bounds the API requests of a reconcile. Instances reconcile one at a time, and a
+// request to a pod that just stopped can hang until the 30s dial timeout, holding up every instance.
+const apiTimeout = 5 * time.Second
+
 // apiClientFor returns the Pocket-ID API client for the instance, using the
 // injected factory when set and falling back to the production default.
 func (r *Reconciler) apiClientFor(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) (*pocketid.Client, error) {
@@ -209,7 +214,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{}, err
 	}
 
-	if err := r.reconcileBuiltInAPI(ctx, instance); err != nil {
+	// Pod deletions don't trigger a reconcile, so poll until the old pods are gone.
+	// No pod serves the API meanwhile, so there's nothing to ask it.
+	if draining {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+	}
+
+	apiCtx, cancel := context.WithTimeout(ctx, apiTimeout)
+	defer cancel()
+
+	if err := r.reconcileBuiltInAPI(apiCtx, instance); err != nil {
 		log.Error(err, "Could not set the built-in API's CIMD access")
 	}
 
@@ -217,7 +231,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	//
 	// This must stay last: an out-of-range version halts the process, and the workload
 	// apply above is the only thing that writes the new spec.image.
-	if err := r.reconcileVersion(ctx, instance); err != nil {
+	if err := r.reconcileVersion(apiCtx, instance); err != nil {
 		log.Error(err, "Could not fetch PocketID version from API")
 		// Still record info gauge with whatever version is currently known (may be empty).
 		deploymentType := instance.Spec.DeploymentType
@@ -227,10 +241,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Status.Version, deploymentType, instance.Spec.AppURL)
 	}
 
-	// Pod deletions don't trigger a reconcile, so poll until the old pods are gone.
-	if draining {
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
 	return common.ApplyResync(ctrl.Result{}), nil
 }
 

@@ -121,7 +121,7 @@ var _ = Describe("Logo Auto-Generation", Ordered, func() {
 			Consistently(func(g Gomega) {
 				g.Expect(getOIDCClientField(oidcClientID, "hasLogo")).To(Equal("true"))
 				g.Expect(getField("pocketidoidcclient", clientName, userNS, ".status.logoUrl")).To(BeEmpty())
-			}, 20*time.Second, 4*time.Second).Should(Succeed())
+			}, settleWindow, 2*time.Second).Should(Succeed())
 		})
 
 		cleanupAfterAll(func() {

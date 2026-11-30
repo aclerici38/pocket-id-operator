@@ -805,13 +805,11 @@ var _ = Describe("OIDC Client Secrets", Ordered, func() {
 				CallbackURLs: []string{"https://preserve.example.com/callback", "https://preserve.example.com/callback2"},
 			})
 
-			time.Sleep(5 * time.Second)
-
 			By("verifying the client_secret is unchanged")
 			Consistently(func(g Gomega) {
 				currentSecret := secretData(preserveSecretName, userNS, "client_secret")
 				g.Expect(currentSecret).To(Equal(originalSecret))
-			}, 20*time.Second).Should(Succeed())
+			}, settleWindow).Should(Succeed())
 		})
 
 		It("should regenerate client_secret each time the annotation is added", func() {
@@ -1017,7 +1015,7 @@ var _ = Describe("OIDCClient attaching groups that have no PocketIDUserGroup CR"
 		Consistently(func(g Gomega) {
 			output := getField("pocketidoidcclient", badIDClient, userNS, ".status.conditions[?(@.type=='Ready')].status")
 			g.Expect(output).To(Equal("False"))
-		}, 30*time.Second).Should(Succeed())
+		}, settleWindow).Should(Succeed())
 	})
 
 	It("should report UserGroupNotFound for a group that does not exist", func() {
