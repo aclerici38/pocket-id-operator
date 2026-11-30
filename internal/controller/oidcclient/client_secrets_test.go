@@ -14,11 +14,13 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
@@ -859,6 +861,37 @@ func TestReconcileSecret_KeepsWorkingCredentialAfterAnUnstoredMint(t *testing.T)
 	}
 	if got := string(stored.Data["client_secret"]); got != storedSecretValue {
 		t.Fatalf("expected the working credential to be kept, got %q", got)
+	}
+}
+
+// A mint whose Secret write is rejected is discarded, so a write that keeps failing cannot walk the
+// client into Pocket-ID's cap, where making room would retire the credential in use.
+func TestReconcileSecret_DiscardsAMintTheSecretWriteRejected(t *testing.T) {
+	ctx := context.Background()
+	oidcClient := retentionClient(nil)
+	oidcClient.Annotations = map[string]string{regenerateClientSecretAnnotation: "true"}
+	instance := retentionInstance()
+	fc, s := retentionFakeClient(t, oidcClient, instance, credentialsSecret())
+	rejecting := interceptor.NewClient(fc, interceptor.Funcs{
+		Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+			if _, ok := obj.(*corev1.Secret); ok {
+				return apierrors.NewForbidden(corev1.Resource("secrets"), obj.GetName(), errors.New("denied"))
+			}
+			return c.Update(ctx, obj, opts...)
+		},
+	})
+	r := &Reconciler{Client: rejecting, APIReader: rejecting, Scheme: s}
+
+	prefix := pocketid.SecretPrefix(storedSecretValue)
+	var deleted []string
+	apiClient := mintSequenceClient(t, "in-use", prefix, []string{"zzzz-secret-replacement"}, &deleted)
+
+	observed := []pid.OIDCClientSecretDto{secretWithPrefix("in-use", prefix, time.Hour)}
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err == nil {
+		t.Fatal("expected the rejected Secret write to fail the reconcile")
+	}
+	if !slices.Equal(deleted, []string{"created-zzzz-secret-replacement"}) {
+		t.Fatalf("expected only the unstored mint to be discarded, got %v", deleted)
 	}
 }
 

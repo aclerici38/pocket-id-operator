@@ -173,4 +173,33 @@ var _ = Describe("OIDC Client Secret Rotation", Ordered, func() {
 			Expect(clientSecretIDsFromPocketID(clientID)).To(HaveLen(1))
 		})
 	})
+
+	// The operator cannot write a credentials Secret it doesn't manage, so it must not mint a
+	// replacement it has nowhere to store: retried every reconcile, that walks the client into
+	// Pocket-ID's cap, where making room retires the credential in use.
+	Context("Unmanaged credentials Secret", func() {
+		It("should report a conflict without minting, and recover once the Secret is managed again", func() {
+			before := secretData(credentialsSecret, userNS, "client_secret")
+
+			By("removing the operator's label from the credentials Secret")
+			Expect(patchObject("secret", credentialsSecret, userNS,
+				`{"metadata":{"labels":{"managed-by":null}}}`)).To(Succeed())
+			waitForConditionReason("pocketidoidcclient", clientName, userNS, "Ready", "SecretConflict")
+
+			By("verifying no secret is minted while the conflict stands")
+			Consistently(func() []string {
+				return clientSecretIDsFromPocketID(clientID)
+			}, 20*time.Second).Should(HaveLen(1))
+			Expect(authResult(before)).To(Equal("ok"))
+
+			By("restoring the label")
+			Expect(patchObject("secret", credentialsSecret, userNS,
+				`{"metadata":{"labels":{"managed-by":"pocket-id-operator"}}}`)).To(Succeed())
+			waitForReconciled("pocketidoidcclient", clientName, userNS)
+
+			By("verifying the original credential was kept")
+			Expect(secretData(credentialsSecret, userNS, "client_secret")).To(Equal(before))
+			Expect(clientSecretIDsFromPocketID(clientID)).To(HaveLen(1))
+		})
+	})
 })
