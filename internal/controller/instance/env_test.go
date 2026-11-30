@@ -640,7 +640,7 @@ func TestBuildEnvVars_UserManagement(t *testing.T) {
 		AllowOwnAccountEdit:       &allowEdit,
 		RequireUserEmail:          &requireEmail,
 		AllowUserSignups:          "withToken",
-		SignupDefaultCustomClaims: `[{"key":"role","value":"user"}]`,
+		SignupDefaultCustomClaims: []pocketidinternalv1alpha1.CustomClaim{{Key: "role", Value: "user"}},
 		SignupDefaultUserGroupIDs: []string{"uuid-1", "uuid-2"},
 	}
 
@@ -722,7 +722,7 @@ func TestBuildEnvVars_StandaloneSettings(t *testing.T) {
 
 func TestBuildEnvVars_LocalIPv6Ranges(t *testing.T) {
 	inst := minimalInstance()
-	inst.Spec.LocalIPv6Ranges = "fd00::/8,fe80::/10"
+	inst.Spec.LocalIPv6Ranges = []string{"fd00::/8", "fe80::/10"}
 
 	env := buildEnvVars(inst)
 	requireEnv(t, env, "LOCAL_IPV6_RANGES", "fd00::/8,fe80::/10")

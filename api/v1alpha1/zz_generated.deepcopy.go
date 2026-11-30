@@ -1385,6 +1385,11 @@ func (in *PocketIDInstanceSpec) DeepCopyInto(out *PocketIDInstanceSpec) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.LocalIPv6Ranges != nil {
+		in, out := &in.LocalIPv6Ranges, &out.LocalIPv6Ranges
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	if in.TrustedProxies != nil {
 		in, out := &in.TrustedProxies, &out.TrustedProxies
 		*out = new(TrustedProxiesConfig)
@@ -2162,6 +2167,11 @@ func (in *UserManagementConfig) DeepCopyInto(out *UserManagementConfig) {
 		in, out := &in.RequireUserEmail, &out.RequireUserEmail
 		*out = new(bool)
 		**out = **in
+	}
+	if in.SignupDefaultCustomClaims != nil {
+		in, out := &in.SignupDefaultCustomClaims, &out.SignupDefaultCustomClaims
+		*out = make([]CustomClaim, len(*in))
+		copy(*out, *in)
 	}
 	if in.SignupDefaultUserGroupIDs != nil {
 		in, out := &in.SignupDefaultUserGroupIDs, &out.SignupDefaultUserGroupIDs

@@ -60,7 +60,7 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | `versionCheckDisabled` | boolean |  |  | Disable version checks.<br />Sets VERSION_CHECK_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `rateLimitingDisabled` | boolean |  |  | Disable rate limiting. Pocket-ID's rate limits are permissive enough for the operator, so keeping them is recommended.<br />Sets DISABLE_RATE_LIMITING. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `internalAppUrl` | string |  |  | Internal base URL for split-horizon DNS.<br />Sets INTERNAL_APP_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
-| `localIPv6Ranges` | string |  |  | Local IPv6 ranges (comma-separated CIDRs).<br />Sets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `localIPv6Ranges` | string array |  |  | Local IPv6 ranges (CIDRs).<br />Sets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables. |
 | [`trustedProxies`](#pocketidinstancespectrustedproxies) | object |  |  | TrustedProxies configures which proxies Pocket-ID trusts for X-Forwarded-* headers. When unset, the operator trusts the private/loopback ranges if spec.route.enabled is set.<br />Sets TRUST_PROXY. See https://pocket-id.org/docs/configuration/environment-variables#trust_proxy. |
 | `timezone` | string |  |  | Timezone (e.g. "America/New_York").<br />Sets TZ. |
 | `cimdUrlAllowlist` | string array |  |  | Allowed OAuth Client ID Metadata Document URLs.<br />JSON-encoded into CIMD_URL_ALLOWLIST. See https://pocket-id.org/docs/configuration/environment-variables. |
@@ -417,8 +417,19 @@ UserManagementConfig configures user registration and account settings.
 | `allowOwnAccountEdit` | boolean |  |  | Allow users to edit their own account.<br />Sets ALLOW_OWN_ACCOUNT_EDIT. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `requireUserEmail` | boolean |  |  | Require an email address.<br />Sets REQUIRE_USER_EMAIL. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `allowUserSignups` | string |  |  | User signup mode.<br />Sets ALLOW_USER_SIGNUPS. See https://pocket-id.org/docs/configuration/environment-variables. |
-| `signupDefaultCustomClaims` | string |  |  | Default custom claims for new users.<br />Sets SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables. |
+| [`signupDefaultCustomClaims`](#pocketidinstancespecusermanagementsignupdefaultcustomclaims) | []object |  |  | Default custom claims for new users.<br />JSON-encoded into SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `signupDefaultUserGroupIds` | string array |  |  | Default user group IDs for new users.<br />JSON-encoded into SIGNUP_DEFAULT_USER_GROUP_IDS. See https://pocket-id.org/docs/configuration/environment-variables. |
+
+## `PocketIDInstance.spec.userManagement.signupDefaultCustomClaims[]`
+
+<sup>[↩ PocketIDInstance.spec.userManagement](#pocketidinstancespecusermanagement)</sup>
+
+CustomClaim defines a custom claim key/value pair for a user or user group.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes |  | Key is the claim key. |
+| `value` | string | yes |  | Value is the claim value. |
 
 ## `PocketIDInstance.spec.webauthn`
 

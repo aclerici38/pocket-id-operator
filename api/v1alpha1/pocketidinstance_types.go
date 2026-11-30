@@ -400,9 +400,9 @@ type UserManagementConfig struct {
 	AllowUserSignups string `json:"allowUserSignups,omitempty"`
 
 	// Default custom claims for new users.
-	// Sets SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables.
+	// JSON-encoded into SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
-	SignupDefaultCustomClaims string `json:"signupDefaultCustomClaims,omitempty"`
+	SignupDefaultCustomClaims []CustomClaim `json:"signupDefaultCustomClaims,omitempty"`
 
 	// Default user group IDs for new users.
 	// JSON-encoded into SIGNUP_DEFAULT_USER_GROUP_IDS. See https://pocket-id.org/docs/configuration/environment-variables.
@@ -832,10 +832,10 @@ type PocketIDInstanceSpec struct {
 	// +optional
 	InternalAppURL string `json:"internalAppUrl,omitempty"`
 
-	// Local IPv6 ranges (comma-separated CIDRs).
+	// Local IPv6 ranges (CIDRs).
 	// Sets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
-	LocalIPv6Ranges string `json:"localIPv6Ranges,omitempty"`
+	LocalIPv6Ranges []string `json:"localIPv6Ranges,omitempty"`
 
 	// TrustedProxies configures which proxies Pocket-ID trusts for X-Forwarded-* headers. When unset, the operator trusts the private/loopback ranges if spec.route.enabled is set.
 	// Sets TRUST_PROXY. See https://pocket-id.org/docs/configuration/environment-variables#trust_proxy.
