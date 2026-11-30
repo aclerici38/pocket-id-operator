@@ -81,7 +81,8 @@ func TestReconcileDelete_BlockedGroupBecomesReady(t *testing.T) {
 }
 
 // Once nothing references the group the delete must proceed rather than parking
-// it on DeletionBlocked forever.
+// it on DeletionBlocked forever. A client being deleted doesn't count, or a client
+// and group referencing each other would block each other's deletion forever.
 func TestReconcileDelete_UnreferencedGroupIsNotBlocked(t *testing.T) {
 	scheme := runtime.NewScheme()
 	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
@@ -95,10 +96,21 @@ func TestReconcileDelete_UnreferencedGroupIsNotBlocked(t *testing.T) {
 			DeletionTimestamp: &now,
 		},
 	}
+	terminatingClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "terminating-client",
+			Namespace:         "default",
+			Finalizers:        []string{"pocketid.internal/user-group-oidc-client-finalizer"},
+			DeletionTimestamp: &now,
+		},
+		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
+			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{{Name: group.Name}},
+		},
+	}
 
 	c := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithObjects(group).
+		WithObjects(group, terminatingClient).
 		WithStatusSubresource(group).
 		Build()
 

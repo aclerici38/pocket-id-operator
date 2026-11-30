@@ -602,11 +602,13 @@ func (r *Reconciler) aggregateAllowedUserGroupIDs(ctx context.Context, oidcClien
 		}
 	}
 
-	// Extract status.GroupID from UserGroups that reference this client
+	// Extract status.GroupID from UserGroups that reference this client. A group without one
+	// must fail the reconcile: skipping it could leave no groups and lift the restriction.
 	for _, group := range userGroups.Items {
-		if group.Status.GroupID != "" {
-			groupIDSet[group.Status.GroupID] = struct{}{}
+		if group.Status.GroupID == "" {
+			return nil, fmt.Errorf("user group %s/%s has no GroupID in status", group.Namespace, group.Name)
 		}
+		groupIDSet[group.Status.GroupID] = struct{}{}
 	}
 
 	groupIDs := make([]string, 0, len(groupIDSet))
