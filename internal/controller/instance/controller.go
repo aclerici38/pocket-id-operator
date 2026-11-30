@@ -43,6 +43,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	appsv1apply "k8s.io/client-go/applyconfigurations/apps/v1"
@@ -341,8 +342,13 @@ func (r *Reconciler) workloadReplicas(ctx context.Context, instance *pocketidint
 	if ptr.Deref(*current, 1) != 0 && templateHAEnabled(*template) == templateHAEnabled(pt) {
 		return want, nil
 	}
+	// Finished pods run nothing, and a ReplicaSet leaves evicted ones behind until pod GC.
+	running := client.MatchingFieldsSelector{Selector: fields.AndSelectors(
+		fields.OneTermNotEqualSelector("status.phase", string(corev1.PodFailed)),
+		fields.OneTermNotEqualSelector("status.phase", string(corev1.PodSucceeded)),
+	)}
 	pods := &corev1.PodList{}
-	if err := r.APIReader.List(ctx, pods, client.InNamespace(instance.Namespace), client.MatchingLabels(selectorLabels(instance)), client.Limit(1)); err != nil || len(pods.Items) > 0 {
+	if err := r.APIReader.List(ctx, pods, client.InNamespace(instance.Namespace), client.MatchingLabels(selectorLabels(instance)), running, client.Limit(1)); err != nil || len(pods.Items) > 0 {
 		return 0, err
 	}
 	return want, nil
