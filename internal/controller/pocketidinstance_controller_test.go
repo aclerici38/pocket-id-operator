@@ -1713,8 +1713,13 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			update(3, "")
 			Eventually(workload, timeout, interval).Should(Equal("0 RollingUpdate"))
 			Consistently(workload, "1s", interval).Should(Equal("0 RollingUpdate"))
-			Expect(k8sClient.Delete(ctx, oldPod())).To(Succeed())
+			By("ignoring an old pod that was evicted")
+			evicted := oldPod()
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(evicted), evicted)).To(Succeed())
+			evicted.Status.Phase = corev1.PodFailed
+			Expect(k8sClient.Status().Update(ctx, evicted)).To(Succeed())
 			Eventually(workload, timeout, interval).Should(Equal("3 RollingUpdate"))
+			Expect(k8sClient.Delete(ctx, evicted)).To(Succeed())
 
 			By("scaling down to 1 replica that keeps rolling")
 			Expect(k8sClient.Create(ctx, oldPod())).To(Succeed())
