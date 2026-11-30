@@ -100,7 +100,8 @@ spec:
   versionCheckDisabled: true
   rateLimitingDisabled: true
   auditLogRetentionDays: 30
-  localIPv6Ranges: "fd00::/8"
+  localIPv6Ranges:
+  - "fd00::/8"
   timezone: "UTC"
   trustedProxies:
     enabled: true
@@ -134,7 +135,9 @@ spec:
     allowOwnAccountEdit: false
     requireUserEmail: false
     allowUserSignups: "withToken"
-    signupDefaultCustomClaims: '[{"key":"department","value":"platform"}]'
+    signupDefaultCustomClaims:
+    - key: department
+      value: platform
     signupDefaultUserGroupIds:
     - "3f2504e0-4f89-11d3-9a0c-0305e82c3301"
     - "3f2504e0-4f89-11d3-9a0c-0305e82c3302"

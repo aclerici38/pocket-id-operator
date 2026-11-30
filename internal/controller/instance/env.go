@@ -373,8 +373,10 @@ func buildUserManagementEnv(instance *pocketidinternalv1alpha1.PocketIDInstance)
 	if um.AllowUserSignups != "" {
 		env = append(env, corev1.EnvVar{Name: "ALLOW_USER_SIGNUPS", Value: um.AllowUserSignups})
 	}
-	if um.SignupDefaultCustomClaims != "" {
-		env = append(env, corev1.EnvVar{Name: "SIGNUP_DEFAULT_CUSTOM_CLAIMS", Value: um.SignupDefaultCustomClaims})
+	if len(um.SignupDefaultCustomClaims) > 0 {
+		// Pocket-ID reads SIGNUP_DEFAULT_CUSTOM_CLAIMS as a JSON-encoded array of {key, value} objects.
+		claims, _ := json.Marshal(um.SignupDefaultCustomClaims)
+		env = append(env, corev1.EnvVar{Name: "SIGNUP_DEFAULT_CUSTOM_CLAIMS", Value: string(claims)})
 	}
 	if len(um.SignupDefaultUserGroupIDs) > 0 {
 		// Pocket-ID reads SIGNUP_DEFAULT_USER_GROUP_IDS as a JSON-encoded array of strings.
@@ -482,8 +484,8 @@ func buildStandaloneEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []c
 	if c := instance.Spec.Persistence.Cache; c != nil && c.Path != "" {
 		env = append(env, corev1.EnvVar{Name: "CACHE_PATH", Value: c.Path})
 	}
-	if instance.Spec.LocalIPv6Ranges != "" {
-		env = append(env, corev1.EnvVar{Name: "LOCAL_IPV6_RANGES", Value: instance.Spec.LocalIPv6Ranges})
+	if len(instance.Spec.LocalIPv6Ranges) > 0 {
+		env = append(env, corev1.EnvVar{Name: "LOCAL_IPV6_RANGES", Value: strings.Join(instance.Spec.LocalIPv6Ranges, ",")})
 	}
 	if instance.Spec.Timezone != "" {
 		env = append(env, corev1.EnvVar{Name: "TZ", Value: instance.Spec.Timezone})

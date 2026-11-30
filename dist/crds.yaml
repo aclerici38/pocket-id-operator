@@ -2677,9 +2677,11 @@ spec:
                 type: object
               localIPv6Ranges:
                 description: |-
-                  Local IPv6 ranges (comma-separated CIDRs).
+                  Local IPv6 ranges (CIDRs).
                   Sets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables.
-                type: string
+                items:
+                  type: string
+                type: array
               logging:
                 description: Logging configuration.
                 properties:
@@ -4381,8 +4383,22 @@ spec:
                   signupDefaultCustomClaims:
                     description: |-
                       Default custom claims for new users.
-                      Sets SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables.
-                    type: string
+                      JSON-encoded into SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables.
+                    items:
+                      description: CustomClaim defines a custom claim key/value pair
+                        for a user or user group.
+                      properties:
+                        key:
+                          description: Key is the claim key.
+                          type: string
+                        value:
+                          description: Value is the claim value.
+                          type: string
+                      required:
+                      - key
+                      - value
+                      type: object
+                    type: array
                   signupDefaultUserGroupIds:
                     description: |-
                       Default user group IDs for new users.

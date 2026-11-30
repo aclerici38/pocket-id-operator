@@ -4220,9 +4220,12 @@
                             ]
                           },
                           "localIPv6Ranges": {
-                            "description": "Local IPv6 ranges (comma-separated CIDRs).\nSets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables.",
+                            "description": "Local IPv6 ranges (CIDRs).\nSets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables.",
+                            "items": {
+                              "type": "string"
+                            },
                             "type": [
-                              "string",
+                              "array",
                               "null"
                             ]
                           },
@@ -6338,9 +6341,28 @@
                                 ]
                               },
                               "signupDefaultCustomClaims": {
-                                "description": "Default custom claims for new users.\nSets SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables.",
+                                "description": "Default custom claims for new users.\nJSON-encoded into SIGNUP_DEFAULT_CUSTOM_CLAIMS. See https://pocket-id.org/docs/configuration/environment-variables.",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "description": "CustomClaim defines a custom claim key/value pair for a user or user group.",
+                                  "properties": {
+                                    "key": {
+                                      "description": "Key is the claim key.",
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "description": "Value is the claim value.",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "value"
+                                  ],
+                                  "type": "object"
+                                },
                                 "type": [
-                                  "string",
+                                  "array",
                                   "null"
                                 ]
                               },

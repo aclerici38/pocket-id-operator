@@ -58,7 +58,9 @@ spec:
   versionCheckDisabled: true
   auditLogRetentionDays: 30
   timezone: "America/New_York"
-  localIPv6Ranges: "fd00::/8,fe80::/10"
+  localIPv6Ranges:
+    - "fd00::/8"
+    - "fe80::/10"
 ```
 
 ## StatefulSet With Operator-Managed PVC
@@ -295,7 +297,9 @@ spec:
     allowOwnAccountEdit: true
     requireUserEmail: true
     allowUserSignups: "disabled"
-    signupDefaultCustomClaims: '[]' # JSON array of default claims
+    signupDefaultCustomClaims:
+      - key: department
+        value: engineering
     signupDefaultUserGroupIds: # UUIDs of default groups
       - "550e8400-e29b-41d4-a716-446655440000"
 ```
