@@ -733,7 +733,7 @@ func tokenParamSecret(t *testing.T, oidcClient *pocketidinternalv1alpha1.PocketI
 
 	objects := append([]client.Object{oidcClient, instance}, apis...)
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
 
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
@@ -920,8 +920,9 @@ func TestReconcileSecret_CreateForPublicClient(t *testing.T) {
 		Build()
 
 	reconciler := &Reconciler{
-		Client: fakeClient,
-		Scheme: scheme,
+		Client:    fakeClient,
+		APIReader: fakeClient,
+		Scheme:    scheme,
 	}
 
 	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil)
@@ -1034,8 +1035,9 @@ func TestReconcileSecret_StoreClientSecretDisabled(t *testing.T) {
 				Build()
 
 			reconciler := &Reconciler{
-				Client: fakeClient,
-				Scheme: scheme,
+				Client:    fakeClient,
+				APIReader: fakeClient,
+				Scheme:    scheme,
 			}
 
 			key := client.ObjectKeyFromObject(oidcClient)
@@ -1122,7 +1124,7 @@ func TestReconcileSecret_StoreClientSecretDisabledClearsRotationGauges(t *testin
 	}
 
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(oidcClient, instance).Build()
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
 
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)

@@ -29,6 +29,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -82,6 +83,10 @@ const (
 // shorter error interval.
 var errAwaitingCIMD = stderrors.New(
 	"CIMD client does not exist yet; Pocket-ID creates it on the app's first authorization request")
+
+// errSecretConflict reports a credentials Secret this client cannot write: one the operator
+// doesn't manage, or one another resource controls.
+var errSecretConflict = stderrors.New("credentials Secret conflict")
 
 // Reconciler reconciles a PocketIDOIDCClient object
 type Reconciler struct {
@@ -245,7 +250,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, secrets); err != nil {
 		log.Error(err, "Failed to reconcile OIDC client secret")
-		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionFalse, "SecretReconcileError", err.Error())
+		reason := "SecretReconcileError"
+		if stderrors.Is(err, errSecretConflict) {
+			reason = "SecretConflict"
+		}
+		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionFalse, reason, err.Error())
 		return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
 	}
 
@@ -1181,6 +1190,11 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 		return nil
 	}
 
+	// Checked before minting: a mint whose Secret write then fails is retried every reconcile.
+	if err := r.checkSecretWritable(ctx, oidcClient, secretName); err != nil {
+		return err
+	}
+
 	keys := r.GetSecretKeys(oidcClient)
 
 	secretData := make(map[string][]byte)
@@ -1267,6 +1281,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	})
 
 	if err != nil {
+		discardRejectedMint(ctx, oidcClient, apiClient, minted, err)
 		return fmt.Errorf("failed to create or update secret: %w", err)
 	}
 
@@ -1711,6 +1726,46 @@ func storeClientSecret(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) 
 		return *oidcClient.Spec.Secret.StoreClientSecret
 	}
 	return true
+}
+
+// checkSecretWritable returns errSecretConflict when the credentials Secret exists but this client
+// cannot write it. The cache holds only managed Secrets, so a miss is confirmed against the API
+// server before treating the name as free.
+func (r *Reconciler) checkSecretWritable(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, name string) error {
+	key := client.ObjectKey{Namespace: oidcClient.Namespace, Name: name}
+	secret := &corev1.Secret{}
+	err := r.Get(ctx, key, secret)
+	if apierrors.IsNotFound(err) {
+		if err = r.APIReader.Get(ctx, key, secret); apierrors.IsNotFound(err) {
+			return nil
+		}
+		if err == nil && !common.IsManagedByOperator(secret) {
+			return fmt.Errorf("%w: Secret %q exists and is not managed by the operator", errSecretConflict, name)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("failed to get secret: %w", err)
+	}
+	if owner := metav1.GetControllerOf(secret); owner != nil && owner.UID != oidcClient.UID {
+		return fmt.Errorf("%w: Secret %q is controlled by %s %q", errSecretConflict, name, owner.Kind, owner.Name)
+	}
+	return nil
+}
+
+// discardRejectedMint deletes a minted secret whose Secret write certainly stored nothing: left
+// behind, each retry adds one until Pocket-ID's cap forces out the credential in use. An ambiguous
+// failure keeps it, as the write may have landed.
+func discardRejectedMint(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, minted *pid.OIDCClientSecretDto, writeErr error) {
+	var owned *controllerutil.AlreadyOwnedError
+	rejected := apierrors.IsAlreadyExists(writeErr) || apierrors.IsConflict(writeErr) || apierrors.IsForbidden(writeErr) ||
+		apierrors.IsInvalid(writeErr) || stderrors.As(writeErr, &owned)
+	if minted == nil || !rejected {
+		return
+	}
+	if err := deleteClientSecret(ctx, apiClient, oidcClient.Status.ClientID, minted.ID); err != nil {
+		logf.FromContext(ctx).Error(err, "Failed to discard a client secret that could not be stored",
+			"name", oidcClient.Name, "clientID", oidcClient.Status.ClientID)
+	}
 }
 
 func (r *Reconciler) GetSecretName(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) string {
