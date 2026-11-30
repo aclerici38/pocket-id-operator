@@ -285,6 +285,8 @@ func PatchStatus(ctx context.Context, c client.Client, obj, base client.Object) 
 }
 
 // IsReferencedByList checks if a resource is referenced by any item in a list.
+// Items that are being deleted don't count, so resources referencing each other
+// can't block each other's deletion forever.
 //
 // Parameters:
 //   - ctx: context for the operation
@@ -301,16 +303,11 @@ func IsReferencedByList(
 	list client.ObjectList,
 	predicate func(item client.Object) bool,
 ) (bool, error) {
-	if err := c.List(ctx, list, client.MatchingFields{indexKey: indexValue}); err == nil {
-		items, err := meta.ExtractList(list)
-		if err != nil {
+	indexed := c.List(ctx, list, client.MatchingFields{indexKey: indexValue}) == nil
+	if !indexed {
+		if err := c.List(ctx, list); err != nil {
 			return false, err
 		}
-		return len(items) > 0, nil
-	}
-
-	if err := c.List(ctx, list); err != nil {
-		return false, err
 	}
 
 	items, err := meta.ExtractList(list)
@@ -319,7 +316,8 @@ func IsReferencedByList(
 	}
 
 	for _, item := range items {
-		if predicate(item.(client.Object)) {
+		obj := item.(client.Object)
+		if obj.GetDeletionTimestamp().IsZero() && (indexed || predicate(obj)) {
 			return true, nil
 		}
 	}

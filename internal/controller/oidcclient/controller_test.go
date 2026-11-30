@@ -2361,6 +2361,13 @@ func TestAggregateAllowedUserGroupIDs_ReverseOnly(t *testing.T) {
 	if len(ids) != 1 || ids[0] != "gid-b" {
 		t.Errorf("expected [gid-b], got %v", ids)
 	}
+
+	// Skipping a group with no ID yet would leave no groups and lift the restriction.
+	group.Status.GroupID = ""
+	reconciler.Client = newAggregationFakeClient(scheme, group, oidcClient)
+	if ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil); err == nil {
+		t.Errorf("expected an error for a referencing group without a GroupID, got %v", ids)
+	}
 }
 
 func TestAggregateAllowedUserGroupIDs_Union(t *testing.T) {
