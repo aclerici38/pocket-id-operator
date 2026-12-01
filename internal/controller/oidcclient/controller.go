@@ -1480,6 +1480,14 @@ func (r *Reconciler) reconcileClientSecretData(
 	// mint a replacement every reconcile. An externally-managed secret cannot reach here:
 	// storeClientSecret false returns above.
 	if !decision.regenerate && stored != "" && !clientSecretPresent(stored, observed) {
+		// The cache can still hold the value a rotation just replaced and retired.
+		fresh := &corev1.Secret{}
+		if err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(decision.existing), fresh); err != nil {
+			return nil, false, fmt.Errorf("re-read client secret: %w", err)
+		}
+		decision.existing, stored = fresh, string(fresh.Data[keys.ClientSecret])
+	}
+	if !decision.regenerate && stored != "" && !clientSecretPresent(stored, observed) {
 		decision.regenerate, decision.trigger, decision.scheduled = true, "drift", false
 		scheduledRotation = false
 		logf.FromContext(ctx).Info("Stored client secret no longer exists in Pocket-ID; minting a replacement",
