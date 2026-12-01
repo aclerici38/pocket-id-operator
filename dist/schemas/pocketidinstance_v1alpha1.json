@@ -4824,6 +4824,10 @@
           "rule": "self.deploymentType != 'StatefulSet' || (has(self.persistence) \u0026\u0026 has(self.persistence.cache) ? has(oldSelf.persistence) \u0026\u0026 has(oldSelf.persistence.cache) \u0026\u0026 self.persistence.cache == oldSelf.persistence.cache : !has(oldSelf.persistence) || !has(oldSelf.persistence.cache))"
         },
         {
+          "message": "the persistence volumeClaimTemplate (enabled, existingClaim, storageClass, size, accessModes) is immutable when deploymentType is StatefulSet",
+          "rule": "self.deploymentType != 'StatefulSet' || (self.?persistence.enabled.orValue(false) \u0026\u0026 self.?persistence.existingClaim.orValue(\"\") == \"\" ? oldSelf.?persistence.enabled.orValue(false) \u0026\u0026 oldSelf.?persistence.existingClaim.orValue(\"\") == \"\" \u0026\u0026 (has(self.persistence.storageClass) ? self.persistence.storageClass : \"\") == (has(oldSelf.persistence.storageClass) ? oldSelf.persistence.storageClass : \"\") \u0026\u0026 self.persistence.size == oldSelf.persistence.size \u0026\u0026 self.persistence.accessModes == oldSelf.persistence.accessModes : !(oldSelf.?persistence.enabled.orValue(false) \u0026\u0026 oldSelf.?persistence.existingClaim.orValue(\"\") == \"\"))"
+        },
+        {
           "message": "external is immutable; create a new PocketIDInstance to switch modes",
           "rule": "has(self.external) == has(oldSelf.external)"
         },

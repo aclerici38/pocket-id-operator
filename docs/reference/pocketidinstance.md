@@ -12,6 +12,7 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 
 - deploymentType is immutable
 - persistence.cache is immutable when deploymentType is StatefulSet
+- the persistence volumeClaimTemplate (enabled, existingClaim, storageClass, size, accessModes) is immutable when deploymentType is StatefulSet
 - external is immutable; create a new PocketIDInstance to switch modes
 - fileBackend must be 's3' (or unset) when s3 config is present
 - encryptionKey value must be at least 16 characters
