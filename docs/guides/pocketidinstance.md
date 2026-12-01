@@ -123,12 +123,12 @@ Behavior:
 You can optionally have the operator manage a `HTTPRoute` for the instance. See [example](../examples/pocketidinstance.md#httproute-gateway-api).
 
 Requirements:
-- Gateway API CRDs must be installed in the cluster (`gateway.networking.k8s.io/v1`) before the operator starts. If you install them later, restart the operator.
+- Gateway API CRDs must be installed in the cluster (`gateway.networking.k8s.io/v1`).
 - At least one `parentRef` is required.
 
 Behavior:
 - If `spec.route.hostnames` is omitted, the operator derives the hostname from `spec.appUrl`.
-- If Gateway API CRDs were missing when the operator started and route is enabled, reconcile logs an error and does not create the route.
+- If Gateway API CRDs were missing when the operator started and route is enabled, reconcile logs an error and does not create the route. Once the CRDs are installed, the operator restarts itself to manage the route.
 - Created HTTPRoute defaults to the name of the PocketIDInstance
 - Enabling the route also sets a sensible `TRUST_PROXY` default of private CIDRs (see [Trusted Proxies](#trusted-proxies)).
 

@@ -45,6 +45,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	appsv1apply "k8s.io/client-go/applyconfigurations/apps/v1"
 	corev1apply "k8s.io/client-go/applyconfigurations/core/v1"
@@ -843,10 +844,19 @@ func setServicePort(ports *[]corev1.ServicePort, port corev1.ServicePort) {
 func (r *Reconciler) reconcileHTTPRoute(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
 	enabled := instance.Spec.Route != nil && instance.Spec.Route.Enabled
 	if !r.GatewayAPI {
-		if enabled {
-			return fmt.Errorf("httproute is enabled but Gateway API CRDs are not installed; restart the operator after installing them")
+		if !enabled {
+			return nil
 		}
-		return nil
+		// HTTPRoutes can only be cached and watched from startup, so restart once the CRD is installed.
+		served, err := ServesHTTPRoute(r.RESTMapper())
+		if err != nil {
+			return err
+		}
+		if served {
+			logf.FromContext(ctx).Info("Gateway API HTTPRoute CRD installed; restarting the operator to manage HTTPRoutes")
+			r.halt(0)
+		}
+		return fmt.Errorf("httproute is enabled but Gateway API CRDs are not installed")
 	}
 
 	routeName := instance.Name
@@ -895,6 +905,17 @@ func (r *Reconciler) reconcileHTTPRoute(ctx context.Context, instance *pocketidi
 	}
 
 	return r.Apply(ctx, httpRoute, client.FieldOwner("pocket-id-operator"))
+}
+
+// ServesHTTPRoute reports whether the cluster serves the Gateway API HTTPRoute kind. Only a
+// no-match error means it is absent; any other error is returned so a transient failure isn't
+// read as the CRD being missing.
+func ServesHTTPRoute(mapper meta.RESTMapper) (bool, error) {
+	_, err := mapper.RESTMapping(schema.GroupKind{Group: gatewayv1.GroupName, Kind: "HTTPRoute"}, gatewayv1.GroupVersion.Version)
+	if meta.IsNoMatchError(err) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // buildHTTPRouteSpec merges the optional user-provided spec.route.template with the

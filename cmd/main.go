@@ -34,7 +34,6 @@ import (
 	"go.uber.org/zap/zapcore"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -158,7 +157,8 @@ func main() {
 		&corev1.Secret{}:                {Label: managedBySelector},
 	}
 	// Gateway API is optional. Caching or watching HTTPRoute without its CRD stops the manager
-	// starting, so HTTPRoutes are only managed when the CRD is installed at startup.
+	// starting, so HTTPRoutes are only managed when the CRD is installed at startup. The instance
+	// controller restarts the operator once it is installed and a route is enabled.
 	gatewayAPI, err := servesHTTPRoute(cfg)
 	if err != nil {
 		setupLog.Error(err, "unable to discover Gateway API")
@@ -167,7 +167,7 @@ func main() {
 	if gatewayAPI {
 		byObject[&gatewayv1.HTTPRoute{}] = cache.ByObject{Label: managedBySelector}
 	} else {
-		setupLog.Info("Gateway API HTTPRoute CRD not installed; restart the operator after installing it")
+		setupLog.Info("Gateway API HTTPRoute CRD not installed; HTTPRoutes are disabled until it is")
 	}
 	cacheOptions := cache.Options{
 		ByObject: byObject,
@@ -287,9 +287,7 @@ func main() {
 	}
 }
 
-// servesHTTPRoute reports whether the cluster serves the Gateway API HTTPRoute kind. Only a
-// no-match error means it is absent; any other error is returned so a transient failure can't
-// leave HTTPRoutes disabled until the next restart.
+// servesHTTPRoute reports whether the cluster serves the Gateway API HTTPRoute kind.
 func servesHTTPRoute(cfg *rest.Config) (bool, error) {
 	httpClient, err := rest.HTTPClientFor(cfg)
 	if err != nil {
@@ -299,13 +297,5 @@ func servesHTTPRoute(cfg *rest.Config) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	gvk, err := apiutil.GVKForObject(&gatewayv1.HTTPRoute{}, scheme)
-	if err != nil {
-		return false, err
-	}
-	_, err = mapper.RESTMapping(gvk.GroupKind(), gvk.Version)
-	if meta.IsNoMatchError(err) {
-		return false, nil
-	}
-	return err == nil, err
+	return instance.ServesHTTPRoute(mapper)
 }
