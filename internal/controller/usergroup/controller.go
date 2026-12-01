@@ -148,7 +148,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// avoid concurrent writes to the shared join table causing DB deadlocks, so it is only checked.
 	if _, err := helpers.ResolveOIDCClientReferences(ctx, r.Client, userGroup.Spec.AllowedOIDCClients, userGroup.Namespace); err != nil {
 		_ = r.SetReadyCondition(ctx, userGroup, metav1.ConditionFalse, "ReconcileError", "resolve allowed OIDC client references: "+err.Error())
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		// The OIDC client watch requeues the group once the client resolves.
+		return common.ApplyResync(ctrl.Result{}), nil
 	}
 
 	_ = r.SetReadyCondition(ctx, userGroup, metav1.ConditionTrue, "Reconciled", "User group is in sync")
