@@ -22,6 +22,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/types"
 
@@ -210,6 +211,21 @@ var _ = Describe("PocketIDUserGroup Controller", func() {
 				}
 				return cond.Reason
 			}, timeout, interval).Should(Equal("InstanceSelectionError"))
+		})
+	})
+
+	Context("List key uniqueness", func() {
+		It("should reject two custom claims with the same key", func() {
+			group := &pocketidinternalv1alpha1.PocketIDUserGroup{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-duplicate-claims", Namespace: namespace},
+				Spec: pocketidinternalv1alpha1.PocketIDUserGroupSpec{CustomClaims: []pocketidinternalv1alpha1.CustomClaim{
+					{Key: "team", Value: "a"},
+					{Key: "team", Value: "b"},
+				}},
+			}
+			err := k8sClient.Create(ctx, group)
+			Expect(errors.IsInvalid(err)).To(BeTrue(), "got %v", err)
+			Expect(err.Error()).To(ContainSubstring("spec.customClaims[1]: Duplicate value"))
 		})
 	})
 })

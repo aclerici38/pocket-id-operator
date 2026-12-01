@@ -148,10 +148,14 @@ type PocketIDUserSpec struct {
 
 	// APIKeys is a list of API keys to create for this user.
 	// +optional
+	// +listType=map
+	// +listMapKey=name
 	APIKeys []APIKeySpec `json:"apiKeys,omitempty"`
 
 	// CustomClaims are additional claims to attach to this user. User claims take precedence over claims inherited from the user's groups.
 	// +optional
+	// +listType=map
+	// +listMapKey=key
 	CustomClaims []CustomClaim `json:"customClaims,omitempty"`
 }
 

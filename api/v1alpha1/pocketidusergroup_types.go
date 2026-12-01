@@ -86,6 +86,8 @@ type PocketIDUserGroupSpec struct {
 
 	// CustomClaims are additional claims to attach to every user in this group. A user's own claim with the same key takes precedence.
 	// +optional
+	// +listType=map
+	// +listMapKey=key
 	CustomClaims []CustomClaim `json:"customClaims,omitempty"`
 
 	// Users is the group's full member list. When set, members added outside the operator are removed; when unset, membership is left alone.
