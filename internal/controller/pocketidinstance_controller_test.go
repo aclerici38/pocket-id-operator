@@ -349,6 +349,22 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			}, timeout, interval).Should(BeTrue())
 		})
 
+		It("Should keep the old HTTPRoute when the renamed one is rejected", func() {
+			key := types.NamespacedName{Name: routeName, Namespace: namespace}
+			Eventually(func() error { return k8sClient.Get(ctx, key, &gatewayv1.HTTPRoute{}) }, timeout, interval).Should(Succeed())
+
+			Eventually(func() error {
+				current := &pocketidinternalv1alpha1.PocketIDInstance{}
+				if err := k8sClient.Get(ctx, types.NamespacedName{Name: instanceName, Namespace: namespace}, current); err != nil {
+					return err
+				}
+				current.Spec.Route.Name = "Invalid_Name"
+				return k8sClient.Update(ctx, current)
+			}, timeout, interval).Should(Succeed())
+
+			Consistently(func() error { return k8sClient.Get(ctx, key, &gatewayv1.HTTPRoute{}) }, time.Second*2, interval).Should(Succeed())
+		})
+
 		It("Should delete HTTPRoute when route is disabled", func() {
 			httpRoute := &gatewayv1.HTTPRoute{}
 			Eventually(func() error {

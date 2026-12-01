@@ -859,28 +859,31 @@ func (r *Reconciler) reconcileHTTPRoute(ctx context.Context, instance *pocketidi
 		return fmt.Errorf("httproute is enabled but Gateway API CRDs are not installed")
 	}
 
-	routeName := instance.Name
-	if enabled && instance.Spec.Route.Name != "" {
-		routeName = instance.Spec.Route.Name
+	var routeName string
+	if enabled {
+		routeName = cmp.Or(instance.Spec.Route.Name, instance.Name)
+		if err := r.applyHTTPRoute(ctx, instance, routeName); err != nil {
+			return err
+		}
 	}
 
-	// Delete the instance's routes it no longer wants, including the old one after a rename.
+	// Delete the instance's other routes, such as the old one after a rename, only once the
+	// current one is applied, so a failed apply leaves the old route serving.
 	routes := &gatewayv1.HTTPRouteList{}
 	if err := r.List(ctx, routes, client.InNamespace(instance.Namespace)); err != nil {
 		return err
 	}
 	for i := range routes.Items {
-		route := &routes.Items[i]
-		if metav1.IsControlledBy(route, instance) && (!enabled || route.Name != routeName) {
+		if route := &routes.Items[i]; metav1.IsControlledBy(route, instance) && route.Name != routeName {
 			if err := r.Delete(ctx, route); client.IgnoreNotFound(err) != nil {
 				return err
 			}
 		}
 	}
-	if !enabled {
-		return nil
-	}
+	return nil
+}
 
+func (r *Reconciler) applyHTTPRoute(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, routeName string) error {
 	ownerRef, err := common.ControllerOwnerReference(instance, r.Scheme)
 	if err != nil {
 		return err
