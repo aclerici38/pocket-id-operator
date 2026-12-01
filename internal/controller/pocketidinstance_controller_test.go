@@ -61,6 +61,15 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		namespace = defaultNamespace
 	})
 
+	// envtest runs no garbage collector, so workloads owned by a deleted instance would
+	// survive into the next spec that reuses the instance name and be read as its own.
+	AfterEach(func() {
+		for _, obj := range []client.Object{&appsv1.Deployment{}, &appsv1.StatefulSet{}, &gatewayv1.HTTPRoute{}} {
+			Expect(k8sClient.DeleteAllOf(ctx, obj, client.InNamespace(namespace),
+				client.MatchingLabels{common.ManagedByLabelKey: common.ManagedByLabelValue})).To(Succeed())
+		}
+	})
+
 	Context("When creating a PocketIDInstance with Deployment type", func() {
 		const instanceName = "test-deployment-instance"
 
