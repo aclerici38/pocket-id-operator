@@ -173,6 +173,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if err := r.Get(ctx, req.NamespacedName, instance); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			metrics.DeleteReadinessGauge("PocketIDInstance", req.Namespace, req.Name)
+			metrics.DeleteInstanceInfo(req.Namespace, req.Name)
 		}
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
@@ -232,7 +233,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if deploymentType == "" {
 			deploymentType = "Deployment"
 		}
-		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Status.Version, deploymentType, instance.Spec.AppURL)
+		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, deploymentType, instance.Spec.AppURL)
 		return common.ApplyResync(ctrl.Result{}), nil
 	}
 
@@ -284,7 +285,7 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	}
 
 	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, ready == metav1.ConditionTrue)
-	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Status.Version, "External", instance.Spec.External.URL)
+	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, "External", instance.Spec.External.URL)
 
 	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
 
@@ -1063,7 +1064,6 @@ func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidint
 		deploymentType = "Deployment"
 	}
 
-	oldVersion := instance.Status.Version
 	if instance.Status.Version != version {
 		base := instance.DeepCopy()
 		instance.Status.Version = version
@@ -1072,7 +1072,7 @@ func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidint
 		}
 	}
 
-	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, oldVersion, version, deploymentType, instance.Spec.AppURL)
+	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, version, deploymentType, instance.Spec.AppURL)
 
 	r.haltIfUnsupportedVersion(log, instance, version)
 

@@ -166,7 +166,7 @@ Counts `PocketIDUser` API keys the operator created, updated, renewed or deleted
 
 **Type:** Gauge (info-style, always `1`) · **Labels:** `namespace`, `name`, `version`, `deployment_type`, `app_url`
 
-Metadata about each `PocketIDInstance`. The value is always `1`; use the labels to identify the instance. When the Pocket-ID version changes, the old series is deleted and replaced so stale series do not accumulate.
+Metadata about each `PocketIDInstance`. The value is always `1`; use the labels to identify the instance. When any label changes, the old series is deleted and replaced, and the series is removed when the instance is deleted, so stale series do not accumulate.
 
 | Label | Values |
 | --- | --- |

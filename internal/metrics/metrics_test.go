@@ -107,3 +107,50 @@ func TestDeleteOIDCClientRotationMetrics_ClearsAllGauges(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordInstanceInfo_ReplacesStaleSeries(t *testing.T) {
+	const ns, name = "test-ns", "instance"
+	t.Cleanup(func() { InstanceInfo.Reset() })
+
+	RecordInstanceInfo(ns, name, "v3.0.0", "Deployment", "https://old.example.com")
+	RecordInstanceInfo(ns, name, "v3.0.0", "StatefulSet", "https://new.example.com")
+	RecordInstanceInfo("other-ns", name, "v3.0.0", "Deployment", "")
+
+	if c := testutil.CollectAndCount(InstanceInfo); c != 2 {
+		t.Fatalf("instance info series = %d, want 2 (one per instance)", c)
+	}
+	if got := testutil.ToFloat64(InstanceInfo.WithLabelValues(ns, name, "v3.0.0", "StatefulSet", "https://new.example.com")); got != 1 {
+		t.Errorf("current series = %v, want 1", got)
+	}
+
+	DeleteInstanceInfo(ns, name)
+	if c := testutil.CollectAndCount(InstanceInfo); c != 1 {
+		t.Errorf("instance info series = %d, want 1 after delete", c)
+	}
+}
+
+func TestDeleteOIDCClientRotationMetrics_DeletesCounters(t *testing.T) {
+	const ns, name = "test-ns", "rot-counters"
+	t.Cleanup(func() {
+		OIDCClientSecretRotations.Reset()
+		OIDCClientSecretsRetired.Reset()
+		OIDCClientRotationDeferred.Reset()
+	})
+
+	InitOIDCClientRotationCounters(ns, name)
+	OIDCClientSecretsRetired.WithLabelValues(ns, name, "superseded").Inc()
+	OIDCClientRotationDeferred.WithLabelValues(ns, name, "min_spacing").Inc()
+	InitOIDCClientRotationCounters(ns, "other")
+
+	DeleteOIDCClientRotationMetrics(ns, name)
+
+	if c := testutil.CollectAndCount(OIDCClientSecretRotations); c != len(rotationResults)*len(rotationTriggers) {
+		t.Errorf("rotation series = %d, want only the other client's", c)
+	}
+	if c := testutil.CollectAndCount(OIDCClientSecretsRetired); c != 0 {
+		t.Errorf("retired series = %d, want 0", c)
+	}
+	if c := testutil.CollectAndCount(OIDCClientRotationDeferred); c != 0 {
+		t.Errorf("deferred series = %d, want 0", c)
+	}
+}
