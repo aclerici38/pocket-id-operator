@@ -25,6 +25,19 @@ instance:
     # interval is the scrape interval.
     interval: ""
 
+  # podDisruptionBudget configures a PodDisruptionBudget for the instance's pods.
+  podDisruptionBudget:
+    # enabled creates the PodDisruptionBudget.
+    enabled: false
+    # labels are added to the PodDisruptionBudget.
+    labels: {}
+    # maxUnavailable is how many pods a voluntary disruption, such as a node drain, may stop at once.
+    maxUnavailable: 1
+    # minAvailable is how many pods must stay available. Set it instead of maxUnavailable.
+    # minAvailable: 2
+    # unhealthyPodEvictionPolicy AlwaysAllow lets a drain evict pods that aren't ready, so a crash-looping pod can't block it.
+    unhealthyPodEvictionPolicy: AlwaysAllow
+
   # spec is the PocketIDInstance spec. See https://pocket-id-operator.pages.dev/reference/pocketidinstance/
   spec:
     # REQUIRED for a deployed instance; omit for external instances.
@@ -60,6 +73,20 @@ instance:
     #
     # metrics:
     #   enabled: true
+    #
+    # High availability: needs a Postgres databaseUrl and fileBackend database or s3.
+    # replicas: 3
+    # fileBackend: database
+    # podTemplate:
+    #   spec:
+    #     topologySpreadConstraints:
+    #       - maxSkew: 1
+    #         topologyKey: kubernetes.io/hostname
+    #         whenUnsatisfiable: ScheduleAnyway
+    #         labelSelector:
+    #           matchLabels:
+    #             app.kubernetes.io/name: pocket-id
+    #             app.kubernetes.io/instance: pocket-id-instance  # the instance name
 
 # users are PocketIDUser resources, each with a name, a spec and optional labels and annotations.
 users: []

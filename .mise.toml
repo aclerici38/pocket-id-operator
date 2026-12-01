@@ -134,6 +134,7 @@ run = [
   "helm template charts/pocket-id-operator --set instance.enabled=true 2>&1 | grep -q 'were removed from this chart'",
   "helm lint --strict charts/pocket-id-instance --values .github/helm-test-values-instance.yaml",
   "helm lint --strict charts/pocket-id-instance --set instance.enabled=false",
+  "helm lint --strict charts/pocket-id-instance --values .github/helm-test-values-instance.yaml --set instance.podDisruptionBudget.enabled=true",
 ]
 
 [tasks.setup-test-e2e]
