@@ -364,20 +364,18 @@ func DeleteReadinessGauge(kind, namespace, name string) {
 	ResourceReady.DeleteLabelValues(kind, namespace, name)
 }
 
-// RecordInstanceInfo sets the InstanceInfo gauge for an instance to 1.
-// oldVersion should be the previous version label value (may be empty) so that
-// stale label sets from a version change can be deleted before writing the new one.
-func RecordInstanceInfo(namespace, name, oldVersion, newVersion, deploymentType, appURL string) {
-	if oldVersion != newVersion && oldVersion != "" {
-		InstanceInfo.DeleteLabelValues(namespace, name, oldVersion, deploymentType, appURL)
-	}
-	InstanceInfo.WithLabelValues(namespace, name, newVersion, deploymentType, appURL).Set(1)
+// RecordInstanceInfo sets the InstanceInfo gauge for an instance to 1, first removing any
+// series the instance exported under other label values (e.g. a previous version, app URL or
+// deployment type) so exactly one series per instance remains.
+func RecordInstanceInfo(namespace, name, version, deploymentType, appURL string) {
+	DeleteInstanceInfo(namespace, name)
+	InstanceInfo.WithLabelValues(namespace, name, version, deploymentType, appURL).Set(1)
 }
 
-// DeleteInstanceInfo removes the InstanceInfo gauge entry for an instance.
+// DeleteInstanceInfo removes every InstanceInfo series for an instance.
 // Call this when a PocketIDInstance is deleted.
-func DeleteInstanceInfo(namespace, name, version, deploymentType, appURL string) {
-	InstanceInfo.DeleteLabelValues(namespace, name, version, deploymentType, appURL)
+func DeleteInstanceInfo(namespace, name string) {
+	InstanceInfo.DeletePartialMatch(prometheus.Labels{"namespace": namespace, "name": name})
 }
 
 // DeleteUserGroupMemberCount removes the UserGroupMemberCount gauge entry for a group.
@@ -494,11 +492,16 @@ func DeleteOIDCClientRotationSchedule(namespace, name string) {
 	DeleteOIDCClientRotationWindow(namespace, name)
 }
 
-// DeleteOIDCClientRotationMetrics removes all rotation gauge entries for a client. Call this when
-// a PocketIDOIDCClient is deleted, to avoid stale series. The rotation counters are intentionally
-// left in place (matching ResourceOperations) so historical rates remain queryable.
+// DeleteOIDCClientRotationMetrics removes all rotation gauge and counter series for a client.
+// Call this when a PocketIDOIDCClient is deleted, to avoid stale series. Prometheus keeps the
+// counters' history once scraped; ending the series here only stops exporting it.
 func DeleteOIDCClientRotationMetrics(namespace, name string) {
 	OIDCClientRotationEnabled.DeleteLabelValues(namespace, name)
 	OIDCClientSecretCount.DeleteLabelValues(namespace, name)
 	DeleteOIDCClientRotationSchedule(namespace, name)
+
+	labels := prometheus.Labels{"namespace": namespace, "name": name}
+	OIDCClientSecretRotations.DeletePartialMatch(labels)
+	OIDCClientSecretsRetired.DeletePartialMatch(labels)
+	OIDCClientRotationDeferred.DeletePartialMatch(labels)
 }
