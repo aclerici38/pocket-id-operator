@@ -685,7 +685,7 @@ func TestReconcileSecret_AdoptsMigratedSecretWithoutRotating(t *testing.T) {
 
 	// The migrated secret is the one Pocket-ID carried over, so it has no prefix to match on.
 	observed := []pid.OIDCClientSecretDto{secretWithPrefix("migrated", "", 90*24*time.Hour)}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 	if creates != 0 {
@@ -716,7 +716,7 @@ func TestReconcileSecret_MintsWhenStoredSecretNoLongerExists(t *testing.T) {
 	apiClient := clientSecretClient(t, "minted-secret", &creates)
 
 	observed := []pid.OIDCClientSecretDto{secretWithPrefix("someone-elses", "zzzz", time.Hour)}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 	if creates != 1 {
@@ -746,7 +746,7 @@ func TestReconcileSecret_KeepsAnAmbiguousButPresentSecret(t *testing.T) {
 
 	prefix := pocketid.SecretPrefix(storedSecretValue)
 	observed := []pid.OIDCClientSecretDto{secretWithPrefix("a", prefix, time.Hour), secretWithPrefix("b", prefix, 0)}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 	if creates != 0 {
@@ -774,7 +774,7 @@ func TestReconcileSecret_MintsWhenTheStoredSecretExpired(t *testing.T) {
 	apiClient := clientSecretClient(t, "minted-secret", &creates)
 
 	observed := []pid.OIDCClientSecretDto{expiredSecret(secretWithPrefix("ours", pocketid.SecretPrefix(storedSecretValue), time.Hour))}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 	if creates != 1 {
@@ -848,7 +848,7 @@ func TestReconcileSecret_KeepsWorkingCredentialAfterAnUnstoredMint(t *testing.T)
 		secretWithPrefix("in-use", prefix, 24*time.Hour),
 		secretWithPrefix("orphan", prefix, time.Minute),
 	}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 	if len(deleted) != 0 {
@@ -887,7 +887,7 @@ func TestReconcileSecret_DiscardsAMintTheSecretWriteRejected(t *testing.T) {
 	apiClient := mintSequenceClient(t, "in-use", prefix, []string{"zzzz-secret-replacement"}, &deleted)
 
 	observed := []pid.OIDCClientSecretDto{secretWithPrefix("in-use", prefix, time.Hour)}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err == nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err == nil {
 		t.Fatal("expected the rejected Secret write to fail the reconcile")
 	}
 	if !slices.Equal(deleted, []string{"created-zzzz-secret-replacement"}) {
@@ -914,7 +914,7 @@ func TestReconcileSecret_RotationRetriesACollidingMint(t *testing.T) {
 	apiClient := mintSequenceClient(t, "superseded", prefix, []string{collidingValue, distinctValue}, &deleted)
 
 	observed := []pid.OIDCClientSecretDto{secretWithPrefix("superseded", prefix, time.Hour)}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 
@@ -943,7 +943,7 @@ func TestReconcileSecret_MintsWhenAllSecretsDeleted(t *testing.T) {
 	creates := 0
 	apiClient := clientSecretClient(t, "minted-secret", &creates)
 
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 	if creates != 1 {
@@ -970,7 +970,7 @@ func TestReconcileSecret_StoreClientSecretDisabledNeverMintsOverDeletedSecret(t 
 	creates := 0
 	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
 
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 	if creates != 0 {
@@ -1020,7 +1020,7 @@ func TestReconcileSecret_RotationRetiresThePreviousSecret(t *testing.T) {
 		}
 	}))
 
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, []pid.OIDCClientSecretDto{previous}); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, []pid.OIDCClientSecretDto{previous}, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 

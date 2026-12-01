@@ -242,13 +242,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
 	}
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, apiClient, secrets); err != nil {
+	declared, err := r.SyncDeclaredClientSecret(ctx, oidcClient, apiClient, secrets)
+	if err != nil {
 		log.Error(err, "Failed to sync declared client secret")
 		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionFalse, "ClientSecretSyncError", err.Error())
 		return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
 	}
 
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, secrets); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, secrets, declared); err != nil {
 		log.Error(err, "Failed to reconcile OIDC client secret")
 		reason := "SecretReconcileError"
 		if stderrors.Is(err, errSecretConflict) {
@@ -1167,7 +1168,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 	return result, err
 }
 
-func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client, observed []pid.OIDCClientSecretDto) error {
+func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client, observed []pid.OIDCClientSecretDto, declared string) error {
 	enabled := true
 	if oidcClient.Spec.Secret != nil && oidcClient.Spec.Secret.Enabled != nil {
 		enabled = *oidcClient.Spec.Secret.Enabled
@@ -1211,7 +1212,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	var scheduledRotation bool
 	if !isPublicClient(oidcClient) && oidcClient.Status.ClientID != "" {
 		var err error
-		minted, scheduledRotation, err = r.reconcileClientSecretData(ctx, oidcClient, instance, apiClient, observed, secretName, keys, secretData)
+		minted, scheduledRotation, err = r.reconcileClientSecretData(ctx, oidcClient, instance, apiClient, observed, declared, secretName, keys, secretData)
 		if err != nil {
 			return err
 		}
@@ -1442,6 +1443,7 @@ func (r *Reconciler) reconcileClientSecretData(
 	instance *pocketidinternalv1alpha1.PocketIDInstance,
 	apiClient *pocketid.Client,
 	observed []pid.OIDCClientSecretDto,
+	declared string,
 	secretName string,
 	keys pocketidinternalv1alpha1.OIDCClientSecretKeys,
 	secretData map[string][]byte,
@@ -1453,10 +1455,6 @@ func (r *Reconciler) reconcileClientSecretData(
 		r.recordRotationSchedule(oidcClient, rotationEval{})
 		if !storeClientSecret(oidcClient) {
 			return nil, false, nil
-		}
-		declared, _, err := r.resolveDeclaredClientSecret(ctx, oidcClient)
-		if err != nil {
-			return nil, false, err
 		}
 		secretData[keys.ClientSecret] = []byte(declared)
 		return nil, false, nil

@@ -136,7 +136,7 @@ func TestSyncDeclaredClientSecret_PushesThroughAFullClient(t *testing.T) {
 	atCap := declaredSecretsAtCap()
 	api := &fakeSecretServer{secrets: atCap}
 
-	if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), atCap); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), atCap); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret: %v", err)
 	}
 	if len(api.calls) != 1 {
@@ -163,7 +163,7 @@ func TestSyncDeclaredClientSecret_StopsWhenRetirementFails(t *testing.T) {
 		atCap := declaredSecretsAtCap()
 		api := &fakeSecretServer{deleteErr: errors.New("pocket-id unavailable"), secrets: atCap}
 
-		if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), atCap); err == nil {
+		if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), atCap); err == nil {
 			t.Fatal("expected the push to stop when no slot could be freed")
 		}
 		if len(api.calls) != 0 {
@@ -179,7 +179,7 @@ func TestSyncDeclaredClientSecret_StopsWhenRetirementFails(t *testing.T) {
 			secrets:   []pid.OIDCClientSecretDto{secretWithPrefix("superseded", "zzzz", time.Hour)},
 		}
 
-		if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err == nil {
+		if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err == nil {
 			t.Fatal("expected the failed retirement to be reported")
 		}
 	})
@@ -202,7 +202,7 @@ func TestSyncDeclaredClientSecret_FullClientKeepsTheLiveCopy(t *testing.T) {
 	}
 	api := &fakeSecretServer{err: errors.New("pocket-id unavailable"), secrets: secrets}
 
-	if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), secrets); err == nil {
+	if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), secrets); err == nil {
 		t.Fatal("expected the failed create to be reported")
 	}
 	// The create failed, so whatever was retired to make room is not coming back this reconcile.
@@ -221,7 +221,7 @@ func TestSyncDeclaredClientSecret_RetiresEvenWhenTheVersionWriteFails(t *testing
 		secretWithPrefix("superseded", "zzzz", time.Hour),
 	}}
 
-	err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets)
+	_, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets)
 	if err == nil {
 		t.Fatal("expected the failed status write to be reported")
 	}
@@ -242,7 +242,7 @@ func TestSyncDeclaredClientSecret_RepeatedVersionFailuresDoNotAccumulate(t *test
 		// persist is not carried into this one.
 		oidcClient.Status.ClientSecretSourceVersion = ""
 
-		if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err == nil {
+		if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err == nil {
 			t.Fatalf("reconcile %d: expected the failed status write to be reported", i)
 		}
 		if len(api.secrets) != 1 {
@@ -417,7 +417,7 @@ func TestSyncDeclaredClientSecret_PushesAndRecordsVersion(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient, src)
 	api := &fakeSecretServer{}
 
-	if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret returned error: %v", err)
 	}
 	if len(api.calls) != 1 || api.calls[0] != declaredSecretValue {
@@ -445,10 +445,10 @@ func TestSyncDeclaredClientSecret_SkipsWhenSourceUnchanged(t *testing.T) {
 	api := &fakeSecretServer{}
 	ctx := context.Background()
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
 		t.Fatalf("first sync returned error: %v", err)
 	}
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
 		t.Fatalf("second sync returned error: %v", err)
 	}
 
@@ -464,7 +464,7 @@ func TestSyncDeclaredClientSecret_RepushesWhenSourceChanges(t *testing.T) {
 	api := &fakeSecretServer{}
 	ctx := context.Background()
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
 		t.Fatalf("first sync returned error: %v", err)
 	}
 
@@ -474,7 +474,7 @@ func TestSyncDeclaredClientSecret_RepushesWhenSourceChanges(t *testing.T) {
 		t.Fatalf("update source secret: %v", err)
 	}
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
 		t.Fatalf("second sync returned error: %v", err)
 	}
 	if len(api.calls) != 2 || api.calls[1] != rotated {
@@ -490,7 +490,7 @@ func TestSyncDeclaredClientSecret_NoRefIsNoOp(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient)
 	api := &fakeSecretServer{}
 
-	if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret returned error: %v", err)
 	}
 	if len(api.calls) != 0 {
@@ -510,7 +510,7 @@ func TestSyncDeclaredClientSecret_RefRemovedClearsVersion(t *testing.T) {
 	}
 	r := declaredSecretReconciler(t, oidcClient)
 
-	if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, (&fakeSecretServer{}).serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, (&fakeSecretServer{}).serve(t), nil); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret returned error: %v", err)
 	}
 	if oidcClient.Status.ClientSecretSourceVersion != "" {
@@ -525,7 +525,7 @@ func TestSyncDeclaredClientSecret_SkipsBeforeClientExists(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient, src)
 	api := &fakeSecretServer{}
 
-	if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret returned error: %v", err)
 	}
 	if len(api.calls) != 0 {
@@ -541,7 +541,7 @@ func TestSyncDeclaredClientSecret_RejectsGeneratedSecret(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient, src)
 	api := &fakeSecretServer{returns: "something-pocket-id-generated"}
 
-	err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil)
+	_, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil)
 	if err == nil || !strings.Contains(err.Error(), "generated client secret") {
 		t.Fatalf("expected an error reporting the mismatch, got %v", err)
 	}
@@ -556,7 +556,7 @@ func TestSyncDeclaredClientSecret_PropagatesAPIError(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient, src)
 	api := &fakeSecretServer{err: errors.New("boom")}
 
-	err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil)
+	_, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil)
 	if err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Fatalf("expected the API error to propagate, got %v", err)
 	}
@@ -571,7 +571,7 @@ func TestSyncDeclaredClientSecret_MissingSourceDoesNotMint(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient)
 	api := &fakeSecretServer{}
 
-	if err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err == nil {
+	if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil); err == nil {
 		t.Fatal("expected an error when the source secret is missing")
 	}
 	if len(api.calls) != 0 {
@@ -588,7 +588,7 @@ func TestReconcileClientSecretData_DeclaredSecretIsMirrored(t *testing.T) {
 
 	// apiClient is nil: the declarative path must never reach the regenerate call.
 	rotatedAt, scheduled, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, r.GetSecretName(oidcClient), keys, secretData)
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData)
 	if err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
@@ -609,7 +609,7 @@ func TestReconcileClientSecretData_DeclaredSecretRespectsStoreClientSecret(t *te
 	secretData := map[string][]byte{}
 
 	if _, _, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, r.GetSecretName(oidcClient), keys, secretData); err != nil {
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData); err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
 	if _, exists := secretData[keys.ClientSecret]; exists {
@@ -629,7 +629,7 @@ func TestReconcileClientSecretData_DeclaredSecretIgnoresRegenerateAnnotation(t *
 
 	// A nil apiClient makes any regeneration attempt fail loudly instead of passing silently.
 	rotatedAt, _, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, r.GetSecretName(oidcClient), keys, secretData)
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData)
 	if err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
@@ -654,7 +654,7 @@ func TestReconcileClientSecretData_DeclaredSecretSuppressesInitialMint(t *testin
 	secretData := map[string][]byte{}
 
 	rotatedAt, _, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, r.GetSecretName(oidcClient), keys, secretData)
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData)
 	if err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
@@ -663,18 +663,6 @@ func TestReconcileClientSecretData_DeclaredSecretSuppressesInitialMint(t *testin
 	}
 	if got := string(secretData[keys.ClientSecret]); got != declaredSecretValue {
 		t.Fatalf("expected the declared secret to be stored, got %q", got)
-	}
-}
-
-func TestReconcileClientSecretData_DeclaredSecretPropagatesResolveError(t *testing.T) {
-	oidcClient := declaredClient("absent", "secret")
-	r := declaredSecretReconciler(t, oidcClient)
-	keys := r.GetSecretKeys(oidcClient)
-
-	_, _, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, r.GetSecretName(oidcClient), keys, map[string][]byte{})
-	if err == nil {
-		t.Fatal("expected an error when the source secret is missing")
 	}
 }
 
@@ -711,7 +699,7 @@ func TestSyncDeclaredClientSecret_RetiresTheReplacedSecret(t *testing.T) {
 	}
 	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{previous}}
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), []pid.OIDCClientSecretDto{previous}); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), []pid.OIDCClientSecretDto{previous}); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret: %v", err)
 	}
 	if len(api.calls) != 1 || api.calls[0] != declaredSecretValue {
@@ -740,7 +728,7 @@ func TestSyncDeclaredClientSecret_FinishesRetirementWithoutPushing(t *testing.T)
 	held := []pid.OIDCClientSecretDto{superseded, current}
 	api := &fakeSecretServer{secrets: held}
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), held); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), held); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret: %v", err)
 	}
 	if len(api.calls) != 1 {
@@ -750,7 +738,7 @@ func TestSyncDeclaredClientSecret_FinishesRetirementWithoutPushing(t *testing.T)
 	api.calls = nil
 	api.deleted = nil
 	api.secrets = []pid.OIDCClientSecretDto{superseded, current}
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret second pass: %v", err)
 	}
 	if len(api.calls) != 0 {
@@ -770,13 +758,13 @@ func TestSyncDeclaredClientSecret_RestoresDeletedSecret(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient, src)
 	api := &fakeSecretServer{}
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
 		t.Fatalf("first sync returned error: %v", err)
 	}
 
 	// Every secret gone from Pocket-ID, source revision unchanged.
 	api.secrets = nil
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), nil); err != nil {
 		t.Fatalf("second sync returned error: %v", err)
 	}
 	if len(api.calls) != 2 || api.calls[1] != declaredSecretValue {
@@ -799,12 +787,12 @@ func TestSyncDeclaredClientSecret_PrefixCollisionDoesNotRepush(t *testing.T) {
 	}
 	api := &fakeSecretServer{secrets: collides}
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), collides); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), collides); err != nil {
 		t.Fatalf("first sync returned error: %v", err)
 	}
 	pushesAfterFirst := len(api.calls)
 
-	if err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
 		t.Fatalf("second sync returned error: %v", err)
 	}
 	if len(api.calls) != pushesAfterFirst {

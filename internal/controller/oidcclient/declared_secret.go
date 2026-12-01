@@ -68,24 +68,25 @@ func (r *Reconciler) resolveDeclaredClientSecret(ctx context.Context, oidcClient
 // source revision differs from the one last pushed. Pocket-ID stores the secret hashed and never
 // returns it, so that revision is the only way to tell a push is needed. This runs independently
 // of ReconcileSecret so the declared secret still reaches Pocket-ID when spec.secret.enabled is
-// false, which is also why it handles its own retirement.
-func (r *Reconciler) SyncDeclaredClientSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, observed []pid.OIDCClientSecretDto) error {
+// false, which is also why it handles its own retirement. Returns the declared value for
+// ReconcileSecret to mirror, so both see the same read.
+func (r *Reconciler) SyncDeclaredClientSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, observed []pid.OIDCClientSecretDto) (string, error) {
 	if !hasDeclaredClientSecret(oidcClient) {
 		// The ref was removed; drop the stale record so re-adding it pushes again.
 		if oidcClient.Status.ClientSecretSourceVersion != "" {
-			return r.ClearStatusField(ctx, oidcClient, func() {
+			return "", r.ClearStatusField(ctx, oidcClient, func() {
 				oidcClient.Status.ClientSecretSourceVersion = ""
 			})
 		}
-		return nil
+		return "", nil
 	}
 	if oidcClient.Status.ClientID == "" {
-		return nil
+		return "", nil
 	}
 
 	secret, version, err := r.resolveDeclaredClientSecret(ctx, oidcClient)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	// The source revision says whether the value needs pushing, but not whether it survived: one
@@ -102,17 +103,17 @@ func (r *Reconciler) SyncDeclaredClientSecret(ctx context.Context, oidcClient *p
 		// last slot can be pushed straight back. Reserving a slot for it instead would wedge the
 		// push once repeated retries have filled the client.
 		if err := r.makeRoomForClientSecret(ctx, oidcClient, apiClient, secret, true, observed); err != nil {
-			return err
+			return "", err
 		}
 
 		created, returned, err := createClientSecret(ctx, apiClient, oidcClient.Status.ClientID, &secret)
 		if err != nil {
-			return err
+			return "", err
 		}
 		// The declared value is what gets mirrored into the managed Secret, so a Pocket-ID that
 		// stored something else would leave the two disagreeing with nothing to detect it later.
 		if returned != secret {
-			return fmt.Errorf("pocket-id stored a generated client secret instead of the declared one")
+			return "", fmt.Errorf("pocket-id stored a generated client secret instead of the declared one")
 		}
 
 		base := oidcClient.DeepCopy()
@@ -126,7 +127,7 @@ func (r *Reconciler) SyncDeclaredClientSecret(ctx context.Context, oidcClient *p
 	// Safe to retire immediately: the declared value's durability is the referenced Secret's
 	// concern. Also runs without a push, to finish a retirement the overlap was holding open.
 	if err := r.reconcileClientSecretRetention(ctx, oidcClient, apiClient, observed, minted, secret); err != nil {
-		return err
+		return "", err
 	}
-	return versionErr
+	return secret, versionErr
 }
