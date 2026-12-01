@@ -20,6 +20,7 @@ import (
 	"crypto/tls"
 	"flag"
 	"os"
+	"time"
 
 	// Embed the Go timezone database so the operator works in distroless images
 	// where /usr/share/zoneinfo is absent. Required for cron window expressions
@@ -40,6 +41,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/config"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -156,9 +158,14 @@ func main() {
 		ByObject: byObject,
 	}
 
+	// Every controller runs one worker, so a Pocket-ID that accepts a request and never answers
+	// would stall its kind for every instance. Longer than oidcclient's 30s SCIM sync.
+	const reconcileTimeout = 60 * time.Second
+
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:                 scheme,
 		Cache:                  cacheOptions,
+		Controller:             config.Controller{ReconciliationTimeout: reconcileTimeout},
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
 		HealthProbeBindAddress: probeAddr,

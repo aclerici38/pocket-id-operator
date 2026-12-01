@@ -1233,25 +1233,28 @@ func generateSecureToken(length int) (string, error) {
 	return base64.URLEncoding.EncodeToString(bytes), nil
 }
 
-// ensureStaticAPIKeySecret creates the static API key secret if it doesn't exist.
+// ensureStaticAPIKeySecret creates the static API key secret if it doesn't exist, and restores
+// its token and the managed-by label that keeps it in the cache.
 func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
 	secretName := common.StaticAPIKeySecretName(instance.Name)
-	secret := &corev1.Secret{}
 
-	// Check if secret already exists using APIReader to bypass cache
-	err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: instance.Namespace, Name: secretName}, secret)
+	secret, err := common.GetStaticAPIKeySecret(ctx, r.Client, r.APIReader, instance)
 	if err == nil {
-		if token, ok := secret.Data["token"]; ok && len(token) > 0 {
+		hasToken := len(secret.Data["token"]) > 0
+		if hasToken && common.IsManagedByOperator(secret) {
 			return nil
 		}
-		token, err := generateSecureToken(32)
-		if err != nil {
-			return fmt.Errorf("failed to generate secure token: %w", err)
+		if !hasToken {
+			token, err := generateSecureToken(32)
+			if err != nil {
+				return fmt.Errorf("failed to generate secure token: %w", err)
+			}
+			if secret.Data == nil {
+				secret.Data = map[string][]byte{}
+			}
+			secret.Data["token"] = []byte(token)
 		}
-		if secret.Data == nil {
-			secret.Data = map[string][]byte{}
-		}
-		secret.Data["token"] = []byte(token)
+		secret.Labels = common.ManagedByLabels(secret.Labels)
 		if err := controllerutil.SetControllerReference(instance, secret, r.Scheme); err != nil {
 			return fmt.Errorf("failed to set controller reference: %w", err)
 		}
@@ -1299,10 +1302,7 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 // computeStaticAPIKeyHash computes a SHA256 hash of the static API key secret's token.
 // This hash is used as a pod annotation to trigger rollouts when the secret changes.
 func (r *Reconciler) computeStaticAPIKeyHash(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) (string, error) {
-	secretName := common.StaticAPIKeySecretName(instance.Name)
-	secret := &corev1.Secret{}
-
-	err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: instance.Namespace, Name: secretName}, secret)
+	secret, err := common.GetStaticAPIKeySecret(ctx, r.Client, r.APIReader, instance)
 	if err != nil {
 		if errors.IsNotFound(err) {
 			return "", nil
