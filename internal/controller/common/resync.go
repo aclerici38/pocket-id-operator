@@ -1,6 +1,7 @@
 package common
 
 import (
+	"fmt"
 	"math/rand"
 	"os"
 	"time"
@@ -14,13 +15,19 @@ var ResyncInterval = 10 * time.Minute
 // Percentage of ResyncInterval to use as max jitter
 var JitterFactor = 0.25
 
-func init() {
-	if v := os.Getenv("RESYNC_INTERVAL"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			ResyncInterval = d
-			logf.Log.Info("Using custom resync interval", "interval", d)
-		}
+// LoadResyncInterval applies RESYNC_INTERVAL, if set, to ResyncInterval.
+func LoadResyncInterval() error {
+	v := os.Getenv("RESYNC_INTERVAL")
+	if v == "" {
+		return nil
 	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		return fmt.Errorf("RESYNC_INTERVAL %q must be a positive duration", v)
+	}
+	ResyncInterval = d
+	logf.Log.Info("Using custom resync interval", "interval", d)
+	return nil
 }
 
 // jitter returns a random duration between 0 and maxJitter.
