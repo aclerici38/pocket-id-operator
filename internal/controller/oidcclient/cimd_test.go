@@ -387,6 +387,7 @@ func TestReconcileDelete_DeletesCIMDClient(t *testing.T) {
 				},
 			},
 		},
+		Status: pocketidinternalv1alpha1.PocketIDInstanceStatus{Version: common.MinimumSupportedPocketIDVersion},
 	}
 	apiKeySecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "external-api-key", Namespace: testNamespace},

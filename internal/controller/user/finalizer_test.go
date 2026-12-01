@@ -507,6 +507,7 @@ func TestReconcileDelete_UserAlreadyDeletedInPocketID(t *testing.T) {
 				},
 			},
 		},
+		Status: pocketidinternalv1alpha1.PocketIDInstanceStatus{Version: common.MinimumSupportedPocketIDVersion},
 	}
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "admin-token", Namespace: "default"},

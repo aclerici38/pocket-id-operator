@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
@@ -160,5 +161,68 @@ func TestReconcileExternal_HaltsOnOldVersionWithNoWorkloadToPatch(t *testing.T) 
 	}
 	if got.Status.Version != "2.13.0" {
 		t.Errorf("status.version = %q, want %q", got.Status.Version, "2.13.0")
+	}
+}
+
+// writeCountingServer serves a fixed currentVersion and counts every request that isn't a
+// GET, standing in for a running pocket-id that the operator might write to.
+func writeCountingServer(t *testing.T, version string) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var writes atomic.Int32
+	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writes.Add(1)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"currentVersion":"` + version + `"}`))
+	}))
+	srv.Start()
+	return srv, &writes
+}
+
+// The version gate exists to stop writes through an incompatible API, so the built-in API's
+// CIMD access must not be written before an unsupported version halts the operator.
+func TestReconcile_NoAPIWriteBeforeHaltingOnUnsupportedVersion(t *testing.T) {
+	for _, tc := range []struct {
+		version   string
+		wantHalt  bool
+		wantWrite bool
+	}{
+		{version: "2.13.0", wantHalt: true},
+		{version: "2.14.0", wantWrite: true}, // proves the test would see the write
+	} {
+		t.Run("managed "+tc.version, func(t *testing.T) {
+			inst := managedInstance(DefaultPocketIDImage)
+			inst.Spec.BuiltInAPI = &pocketidinternalv1alpha1.BuiltInAPIConfig{}
+			r := newManagedReconciler(t, inst, tc.version)
+			srv, writes := writeCountingServer(t, tc.version)
+			r.NewAPIClient = func(context.Context, client.Client, client.Reader, *pocketidinternalv1alpha1.PocketIDInstance) (*pocketid.Client, error) {
+				return pocketid.NewClient(srv.URL, pid.WithAPIKey("test-api-key"))
+			}
+
+			if got := runReconcile(t, r, inst); got != tc.wantHalt {
+				t.Errorf("halted = %v, want %v", got, tc.wantHalt)
+			}
+			if got := writes.Load() > 0; got != tc.wantWrite {
+				t.Errorf("wrote to the API = %v, want %v", got, tc.wantWrite)
+			}
+		})
+
+		t.Run("external "+tc.version, func(t *testing.T) {
+			srv, writes := writeCountingServer(t, tc.version)
+			inst := newExternalInstance(srv.URL)
+			inst.Spec.BuiltInAPI = &pocketidinternalv1alpha1.BuiltInAPIConfig{}
+			r := newReconcilerFor(t, inst, apiKeySecret())
+			r.Exit = func(int) { panic(errHalted) }
+
+			if got := runReconcile(t, r, inst); got != tc.wantHalt {
+				t.Errorf("halted = %v, want %v", got, tc.wantHalt)
+			}
+			if got := writes.Load() > 0; got != tc.wantWrite {
+				t.Errorf("wrote to the API = %v, want %v", got, tc.wantWrite)
+			}
+		})
 	}
 }

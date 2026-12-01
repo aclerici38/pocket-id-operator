@@ -74,14 +74,6 @@ const (
 	// renovate: datasource=docker depName=ghcr.io/pocket-id/pocket-id
 	latestTestedPocketIDVersion = "v2.19.3"
 
-	// minimumSupportedPocketIDVersion is the oldest pocket-id version this operator can manage. Detecting anything older on an instance crashloops the operator to prevent unwanted changes via an incompatible api.
-	minimumSupportedPocketIDVersion = "v2.14.0"
-
-	// firstUnsupportedPocketIDVersion is the lowest pocket-id version that introduces
-	// breaking changes this operator cannot manage. Detecting this version or newer
-	// on an instance crashloops the operator to prevent unwanted changes via an incompatible api
-	firstUnsupportedPocketIDVersion = "v3.0.0"
-
 	// DefaultPocketIDImage is the image used when spec.image is empty.
 	DefaultPocketIDImage = "ghcr.io/pocket-id/pocket-id:v2.19.3@sha256:189e03bb73bb86d7108fe81cbe2237c408cff2176b14cd7a39cc12a2ee8b2762"
 
@@ -132,9 +124,8 @@ type Reconciler struct {
 	Exit func(code int)
 }
 
-// halt ends the operator process. Callers must treat it as terminal in production
-// even though an injected Exit in tests returns normally, so it is only ever called
-// as the last statement of a reconcile path.
+// halt ends the operator process. Callers must treat it as terminal: nothing after it
+// runs in production, even though an injected Exit in tests may return.
 func (r *Reconciler) halt(code int) {
 	if r.Exit != nil {
 		r.Exit(code)
@@ -225,14 +216,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	apiCtx, cancel := context.WithTimeout(ctx, apiTimeout)
 	defer cancel()
 
-	if err := r.reconcileBuiltInAPI(apiCtx, instance); err != nil {
-		log.Error(err, "Could not set the built-in API's CIMD access")
-	}
-
 	// Fetch and store the deployed PocketID version; also updates InstanceInfo gauge.
 	//
-	// This must stay last: an out-of-range version halts the process, and the workload
-	// apply above is the only thing that writes the new spec.image.
+	// An out-of-range version halts the process, so this must come after the workload apply,
+	// the only thing that writes the new spec.image, and before any write to the API.
 	if err := r.reconcileVersion(apiCtx, instance); err != nil {
 		log.Error(err, "Could not fetch PocketID version from API")
 		// Still record info gauge with whatever version is currently known (may be empty).
@@ -241,6 +228,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			deploymentType = "Deployment"
 		}
 		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Status.Version, deploymentType, instance.Spec.AppURL)
+		return common.ApplyResync(ctrl.Result{}), nil
+	}
+
+	if err := r.reconcileBuiltInAPI(apiCtx, instance); err != nil {
+		log.Error(err, "Could not set the built-in API's CIMD access")
 	}
 
 	return common.ApplyResync(ctrl.Result{}), nil
@@ -289,13 +281,13 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, ready == metav1.ConditionTrue)
 	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Status.Version, "External", instance.Spec.External.URL)
 
+	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
+
 	if ready == metav1.ConditionTrue {
 		if err := r.reconcileBuiltInAPI(ctx, instance); err != nil {
 			log.Error(err, "Could not set the built-in API's CIMD access")
 		}
 	}
-
-	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
 
 	return common.ApplyResync(ctrl.Result{}), nil
 }
@@ -1091,7 +1083,7 @@ func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidint
 	}
 	version := current.CurrentVersion
 
-	normalizedVersion := normalizeVersion(version)
+	normalizedVersion := common.NormalizeVersion(version)
 	if semver.IsValid(normalizedVersion) && semver.Compare(normalizedVersion, latestTestedPocketIDVersion) > 0 {
 		log.Info("Pocket-id version is newer than the latest tested version. This should be fine, but please report any errors at https://github.com/aclerici38/pocket-id-operator",
 			"detectedVersion", version,
@@ -1157,57 +1149,24 @@ func (r *Reconciler) reconcileBuiltInAPI(ctx context.Context, instance *pocketid
 	return nil
 }
 
-// normalizeVersion ensures a "v" prefix, as golang.org/x/mod/semver requires one.
-func normalizeVersion(version string) string {
-	if version != "" && version[0] != 'v' {
-		return "v" + version
-	}
-	return version
-}
-
-// Both bounds compare at major.minor granularity so pre-releases of a cutoff minor
-// (v2.14.0-beta.1, and the rolling `next` builds that carry a pre-release suffix) land
-// on the same side as the release itself: plain semver ordering sorts them below
-// v2.14.0 even though they already carry that release's API changes.
-
-// isUnsupportedVersion reports whether the given pocket-id version is at or above
-// firstUnsupportedPocketIDVersion. Invalid/empty versions are treated as supported.
-func isUnsupportedVersion(version string) bool {
-	v := normalizeVersion(version)
-	if !semver.IsValid(v) {
-		return false
-	}
-	return semver.Compare(semver.MajorMinor(v), semver.MajorMinor(firstUnsupportedPocketIDVersion)) >= 0
-}
-
-// isBelowMinimumVersion reports whether the given pocket-id version is older than
-// minimumSupportedPocketIDVersion. Invalid/empty versions are treated as supported.
-func isBelowMinimumVersion(version string) bool {
-	v := normalizeVersion(version)
-	if !semver.IsValid(v) {
-		return false
-	}
-	return semver.Compare(semver.MajorMinor(v), semver.MajorMinor(minimumSupportedPocketIDVersion)) < 0
-}
-
 // haltIfUnsupportedVersion terminates the operator process when an instance reports
 // a pocket-id version the operator cannot manage, on either end of the supported
 // range. Exiting causes the pod to crash loop.
 func (r *Reconciler) haltIfUnsupportedVersion(log logr.Logger, instance *pocketidinternalv1alpha1.PocketIDInstance, version string) {
 	switch {
-	case isBelowMinimumVersion(version):
+	case common.IsBelowMinimumVersion(version):
 		log.Error(nil, "Pocket-id version is older than the minimum supported by this operator; halting. Upgrade pocket-id, or downgrade the operator to a version that supports this pocket-id release: https://github.com/aclerici38/pocket-id-operator",
 			"namespace", instance.Namespace,
 			"name", instance.Name,
 			"detectedVersion", version,
-			"minimumSupportedVersion", minimumSupportedPocketIDVersion,
+			"minimumSupportedVersion", common.MinimumSupportedPocketIDVersion,
 		)
-	case isUnsupportedVersion(version):
+	case common.IsUnsupportedVersion(version):
 		log.Error(nil, "Pocket-id version is unsupported by this operator; halting. Upgrade the operator to a version that supports this pocket-id release: https://github.com/aclerici38/pocket-id-operator",
 			"namespace", instance.Namespace,
 			"name", instance.Name,
 			"detectedVersion", version,
-			"firstUnsupportedVersion", firstUnsupportedPocketIDVersion,
+			"firstUnsupportedVersion", common.FirstUnsupportedPocketIDVersion,
 		)
 	default:
 		return

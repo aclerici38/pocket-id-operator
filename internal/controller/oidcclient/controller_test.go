@@ -2675,6 +2675,7 @@ func TestReconcileDelete_RemoveFinalizerWithoutDeleting(t *testing.T) {
 				},
 			},
 		}},
+		Status: pocketidinternalv1alpha1.PocketIDInstanceStatus{Version: common.MinimumSupportedPocketIDVersion},
 	}
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "operator-client", Namespace: testNamespace},

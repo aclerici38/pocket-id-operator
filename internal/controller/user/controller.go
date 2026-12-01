@@ -279,6 +279,9 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 				log.Error(err, "Failed to select PocketIDInstance for delete")
 				return ctrl.Result{}, err
 			}
+		} else if reason, _, blocked := common.InstanceVersionBlocked(instance); blocked {
+			log.Info("Instance version unknown or unsupported, delaying delete", "userID", user.Status.UserID, "reason", reason)
+			return ctrl.Result{RequeueAfter: common.Requeue}, nil
 		} else {
 			apiClient, err := common.GetAPIClient(ctx, r.Client, r.APIReader, instance)
 			if err != nil {
