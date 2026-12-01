@@ -635,7 +635,9 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			Expect(k8sClient.Patch(ctx, pvc, client.MergeFrom(base))).To(Succeed())
 
 			deployment := &appsv1.Deployment{}
-			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: instanceName, Namespace: namespace}, deployment)).To(Succeed())
+			Eventually(func() error {
+				return k8sClient.Get(ctx, types.NamespacedName{Name: instanceName, Namespace: namespace}, deployment)
+			}, timeout, interval).Should(Succeed())
 			replicas := *deployment.Spec.Replicas
 			scale := &autoscalingv1.Scale{Spec: autoscalingv1.ScaleSpec{Replicas: replicas + 2}}
 			Expect(k8sClient.SubResource("scale").Update(ctx, deployment, client.WithSubResourceBody(scale))).To(Succeed())
