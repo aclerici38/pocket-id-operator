@@ -504,7 +504,7 @@ func TestReconcileSecret_UserAnnotationLifecycleNeverAltersManaged(t *testing.T)
 		if err := fakeClient.Update(ctx, oidcClient); err != nil {
 			t.Fatalf("[%s] update client: %v", phase, err)
 		}
-		if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, observedSecretFor("old-secret")); err != nil {
+		if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, observedSecretFor("old-secret"), ""); err != nil {
 			t.Fatalf("[%s] ReconcileSecret: %v", phase, err)
 		}
 
@@ -551,7 +551,7 @@ func TestReconcileSecret_UserAnnotationLifecycleNeverAltersManaged(t *testing.T)
 	if err := fakeClient.Update(ctx, oidcClient); err != nil {
 		t.Fatalf("[clear] update client: %v", err)
 	}
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, observedSecretFor("old-secret")); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, observedSecretFor("old-secret"), ""); err != nil {
 		t.Fatalf("[clear] ReconcileSecret: %v", err)
 	}
 	got := &corev1.Secret{}
@@ -657,7 +657,7 @@ func TestReconcileSecret_DeleteWhenDisabled(t *testing.T) {
 		Scheme: scheme,
 	}
 
-	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil)
+	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, "")
 	if err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -709,7 +709,7 @@ func TestReconcileSecret_NoErrorWhenDisablingNonExistent(t *testing.T) {
 		Scheme: scheme,
 	}
 
-	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil)
+	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, "")
 	if err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -735,7 +735,7 @@ func tokenParamSecret(t *testing.T, oidcClient *pocketidinternalv1alpha1.PocketI
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
 	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
 
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
 
@@ -925,7 +925,7 @@ func TestReconcileSecret_CreateForPublicClient(t *testing.T) {
 		Scheme:    scheme,
 	}
 
-	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil)
+	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, "")
 	if err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -1057,7 +1057,7 @@ func TestReconcileSecret_StoreClientSecretDisabled(t *testing.T) {
 			if tc.generated != nil {
 				observed = []pid.OIDCClientSecretDto{secretOf(*tc.generated)}
 			}
-			if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed); err != nil {
+			if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 				t.Fatalf("ReconcileSecret returned error: %v", err)
 			}
 
@@ -1126,7 +1126,7 @@ func TestReconcileSecret_StoreClientSecretDisabledClearsRotationGauges(t *testin
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(oidcClient, instance).Build()
 	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
 
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
 
@@ -1460,7 +1460,7 @@ func TestReconcileSecret_ScheduledRotation(t *testing.T) {
 	apiClient := rotationSecretClient(t)
 
 	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
 
@@ -1554,7 +1554,7 @@ func TestReconcileSecret_WindowDrivenRotation(t *testing.T) {
 	apiClient := rotationSecretClient(t)
 
 	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
 
@@ -1636,7 +1636,7 @@ func TestReconcileSecret_ManualRotation(t *testing.T) {
 	apiClient := rotationSecretClient(t)
 
 	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
 
@@ -1716,7 +1716,7 @@ func TestReconcileSecret_InitialCreationIsNotScheduled(t *testing.T) {
 	apiClient := rotationSecretClient(t)
 
 	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
 
@@ -1803,7 +1803,7 @@ func TestReconcileSecret_NotDuePreservesAnnotations(t *testing.T) {
 	// nil apiClient: the not-due path must never call the rotation endpoint. If it tries, the
 	// regenerate branch errors on the nil client and the test fails.
 	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, observedSecretFor("old-secret")); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, observedSecretFor("old-secret"), ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
 
@@ -2166,7 +2166,7 @@ func TestReconcileSecret_InstanceStatusWriteFailureRequeues(t *testing.T) {
 	apiClient := rotationSecretClient(t)
 
 	reconciler := &Reconciler{Client: failing, APIReader: failing, Scheme: scheme}
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil); err == nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err == nil {
 		t.Fatal("expected ReconcileSecret to return an error when the instance status write fails")
 	}
 }
@@ -2236,7 +2236,7 @@ func TestReconcileSecret_SelfHealsAfterLostInstanceWrite(t *testing.T) {
 	reconciler := &Reconciler{Client: healing, APIReader: healing, Scheme: scheme}
 
 	// Pass 1: rotation fires, secret + annotations are durable, but the aggregate write is lost.
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observedSecretFor("old-secret")); err == nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observedSecretFor("old-secret"), ""); err == nil {
 		t.Fatal("pass 1: expected error from the lost instance status write")
 	}
 
@@ -2257,7 +2257,7 @@ func TestReconcileSecret_SelfHealsAfterLostInstanceWrite(t *testing.T) {
 	}
 
 	// Pass 2: interval has not elapsed, so no re-rotation — but the aggregate heals from the annotation.
-	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observedSecretFor("rotated-secret")); err != nil {
+	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observedSecretFor("rotated-secret"), ""); err != nil {
 		t.Fatalf("pass 2: unexpected error: %v", err)
 	}
 	if regenCalls != 1 {

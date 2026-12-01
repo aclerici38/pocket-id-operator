@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -155,7 +156,7 @@ func TestResolveAPIClientCredentials_External(t *testing.T) {
 	reader := fakeReader(t, secret)
 	inst := externalInstance("admin-token", "token")
 
-	url, key, err := resolveAPIClientCredentials(ctx, reader, inst)
+	url, key, err := resolveAPIClientCredentials(ctx, nil, reader, inst)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -173,7 +174,7 @@ func TestResolveAPIClientCredentials_ExternalAPIURL(t *testing.T) {
 	inst := externalInstance("admin-token", "token")
 	inst.Spec.External.APIURL = "https://pocket-id.pocket-id.svc:1411"
 
-	url, _, err := resolveAPIClientCredentials(ctx, reader, inst)
+	url, _, err := resolveAPIClientCredentials(ctx, nil, reader, inst)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -187,7 +188,7 @@ func TestResolveAPIClientCredentials_ExternalPropagatesSecretError(t *testing.T)
 	reader := fakeReader(t) // secret absent
 	inst := externalInstance("admin-token", "token")
 
-	_, _, err := resolveAPIClientCredentials(ctx, reader, inst)
+	_, _, err := resolveAPIClientCredentials(ctx, nil, reader, inst)
 	if !errors.Is(err, ErrAPIClientNotReady) {
 		t.Fatalf("expected ErrAPIClientNotReady, got %v", err)
 	}
@@ -203,7 +204,7 @@ func TestResolveAPIClientCredentials_Deployed(t *testing.T) {
 	secret := apiKeySecret("pocket-id", StaticAPIKeySecretName("deployed"), "token", "static-key")
 	reader := fakeReader(t, secret)
 
-	url, key, err := resolveAPIClientCredentials(ctx, reader, inst)
+	url, key, err := resolveAPIClientCredentials(ctx, nil, reader, inst)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -222,7 +223,7 @@ func TestResolveAPIClientCredentials_DeployedMissingStaticSecret(t *testing.T) {
 	inst.Namespace = "pocket-id"
 	reader := fakeReader(t) // no static api key secret
 
-	_, _, err := resolveAPIClientCredentials(ctx, reader, inst)
+	_, _, err := resolveAPIClientCredentials(ctx, nil, reader, inst)
 	if !errors.Is(err, ErrAPIClientNotReady) {
 		t.Fatalf("expected ErrAPIClientNotReady, got %v", err)
 	}
@@ -315,5 +316,89 @@ func TestInternalTLSConfig_SkipsVerificationForManagedInstance(t *testing.T) {
 	}
 	if cfg.MinVersion < tls.VersionTLS12 {
 		t.Errorf("minVersion: got %d, want at least TLS 1.2", cfg.MinVersion)
+	}
+}
+
+// --- GetStaticAPIKeySecret ---
+
+func deployedInstance() *pocketidinternalv1alpha1.PocketIDInstance {
+	inst := &pocketidinternalv1alpha1.PocketIDInstance{}
+	inst.Name = "deployed"
+	inst.Namespace = "pocket-id"
+	return inst
+}
+
+func TestGetStaticAPIKeySecret_PrefersCache(t *testing.T) {
+	inst := deployedInstance()
+	cached := fakeReader(t, apiKeySecret("pocket-id", StaticAPIKeySecretName("deployed"), "token", "cached-key"))
+	live := fakeReader(t, apiKeySecret("pocket-id", StaticAPIKeySecretName("deployed"), "token", "live-key"))
+
+	secret, err := GetStaticAPIKeySecret(context.Background(), cached, live, inst)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := string(secret.Data["token"]); got != "cached-key" {
+		t.Errorf("token: got %q, want %q", got, "cached-key")
+	}
+}
+
+func TestGetStaticAPIKeySecret_FallsBackOnCacheMiss(t *testing.T) {
+	// The cache misses a Secret it was just told about, or one whose managed-by label was removed.
+	inst := deployedInstance()
+	live := fakeReader(t, apiKeySecret("pocket-id", StaticAPIKeySecretName("deployed"), "token", "live-key"))
+
+	secret, err := GetStaticAPIKeySecret(context.Background(), fakeReader(t), live, inst)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := string(secret.Data["token"]); got != "live-key" {
+		t.Errorf("token: got %q, want %q", got, "live-key")
+	}
+}
+
+func TestGetStaticAPIKeySecret_NotFoundEverywhere(t *testing.T) {
+	_, err := GetStaticAPIKeySecret(context.Background(), fakeReader(t), fakeReader(t), deployedInstance())
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected NotFound, got %v", err)
+	}
+}
+
+// --- externalCredentials ---
+
+func TestResolveAPIClientAuth_RotatedSecretReplacesCredentials(t *testing.T) {
+	ctx := context.Background()
+	inst := externalInstance("", "")
+	inst.Name = "rotating-credentials"
+	inst.Spec.External.APIKeySecretRef = nil
+	inst.Spec.External.ClientCredentials = &pocketidinternalv1alpha1.ExternalClientCredentials{
+		ClientID: pocketidinternalv1alpha1.StringValue{Value: "rotating-client"},
+		ClientSecretRef: corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "client-secret"},
+			Key:                  "secret",
+		},
+	}
+	key := credentialsKey{inst.Spec.External.URL, "rotating-client"}
+	t.Cleanup(func() { externalCredentials.Delete(key) })
+
+	resolve := func(secret string) *cachedCredentials {
+		t.Helper()
+		reader := fakeReader(t, apiKeySecret("pocket-id", "client-secret", "secret", secret))
+		if _, _, _, err := resolveAPIClientAuth(ctx, nil, reader, inst); err != nil {
+			t.Fatalf("resolveAPIClientAuth: %v", err)
+		}
+		entry, ok := externalCredentials.Load(key)
+		if !ok {
+			t.Fatal("expected cached credentials")
+		}
+		return entry.(*cachedCredentials)
+	}
+
+	first := resolve("old-secret")
+	if again := resolve("old-secret"); again != first {
+		t.Error("expected the same secret to reuse its credentials")
+	}
+	rotated := resolve("new-secret")
+	if rotated == first || rotated.secret != "new-secret" {
+		t.Errorf("expected a rotated secret to replace its credentials, got secret %q", rotated.secret)
 	}
 }

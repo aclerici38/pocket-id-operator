@@ -17,6 +17,7 @@ limitations under the License.
 package user
 
 import (
+	"cmp"
 	"context"
 	stderrors "errors"
 	"fmt"
@@ -385,7 +386,8 @@ type userInput struct {
 // buildUserInput resolves all user fields from spec and secrets into a userInput.
 func (r *Reconciler) buildUserInput(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser) (userInput, error) {
 	userInfoInputSecret := userInfoInputSecretName(user)
-	username, err := helpers.ResolveStringValue(ctx, r.Client, r.APIReader, user.Namespace, user.Spec.Username, userInfoInputSecret, UserInfoSecretKeyUsername)
+	reader := helpers.SecretMemo(cmp.Or[client.Reader](r.APIReader, r.Client))
+	username, err := helpers.ResolveStringValue(ctx, r.Client, reader, user.Namespace, user.Spec.Username, userInfoInputSecret, UserInfoSecretKeyUsername)
 	if err != nil {
 		return userInput{}, fmt.Errorf("resolve username: %w", err)
 	}
@@ -393,7 +395,7 @@ func (r *Reconciler) buildUserInput(ctx context.Context, user *pocketidinternalv
 		username = user.Name
 	}
 
-	firstName, err := helpers.ResolveStringValue(ctx, r.Client, r.APIReader, user.Namespace, user.Spec.FirstName, userInfoInputSecret, UserInfoSecretKeyFirstName)
+	firstName, err := helpers.ResolveStringValue(ctx, r.Client, reader, user.Namespace, user.Spec.FirstName, userInfoInputSecret, UserInfoSecretKeyFirstName)
 	if err != nil {
 		return userInput{}, fmt.Errorf("resolve firstName: %w", err)
 	}
@@ -402,17 +404,17 @@ func (r *Reconciler) buildUserInput(ctx context.Context, user *pocketidinternalv
 		firstName = username
 	}
 
-	lastName, err := helpers.ResolveStringValue(ctx, r.Client, r.APIReader, user.Namespace, user.Spec.LastName, userInfoInputSecret, UserInfoSecretKeyLastName)
+	lastName, err := helpers.ResolveStringValue(ctx, r.Client, reader, user.Namespace, user.Spec.LastName, userInfoInputSecret, UserInfoSecretKeyLastName)
 	if err != nil {
 		return userInput{}, fmt.Errorf("resolve lastName: %w", err)
 	}
 
-	email, err := helpers.ResolveStringValue(ctx, r.Client, r.APIReader, user.Namespace, user.Spec.Email, userInfoInputSecret, UserInfoSecretKeyEmail)
+	email, err := helpers.ResolveStringValue(ctx, r.Client, reader, user.Namespace, user.Spec.Email, userInfoInputSecret, UserInfoSecretKeyEmail)
 	if err != nil {
 		return userInput{}, fmt.Errorf("resolve email: %w", err)
 	}
 
-	displayName, err := helpers.ResolveStringValue(ctx, r.Client, r.APIReader, user.Namespace, user.Spec.DisplayName, userInfoInputSecret, UserInfoSecretKeyDisplayName)
+	displayName, err := helpers.ResolveStringValue(ctx, r.Client, reader, user.Namespace, user.Spec.DisplayName, userInfoInputSecret, UserInfoSecretKeyDisplayName)
 	if err != nil {
 		return userInput{}, fmt.Errorf("resolve displayName: %w", err)
 	}

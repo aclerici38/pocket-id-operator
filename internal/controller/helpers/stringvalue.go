@@ -56,6 +56,32 @@ func ResolveSecretKeySelector(ctx context.Context, c client.Client, apiReader cl
 	return getSecretValue(ctx, c, apiReader, namespace, ref.Name, ref.Key, false)
 }
 
+// SecretMemo wraps a Reader so each Secret is fetched once and repeat Gets reuse that read.
+func SecretMemo(r client.Reader) client.Reader {
+	return &secretMemo{Reader: r, seen: map[client.ObjectKey]*corev1.Secret{}}
+}
+
+type secretMemo struct {
+	client.Reader
+	seen map[client.ObjectKey]*corev1.Secret
+}
+
+func (m *secretMemo) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+	secret, ok := obj.(*corev1.Secret)
+	if !ok {
+		return m.Reader.Get(ctx, key, obj, opts...)
+	}
+	if cached, ok := m.seen[key]; ok {
+		cached.DeepCopyInto(secret)
+		return nil
+	}
+	if err := m.Reader.Get(ctx, key, secret, opts...); err != nil {
+		return err
+	}
+	m.seen[key] = secret.DeepCopy()
+	return nil
+}
+
 // getSecretValue retrieves a value from a secret, preferring apiReader for fresh reads
 // If optional is true, missing keys return an empty string rather than an error
 func getSecretValue(

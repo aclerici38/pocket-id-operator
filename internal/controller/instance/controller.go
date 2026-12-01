@@ -182,7 +182,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 
 	// Ensure static API key secret exists
-	if err := r.ensureStaticAPIKeySecret(ctx, instance); err != nil {
+	apiKey, err := r.ensureStaticAPIKeySecret(ctx, instance)
+	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("ensure static API key secret: %w", err)
 	}
 
@@ -195,7 +196,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			errs = append(errs, err)
 		}
 	}
-	draining, err := r.reconcileWorkload(ctx, instance)
+	draining, err := r.reconcileWorkload(ctx, instance, apiKey)
 	check("WorkloadFailed", err)
 	check("ServiceFailed", r.reconcileService(ctx, instance))
 	check("HTTPRouteFailed", r.reconcileHTTPRoute(ctx, instance))
@@ -295,14 +296,10 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 // Helpers
 
 // reconcileWorkload applies the Deployment or StatefulSet, and reports whether it's stopping every pod first.
-func (r *Reconciler) reconcileWorkload(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) (bool, error) {
-	// Compute hash of static API key secret to trigger rollout when it changes
-	secretHash, err := r.computeStaticAPIKeyHash(ctx, instance)
-	if err != nil {
-		return false, fmt.Errorf("compute static API key hash: %w", err)
-	}
-
-	pt := r.buildPodTemplate(instance, secretHash)
+func (r *Reconciler) reconcileWorkload(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, apiKey string) (bool, error) {
+	// Hash the static API key so a changed key rolls the pods
+	secretHash := sha256.Sum256([]byte(apiKey))
+	pt := r.buildPodTemplate(instance, hex.EncodeToString(secretHash[:]))
 
 	podTemplate, err := podTemplateToApplyConfiguration(pt)
 	if err != nil {
@@ -1233,41 +1230,46 @@ func generateSecureToken(length int) (string, error) {
 	return base64.URLEncoding.EncodeToString(bytes), nil
 }
 
-// ensureStaticAPIKeySecret creates the static API key secret if it doesn't exist.
-func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
+// ensureStaticAPIKeySecret creates the static API key secret if it doesn't exist, and restores
+// its token and, on a Secret the instance controls, the managed-by label that keeps it in the
+// cache. Returns the token.
+func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) (string, error) {
 	secretName := common.StaticAPIKeySecretName(instance.Name)
-	secret := &corev1.Secret{}
 
-	// Check if secret already exists using APIReader to bypass cache
-	err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: instance.Namespace, Name: secretName}, secret)
+	secret, err := common.GetStaticAPIKeySecret(ctx, r.Client, r.APIReader, instance)
 	if err == nil {
-		if token, ok := secret.Data["token"]; ok && len(token) > 0 {
-			return nil
+		hasToken := len(secret.Data["token"]) > 0
+		// A Secret the instance doesn't control is the user's: use its token, never adopt it.
+		if hasToken && (common.IsManagedByOperator(secret) || !metav1.IsControlledBy(secret, instance)) {
+			return string(secret.Data["token"]), nil
 		}
-		token, err := generateSecureToken(32)
-		if err != nil {
-			return fmt.Errorf("failed to generate secure token: %w", err)
+		if !hasToken {
+			token, err := generateSecureToken(32)
+			if err != nil {
+				return "", fmt.Errorf("failed to generate secure token: %w", err)
+			}
+			if secret.Data == nil {
+				secret.Data = map[string][]byte{}
+			}
+			secret.Data["token"] = []byte(token)
 		}
-		if secret.Data == nil {
-			secret.Data = map[string][]byte{}
-		}
-		secret.Data["token"] = []byte(token)
+		secret.Labels = common.ManagedByLabels(secret.Labels)
 		if err := controllerutil.SetControllerReference(instance, secret, r.Scheme); err != nil {
-			return fmt.Errorf("failed to set controller reference: %w", err)
+			return "", fmt.Errorf("failed to set controller reference: %w", err)
 		}
 		if err := r.Update(ctx, secret); err != nil {
-			return fmt.Errorf("failed to update static API key secret: %w", err)
+			return "", fmt.Errorf("failed to update static API key secret: %w", err)
 		}
-		return nil
+		return string(secret.Data["token"]), nil
 	}
 
 	if !errors.IsNotFound(err) {
-		return fmt.Errorf("failed to get static API key secret: %w", err)
+		return "", fmt.Errorf("failed to get static API key secret: %w", err)
 	}
 
 	token, err := generateSecureToken(32)
 	if err != nil {
-		return fmt.Errorf("failed to generate secure token: %w", err)
+		return "", fmt.Errorf("failed to generate secure token: %w", err)
 	}
 
 	secret = &corev1.Secret{
@@ -1282,41 +1284,14 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 	}
 
 	if err := controllerutil.SetControllerReference(instance, secret, r.Scheme); err != nil {
-		return fmt.Errorf("failed to set controller reference: %w", err)
+		return "", fmt.Errorf("failed to set controller reference: %w", err)
 	}
 
 	if err := r.Create(ctx, secret); err != nil {
-		if errors.IsAlreadyExists(err) {
-			// Another reconciliation created it, that's fine
-			return nil
-		}
-		return fmt.Errorf("failed to create static API key secret: %w", err)
+		return "", fmt.Errorf("failed to create static API key secret: %w", err)
 	}
 
-	return nil
-}
-
-// computeStaticAPIKeyHash computes a SHA256 hash of the static API key secret's token.
-// This hash is used as a pod annotation to trigger rollouts when the secret changes.
-func (r *Reconciler) computeStaticAPIKeyHash(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) (string, error) {
-	secretName := common.StaticAPIKeySecretName(instance.Name)
-	secret := &corev1.Secret{}
-
-	err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: instance.Namespace, Name: secretName}, secret)
-	if err != nil {
-		if errors.IsNotFound(err) {
-			return "", nil
-		}
-		return "", fmt.Errorf("get static API key secret: %w", err)
-	}
-
-	token, ok := secret.Data["token"]
-	if !ok || len(token) == 0 {
-		return "", nil
-	}
-
-	hash := sha256.Sum256(token)
-	return hex.EncodeToString(hash[:]), nil
+	return token, nil
 }
 
 // SetupWithManager sets up the controller with the Manager.
