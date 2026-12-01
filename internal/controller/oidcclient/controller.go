@@ -17,6 +17,7 @@ limitations under the License.
 package oidcclient
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	stderrors "errors"
@@ -1984,6 +1985,20 @@ func userGroupPredicate() predicate.Predicate {
 	})
 }
 
+// credentialsSecretPredicate passes a deleted credentials Secret, or one whose data changed, so it is repaired
+// without waiting for a resync. Creates are dropped: the operator makes them, and the cache's
+// initial list duplicates the clients' own events.
+func credentialsSecretPredicate() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldSecret, okOld := e.ObjectOld.(*corev1.Secret)
+			newSecret, okNew := e.ObjectNew.(*corev1.Secret)
+			return okOld && okNew && !maps.EqualFunc(oldSecret.Data, newSecret.Data, bytes.Equal)
+		},
+	}
+}
+
 // requestsForAPI enqueues OIDC clients whose spec.apiAccess references the given API,
 // so they re-resolve permission IDs when the API's spec changes.
 func (r *Reconciler) requestsForAPI(ctx context.Context, obj client.Object) []reconcile.Request {
@@ -2090,6 +2105,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, builder.WithPredicates(oidcClientPredicate())).
+		Owns(&corev1.Secret{}, builder.WithPredicates(credentialsSecretPredicate())).
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDUserGroup{},
 			handler.EnqueueRequestsFromMapFunc(r.requestsForUserGroup),

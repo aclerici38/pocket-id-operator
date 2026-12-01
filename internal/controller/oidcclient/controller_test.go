@@ -3197,3 +3197,26 @@ func TestOidcClientPredicate_ManualRotationEnqueues(t *testing.T) {
 		})
 	}
 }
+
+// The credentials Secret watch repairs deletes and data edits, and ignores the operator's
+// creates and metadata-only updates.
+func TestCredentialsSecretPredicate(t *testing.T) {
+	pred := credentialsSecretPredicate()
+	secret := func(data map[string][]byte, labels map[string]string) *corev1.Secret {
+		return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "trek-oidc-credentials", Labels: labels}, Data: data}
+	}
+	old := secret(map[string][]byte{"client_id": []byte("id")}, nil)
+
+	if pred.Create(event.CreateEvent{Object: old}) {
+		t.Error("Create() = true, want false")
+	}
+	if !pred.Delete(event.DeleteEvent{Object: old}) {
+		t.Error("Delete() = false, want true")
+	}
+	if !pred.Update(event.UpdateEvent{ObjectOld: old, ObjectNew: secret(map[string][]byte{"client_id": []byte("edited")}, nil)}) {
+		t.Error("Update() with changed data = false, want true")
+	}
+	if pred.Update(event.UpdateEvent{ObjectOld: old, ObjectNew: secret(old.Data, map[string]string{"a": "b"})}) {
+		t.Error("Update() with only metadata changed = true, want false")
+	}
+}
