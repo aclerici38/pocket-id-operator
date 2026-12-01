@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -21,6 +22,30 @@ import (
 func permIDFromStatus(apiName, key string) string {
 	return waitForStatusFieldNotEmpty("pocketidapi", apiName, userNS,
 		fmt.Sprintf(".status.permissions[?(@.key=='%s')].id", key))
+}
+
+// cimdPerm is the part of a Pocket-ID API permission the CIMD access specs check.
+type cimdPerm struct {
+	ID      string `json:"id"`
+	Allowed bool   `json:"allowedForCimdClients"`
+}
+
+// cimdPermsByKey reads an API from Pocket-ID and returns its permissions keyed by
+// permission key, so assertions do not depend on the JSON field order.
+func cimdPermsByKey(g Gomega, apiID string) map[string]cimdPerm {
+	var api struct {
+		Permissions []struct {
+			Key string `json:"key"`
+			cimdPerm
+		} `json:"permissions"`
+	}
+	body := getFromPocketID("/api/admin/apis/" + apiID)
+	g.Expect(json.Unmarshal([]byte(body), &api)).To(Succeed(), "decoding API: %s", body)
+	perms := make(map[string]cimdPerm, len(api.Permissions))
+	for _, p := range api.Permissions {
+		perms[p.Key] = p.cimdPerm
+	}
+	return perms
 }
 
 var _ = Describe("PocketIDAPI", Ordered, func() {
@@ -326,9 +351,10 @@ var _ = Describe("PocketIDAPI CIMD Access", Ordered, func() {
 		Eventually(func(g Gomega) {
 			body := getFromPocketID("/api/admin/apis/" + apiID)
 			g.Expect(body).To(ContainSubstring(`"allowCimdClients":true`))
-			g.Expect(body).To(ContainSubstring(fmt.Sprintf(`"id":"%s","key":"read:data","name":"Read data","allowedForCimdClients":true`, readID)))
-			g.Expect(body).To(ContainSubstring(`"key":"write:data","name":"Write data"`))
-			g.Expect(body).NotTo(ContainSubstring(`"key":"write:data","name":"Write data","allowedForCimdClients":true`))
+			perms := cimdPermsByKey(g, apiID)
+			g.Expect(perms).To(HaveKeyWithValue("read:data", cimdPerm{ID: readID, Allowed: true}))
+			g.Expect(perms).To(HaveKey("write:data"))
+			g.Expect(perms["write:data"].Allowed).To(BeFalse())
 		}).Should(Succeed())
 	})
 
@@ -351,8 +377,7 @@ var _ = Describe("PocketIDAPI CIMD Access", Ordered, func() {
 
 		Eventually(func(g Gomega) {
 			syncID := permIDFromStatus(apiName, "sync:data")
-			body := getFromPocketID("/api/admin/apis/" + apiID)
-			g.Expect(body).To(ContainSubstring(fmt.Sprintf(`"id":"%s","key":"sync:data","name":"Sync data","allowedForCimdClients":true`, syncID)))
+			g.Expect(cimdPermsByKey(g, apiID)).To(HaveKeyWithValue("sync:data", cimdPerm{ID: syncID, Allowed: true}))
 		}).Should(Succeed())
 	})
 
@@ -405,9 +430,11 @@ var _ = Describe("PocketIDAPI CIMD Access", Ordered, func() {
 			syncID := permIDFromStatus(apiName, "sync:data")
 			body := getFromPocketID("/api/admin/apis/" + apiID)
 			g.Expect(body).To(ContainSubstring(`"allowCimdClients":true`))
-			g.Expect(body).To(ContainSubstring(fmt.Sprintf(`"id":"%s","key":"read:data","name":"Read data","allowedForCimdClients":true`, readID)))
-			g.Expect(body).To(ContainSubstring(fmt.Sprintf(`"id":"%s","key":"sync:data","name":"Sync data","allowedForCimdClients":true`, syncID)))
-			g.Expect(body).NotTo(ContainSubstring(`"key":"write:data","name":"Write data","allowedForCimdClients":true`))
+			perms := cimdPermsByKey(g, apiID)
+			g.Expect(perms).To(HaveKeyWithValue("read:data", cimdPerm{ID: readID, Allowed: true}))
+			g.Expect(perms).To(HaveKeyWithValue("sync:data", cimdPerm{ID: syncID, Allowed: true}))
+			g.Expect(perms).To(HaveKey("write:data"))
+			g.Expect(perms["write:data"].Allowed).To(BeFalse())
 		}).Should(Succeed())
 	})
 
