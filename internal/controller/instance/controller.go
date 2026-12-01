@@ -33,7 +33,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -113,6 +112,10 @@ type Reconciler struct {
 	client.Client
 	APIReader client.Reader
 	Scheme    *runtime.Scheme
+
+	// GatewayAPI is set when the HTTPRoute CRD was installed at startup. HTTPRoutes are
+	// only cached, watched and managed when it is.
+	GatewayAPI bool
 
 	// NewAPIClient builds the Pocket-ID API client for an instance. When nil it
 	// defaults to common.GetAPIClient; tests override it to avoid real network I/O.
@@ -838,36 +841,34 @@ func setServicePort(ports *[]corev1.ServicePort, port corev1.ServicePort) {
 }
 
 func (r *Reconciler) reconcileHTTPRoute(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
+	enabled := instance.Spec.Route != nil && instance.Spec.Route.Enabled
+	if !r.GatewayAPI {
+		if enabled {
+			return fmt.Errorf("httproute is enabled but Gateway API CRDs are not installed; restart the operator after installing them")
+		}
+		return nil
+	}
+
 	routeName := instance.Name
-	if instance.Spec.Route != nil && instance.Spec.Route.Name != "" {
+	if enabled && instance.Spec.Route.Name != "" {
 		routeName = instance.Spec.Route.Name
 	}
 
-	if instance.Spec.Route == nil || !instance.Spec.Route.Enabled {
-		existing := &gatewayv1.HTTPRoute{}
-		if err := r.Get(ctx, client.ObjectKey{Namespace: instance.Namespace, Name: routeName}, existing); err != nil {
-			if isHTTPRouteCRDUnavailableError(err) {
-				return nil
-			}
-			return client.IgnoreNotFound(err)
-		}
-		// Only delete the route if the operator created it
-		if !common.IsManagedByOperator(existing) {
-			logf.FromContext(ctx).Info("Skipping deletion of HTTPRoute not managed by operator",
-				"name", routeName, "namespace", instance.Namespace)
-			return nil
-		}
-		err := r.Delete(ctx, existing)
-		if isHTTPRouteCRDUnavailableError(err) {
-			return nil
-		}
-		return client.IgnoreNotFound(err)
-	}
-
-	// Check CRD availability at reconcile-time so the controller can start even when
-	// Gateway API is absent and pick it up later if installed.
-	if err := r.ensureHTTPRouteCRDAvailable(ctx, instance.Namespace); err != nil {
+	// Delete the instance's routes it no longer wants, including the old one after a rename.
+	routes := &gatewayv1.HTTPRouteList{}
+	if err := r.List(ctx, routes, client.InNamespace(instance.Namespace)); err != nil {
 		return err
+	}
+	for i := range routes.Items {
+		route := &routes.Items[i]
+		if metav1.IsControlledBy(route, instance) && (!enabled || route.Name != routeName) {
+			if err := r.Delete(ctx, route); client.IgnoreNotFound(err) != nil {
+				return err
+			}
+		}
+	}
+	if !enabled {
+		return nil
 	}
 
 	ownerRef, err := common.ControllerOwnerReference(instance, r.Scheme)
@@ -893,14 +894,7 @@ func (r *Reconciler) reconcileHTTPRoute(ctx context.Context, instance *pocketidi
 		httpRoute.WithAnnotations(instance.Spec.Route.Annotations)
 	}
 
-	if err := r.Apply(ctx, httpRoute, client.FieldOwner("pocket-id-operator")); err != nil {
-		if isHTTPRouteCRDUnavailableError(err) {
-			return fmt.Errorf("httproute is enabled but Gateway API CRDs are not installed")
-		}
-		return err
-	}
-
-	return nil
+	return r.Apply(ctx, httpRoute, client.FieldOwner("pocket-id-operator"))
 }
 
 // buildHTTPRouteSpec merges the optional user-provided spec.route.template with the
@@ -939,34 +933,6 @@ func buildHTTPRouteSpec(instance *pocketidinternalv1alpha1.PocketIDInstance) gat
 	spec.Rules = append([]gatewayv1.HTTPRouteRule{defaultRule}, spec.Rules...)
 
 	return spec
-}
-
-func (r *Reconciler) ensureHTTPRouteCRDAvailable(ctx context.Context, namespace string) error {
-	list := &gatewayv1.HTTPRouteList{}
-	err := r.APIReader.List(ctx, list, client.InNamespace(namespace), client.Limit(1))
-	if err == nil {
-		return nil
-	}
-	if isHTTPRouteCRDUnavailableError(err) {
-		return fmt.Errorf("httproute is enabled but Gateway API CRDs are not installed")
-	}
-	return err
-}
-
-func isHTTPRouteCRDUnavailableError(err error) bool {
-	if err == nil {
-		return false
-	}
-	if errors.IsNotFound(err) {
-		return true
-	}
-	if meta.IsNoMatchError(err) {
-		return true
-	}
-	if strings.Contains(err.Error(), `no matches for kind "HTTPRoute"`) {
-		return true
-	}
-	return strings.Contains(err.Error(), "the server could not find the requested resource")
 }
 
 // deleteIfManaged fetches obj and deletes it only if it is managed by the
@@ -1296,13 +1262,15 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewControllerManagedBy(mgr).
+	b := ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDInstance{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Owns(&appsv1.Deployment{}).
 		Owns(&appsv1.StatefulSet{}).
 		Owns(&corev1.Service{}).
 		Owns(&corev1.PersistentVolumeClaim{}).
-		Owns(&corev1.Secret{}).
-		Named("pocketidinstance").
-		Complete(r)
+		Owns(&corev1.Secret{})
+	if r.GatewayAPI {
+		b = b.Owns(&gatewayv1.HTTPRoute{})
+	}
+	return b.Named("pocketidinstance").Complete(r)
 }

@@ -313,6 +313,42 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			}, timeout, interval).Should(Equal([]gatewayv1.Hostname{gatewayv1.Hostname("custom.route.example.com")}))
 		})
 
+		It("Should recreate a deleted HTTPRoute", func() {
+			route := &gatewayv1.HTTPRoute{}
+			key := types.NamespacedName{Name: routeName, Namespace: namespace}
+			Eventually(func() error { return k8sClient.Get(ctx, key, route) }, timeout, interval).Should(Succeed())
+			Expect(k8sClient.Delete(ctx, route)).To(Succeed())
+
+			Eventually(func() types.UID {
+				recreated := &gatewayv1.HTTPRoute{}
+				_ = k8sClient.Get(ctx, key, recreated)
+				return recreated.UID
+			}, timeout, interval).ShouldNot(BeElementOf(types.UID(""), route.UID))
+		})
+
+		It("Should delete the old HTTPRoute when the route is renamed", func() {
+			Eventually(func() error {
+				return k8sClient.Get(ctx, types.NamespacedName{Name: routeName, Namespace: namespace}, &gatewayv1.HTTPRoute{})
+			}, timeout, interval).Should(Succeed())
+
+			Eventually(func() error {
+				current := &pocketidinternalv1alpha1.PocketIDInstance{}
+				if err := k8sClient.Get(ctx, types.NamespacedName{Name: instanceName, Namespace: namespace}, current); err != nil {
+					return err
+				}
+				current.Spec.Route.Name = routeName + "-renamed"
+				return k8sClient.Update(ctx, current)
+			}, timeout, interval).Should(Succeed())
+
+			Eventually(func() error {
+				return k8sClient.Get(ctx, types.NamespacedName{Name: routeName + "-renamed", Namespace: namespace}, &gatewayv1.HTTPRoute{})
+			}, timeout, interval).Should(Succeed())
+			Eventually(func() bool {
+				err := k8sClient.Get(ctx, types.NamespacedName{Name: routeName, Namespace: namespace}, &gatewayv1.HTTPRoute{})
+				return apierrors.IsNotFound(err)
+			}, timeout, interval).Should(BeTrue())
+		})
+
 		It("Should delete HTTPRoute when route is disabled", func() {
 			httpRoute := &gatewayv1.HTTPRoute{}
 			Eventually(func() error {

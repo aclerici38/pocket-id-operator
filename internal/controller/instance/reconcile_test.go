@@ -2,7 +2,6 @@ package instance
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -10,9 +9,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
-	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 )
@@ -24,15 +20,7 @@ func TestReconcile_FailedStepRunsTheRestAndSetsNotReady(t *testing.T) {
 	inst := managedInstance("ghcr.io/pocket-id/pocket-id:v2.19.3")
 	inst.Spec.Persistence.Enabled = true
 	inst.Spec.Route = &pocketidinternalv1alpha1.HTTPRouteConfig{Enabled: true}
-	r := newManagedReconciler(t, inst, "2.13.0")
-	r.APIReader = interceptor.NewClient(r.Client.(client.WithWatch), interceptor.Funcs{
-		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-			if _, ok := list.(*gatewayv1.HTTPRouteList); ok {
-				return errors.New("route unavailable")
-			}
-			return c.List(ctx, list, opts...)
-		},
-	})
+	r := newManagedReconciler(t, inst, "2.13.0") // without Gateway API, so the HTTPRoute step fails
 
 	key := types.NamespacedName{Name: inst.Name, Namespace: inst.Namespace}
 	if _, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: key}); err == nil {
