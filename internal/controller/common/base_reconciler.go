@@ -134,7 +134,7 @@ func (r *BaseReconciler) GetAPIClientOrRequeue(ctx context.Context, obj Conditio
 
 		logger.Error(err, "Failed to get API client")
 		_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, "APIClientError", err.Error())
-		return nil, &ctrl.Result{RequeueAfter: Requeue}, err
+		return nil, &ctrl.Result{}, err
 	}
 
 	return apiClient, nil, nil
