@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Generate CRDs, RBAC and webhook manifests, and sync them into the chart"
+#MISE description="Generate CRDs, RBAC manifests, and sync them into the chart"
 set -euo pipefail
 
-controller-gen rbac:roleName=pocket-id-operator-manager-role crd webhook \
+controller-gen rbac:roleName=pocket-id-operator-manager-role crd \
   paths="./..." output:crd:artifacts:config=config/crd/bases
 
 rm -rf charts/pocket-id-operator/crds
