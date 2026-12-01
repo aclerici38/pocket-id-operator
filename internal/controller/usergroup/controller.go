@@ -28,7 +28,6 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -45,8 +44,9 @@ import (
 )
 
 const (
-	UserGroupFinalizer           = "pocketid.internal/user-group-finalizer"
-	OIDCClientUserGroupFinalizer = "pocketid.internal/oidc-client-finalizer"
+	UserGroupFinalizer = "pocketid.internal/user-group-finalizer"
+	// legacyOIDCClientRefFinalizer was added to groups that an OIDC client referenced. It is only removed now.
+	legacyOIDCClientRefFinalizer = "pocketid.internal/oidc-client-finalizer"
 )
 
 // Reconciler reconciles a PocketIDUserGroup object
@@ -84,13 +84,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return r.ReconcileDelete(ctx, userGroup)
 	}
 
-	updatedFinalizers, err := r.ReconcileUserGroupFinalizers(ctx, userGroup)
-	if err != nil {
-		log.Error(err, "Failed to reconcile user group finalizers")
+	if err := common.AddFinalizer(ctx, r.Client, userGroup, UserGroupFinalizer); err != nil {
+		log.Error(err, "Failed to add user group finalizer")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-	if updatedFinalizers {
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	instance, err := common.SelectInstance(ctx, r.Client, userGroup.Spec.InstanceSelector)
@@ -359,20 +355,6 @@ func (r *Reconciler) updateUserGroupStatus(ctx context.Context, userGroup *pocke
 	return nil
 }
 
-func (r *Reconciler) ReconcileUserGroupFinalizers(ctx context.Context, userGroup *pocketidinternalv1alpha1.PocketIDUserGroup) (bool, error) {
-	referencedByOIDCClient, err := r.isUserGroupReferencedByOIDCClient(ctx, userGroup)
-	if err != nil {
-		return false, err
-	}
-
-	updates := []helpers.FinalizerUpdate{
-		{Name: UserGroupFinalizer, ShouldAdd: true},
-		{Name: OIDCClientUserGroupFinalizer, ShouldAdd: referencedByOIDCClient},
-	}
-
-	return helpers.ReconcileFinalizers(ctx, r.Client, userGroup, updates)
-}
-
 func (r *Reconciler) isUserGroupReferencedByOIDCClient(ctx context.Context, group *pocketidinternalv1alpha1.PocketIDUserGroup) (bool, error) {
 	groupKey := fmt.Sprintf("%s/%s", group.Namespace, group.Name)
 	return common.IsReferencedByList(
@@ -415,18 +397,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 		logf.FromContext(ctx).Info("User group is referenced by PocketIDOIDCClient, blocking deletion", "userGroup", userGroup.Name)
 		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
 		_ = r.SetReadyCondition(ctx, userGroup, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDOIDCClient")
-		if _, err := helpers.EnsureFinalizer(ctx, r.Client, userGroup, OIDCClientUserGroupFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-
-	// Remove OIDCClientUserGroupFinalizer if not referenced
-	if controllerutil.ContainsFinalizer(userGroup, OIDCClientUserGroupFinalizer) {
-		if err := helpers.RemoveFinalizers(ctx, r.Client, userGroup, OIDCClientUserGroupFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(
@@ -434,7 +405,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 		userGroup,
 		userGroup.Status.GroupID,
 		userGroup.Spec.InstanceSelector,
-		UserGroupFinalizer,
+		[]string{UserGroupFinalizer, legacyOIDCClientRefFinalizer},
 		func(ctx context.Context, client *pocketid.Client, id string) error {
 			if err := pid.Check(client.DeleteUserGroup(ctx, id)); err != nil {
 				return err
@@ -595,15 +566,15 @@ func userPredicate() predicate.Predicate {
 	}}
 }
 
-// oidcClientPredicate passes spec changes, which decide the group's finalizer, and the status a
-// group checks clients by. allowedUserGroupIDs is included because the client writes the group's
-// allowed clients in Pocket-ID, which the group reports in its status.
+// oidcClientPredicate passes only the status a group checks clients by. allowedUserGroupIDs is
+// included because the client writes the group's allowed clients in Pocket-ID, which the group
+// reports in its status.
 func oidcClientPredicate() predicate.Predicate {
-	return predicate.Or(predicate.GenerationChangedPredicate{}, predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 		oldClient, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
 		newClient, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
 		return okOld && okNew && (oldClient.Status.ClientID != newClient.Status.ClientID ||
 			helpers.IsResourceReady(oldClient.Status.Conditions) != helpers.IsResourceReady(newClient.Status.Conditions) ||
 			!slices.Equal(oldClient.Status.AllowedUserGroupIDs, newClient.Status.AllowedUserGroupIDs))
-	}})
+	}}
 }

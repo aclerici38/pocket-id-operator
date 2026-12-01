@@ -720,7 +720,7 @@ var _ = Describe("PocketIDAPI Multi-API Grants", Ordered, func() {
 	})
 })
 
-var _ = Describe("PocketIDAPI Reference Finalizer", Ordered, func() {
+var _ = Describe("PocketIDAPI deletion blocked by references", Ordered, func() {
 	const (
 		apiName    = "finalizer-api"
 		resource   = "https://finalizer.e2e.example.com"
@@ -745,13 +745,8 @@ var _ = Describe("PocketIDAPI Reference Finalizer", Ordered, func() {
 		By("requesting deletion of the API")
 		deleteObject("pocketidapi", apiName, userNS)
 
-		By("verifying deletion is blocked by the reference finalizer")
-		Eventually(func(g Gomega) {
-			ts := getField("pocketidapi", apiName, userNS, ".metadata.deletionTimestamp")
-			fin := getField("pocketidapi", apiName, userNS, ".metadata.finalizers")
-			g.Expect(ts).NotTo(BeEmpty())
-			g.Expect(fin).To(ContainSubstring("pocketid.internal/oidc-client-api-finalizer"))
-		}).Should(Succeed())
+		By("verifying deletion is blocked by the client")
+		waitForConditionReason("pocketidapi", apiName, userNS, "Ready", "DeletionBlocked")
 
 		By("dropping the apiAccess grant from the client (edit-away, not client deletion)")
 		createOIDCClient(OIDCClientOptions{

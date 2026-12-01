@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ func TestReconcileDelete_BlockedUserBecomesReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "blocked-user",
 			Namespace:         "default",
-			Finalizers:        []string{UserFinalizer, UserGroupUserFinalizer},
+			Finalizers:        []string{UserFinalizer},
 			DeletionTimestamp: &now,
 		},
 		Status: pocketidinternalv1alpha1.PocketIDUserStatus{
@@ -76,7 +77,7 @@ func TestReconcileDelete_BlockedUserBecomesReady(t *testing.T) {
 	if ready.Reason != "DeletionBlocked" {
 		t.Fatalf("expected reason DeletionBlocked, got %q", ready.Reason)
 	}
-	if !containsFinalizer(updated.Finalizers, UserGroupUserFinalizer) {
-		t.Fatalf("expected blocking finalizer to remain, got %v", updated.Finalizers)
+	if !slices.Contains(updated.Finalizers, UserFinalizer) {
+		t.Fatalf("expected finalizer to remain while blocked, got %v", updated.Finalizers)
 	}
 }

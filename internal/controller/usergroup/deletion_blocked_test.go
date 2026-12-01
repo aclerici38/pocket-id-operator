@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -27,7 +28,7 @@ func TestReconcileDelete_BlockedGroupBecomesReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "blocked-group",
 			Namespace:         "default",
-			Finalizers:        []string{UserGroupFinalizer, OIDCClientUserGroupFinalizer},
+			Finalizers:        []string{UserGroupFinalizer},
 			DeletionTimestamp: &now,
 		},
 		Status: pocketidinternalv1alpha1.PocketIDUserGroupStatus{
@@ -75,8 +76,8 @@ func TestReconcileDelete_BlockedGroupBecomesReady(t *testing.T) {
 	if ready.Reason != "DeletionBlocked" {
 		t.Fatalf("expected reason DeletionBlocked, got %q", ready.Reason)
 	}
-	if !containsString(updated.Finalizers, OIDCClientUserGroupFinalizer) {
-		t.Fatalf("expected blocking finalizer to remain, got %v", updated.Finalizers)
+	if !slices.Contains(updated.Finalizers, UserGroupFinalizer) {
+		t.Fatalf("expected finalizer to remain while blocked, got %v", updated.Finalizers)
 	}
 }
 
@@ -92,7 +93,7 @@ func TestReconcileDelete_UnreferencedGroupIsNotBlocked(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "unreferenced-group",
 			Namespace:         "default",
-			Finalizers:        []string{UserGroupFinalizer, OIDCClientUserGroupFinalizer},
+			Finalizers:        []string{UserGroupFinalizer, legacyOIDCClientRefFinalizer},
 			DeletionTimestamp: &now,
 		},
 	}
@@ -100,7 +101,7 @@ func TestReconcileDelete_UnreferencedGroupIsNotBlocked(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "terminating-client",
 			Namespace:         "default",
-			Finalizers:        []string{"pocketid.internal/user-group-oidc-client-finalizer"},
+			Finalizers:        []string{"pocketid.internal/oidc-client-finalizer"},
 			DeletionTimestamp: &now,
 		},
 		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
@@ -119,18 +120,9 @@ func TestReconcileDelete_UnreferencedGroupIsNotBlocked(t *testing.T) {
 		t.Fatalf("ReconcileDelete returned error: %v", err)
 	}
 
-	updated := &pocketidinternalv1alpha1.PocketIDUserGroup{}
-	if err := c.Get(context.Background(), types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updated); err != nil {
-		t.Fatalf("failed to get updated group: %v", err)
+	// Both finalizers, including the legacy reference one, are removed, so the group is gone.
+	err := c.Get(context.Background(), types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, &pocketidinternalv1alpha1.PocketIDUserGroup{})
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected the unreferenced group to be deleted, got %v", err)
 	}
-	if containsString(updated.Finalizers, OIDCClientUserGroupFinalizer) {
-		t.Fatalf("expected blocking finalizer to be dropped, got %v", updated.Finalizers)
-	}
-	if ready := meta.FindStatusCondition(updated.Status.Conditions, "Ready"); ready != nil && ready.Reason == "DeletionBlocked" {
-		t.Fatal("unreferenced group must not be marked DeletionBlocked")
-	}
-}
-
-func containsString(values []string, target string) bool {
-	return slices.Contains(values, target)
 }

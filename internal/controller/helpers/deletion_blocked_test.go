@@ -20,7 +20,7 @@ func TestResolveUserGroupReferences_ResolvesBlockedDeletion(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "blocked-group",
 			Namespace:         "default",
-			Finalizers:        []string{"pocketid.internal/oidc-client-finalizer"},
+			Finalizers:        []string{"pocketid.internal/user-group-finalizer"},
 			DeletionTimestamp: &now,
 		},
 		Status: pocketidv1alpha1.PocketIDUserGroupStatus{

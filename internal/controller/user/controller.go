@@ -35,11 +35,8 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
-	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
@@ -51,8 +48,9 @@ import (
 )
 
 const (
-	UserFinalizer          = "pocketid.internal/user-finalizer"
-	UserGroupUserFinalizer = "pocketid.internal/user-group-finalizer"
+	UserFinalizer = "pocketid.internal/user-finalizer"
+	// legacyUserGroupRefFinalizer was added to users that a user group referenced. It is only removed now.
+	legacyUserGroupRefFinalizer = "pocketid.internal/user-group-finalizer"
 	// DefaultLoginTokenExpiryMin must stay above 15 for a full-length token
 	DefaultLoginTokenExpiryMin = 60
 	loginTokenTTL              = DefaultLoginTokenExpiryMin * time.Minute
@@ -111,13 +109,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	updatedFinalizers, err := r.ReconcileUserFinalizers(ctx, user)
-	if err != nil {
-		log.Error(err, "Failed to reconcile user finalizers")
+	if err := common.AddFinalizer(ctx, r.Client, user, UserFinalizer); err != nil {
+		log.Error(err, "Failed to add user finalizer")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-	if updatedFinalizers {
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	// Validate instance is ready using base reconciler
@@ -190,20 +184,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return common.ApplyResync(ctrl.Result{}), nil
 }
 
-func (r *Reconciler) ReconcileUserFinalizers(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser) (bool, error) {
-	referencedByUserGroup, err := r.isUserReferencedByUserGroup(ctx, user.Name, user.Namespace)
-	if err != nil {
-		return false, err
-	}
-
-	updates := []helpers.FinalizerUpdate{
-		{Name: UserFinalizer, ShouldAdd: true},
-		{Name: UserGroupUserFinalizer, ShouldAdd: referencedByUserGroup},
-	}
-
-	return helpers.ReconcileFinalizers(ctx, r.Client, user, updates)
-}
-
 func (r *Reconciler) isUserReferencedByUserGroup(ctx context.Context, userName, userNamespace string) (bool, error) {
 	userKey := fmt.Sprintf("%s/%s", userNamespace, userName)
 	return common.IsReferencedByList(
@@ -254,18 +234,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 		log.Info("User is referenced by PocketIDUserGroup, blocking deletion", "user", user.Name)
 		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
 		_ = r.SetReadyCondition(ctx, user, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDUserGroup")
-		if _, err := helpers.EnsureFinalizer(ctx, r.Client, user, UserGroupUserFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-
-	// Remove UserGroupUserFinalizer if not referenced by any user group
-	if controllerutil.ContainsFinalizer(user, UserGroupUserFinalizer) {
-		if err := helpers.RemoveFinalizers(ctx, r.Client, user, UserGroupUserFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	// Only delete user from Pocket-ID if the annotation is set to "true"
@@ -322,8 +291,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 
 	metrics.DeleteReadinessGauge("PocketIDUser", user.Namespace, user.Name)
 
-	// Remove finalizers
-	if err := helpers.RemoveFinalizers(ctx, r.Client, user, UserFinalizer, UserGroupUserFinalizer); err != nil {
+	if err := common.RemoveFinalizers(ctx, r.Client, user, UserFinalizer, legacyUserGroupRefFinalizer); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -907,40 +875,10 @@ func scopesEqual(a, b []string) bool {
 	return slices.Equal(slices.Compact(slices.Sorted(slices.Values(a))), slices.Compact(slices.Sorted(slices.Values(b))))
 }
 
-func (r *Reconciler) requestsForUserGroup(ctx context.Context, obj client.Object) []reconcile.Request {
-	group, ok := obj.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-	if !ok {
-		return nil
-	}
-
-	if group.Spec.Users == nil || len(group.Spec.Users.UserRefs) == 0 {
-		return nil
-	}
-
-	requests := make([]reconcile.Request, 0, len(group.Spec.Users.UserRefs))
-	for _, ref := range group.Spec.Users.UserRefs {
-		if ref.Name == "" {
-			continue
-		}
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = group.Namespace
-		}
-		requests = append(requests, reconcile.Request{
-			NamespacedName: client.ObjectKey{Namespace: namespace, Name: ref.Name},
-		})
-	}
-
-	return requests
-}
-
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDUser{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		// Users only read groups' membership specs (for the finalizer), never their status.
-		Watches(&pocketidinternalv1alpha1.PocketIDUserGroup{}, handler.EnqueueRequestsFromMapFunc(r.requestsForUserGroup),
-			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Owns(&corev1.Secret{}).
 		Named("pocketiduser").
 		Complete(r)

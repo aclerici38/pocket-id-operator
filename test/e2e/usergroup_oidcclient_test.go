@@ -1155,15 +1155,6 @@ var _ = Describe("OIDCClient mixing CR, name, and ID group references", Ordered,
 			g.Expect(strings.Fields(output)).To(Equal([]string{extAID}))
 		}).Should(Succeed())
 	})
-
-	It("should not add a finalizer to the CR group for external references", func() {
-		// The CR group is no longer referenced by the client at all, so the
-		// cross-resource finalizer must be gone and deletion must not block.
-		Eventually(func(g Gomega) {
-			finalizers := getField("pocketidusergroup", comboCRGroup, userNS, ".metadata.finalizers")
-			g.Expect(finalizers).NotTo(ContainSubstring("pocketid.internal/oidc-client-finalizer"))
-		}).Should(Succeed())
-	})
 })
 
 var _ = Describe("OIDCClient referencing a group deleted upstream", Ordered, func() {

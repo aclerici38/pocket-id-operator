@@ -25,7 +25,7 @@ func TestReconcileDelete_BlockedOIDCClientBecomesReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "blocked-client",
 			Namespace:         "default",
-			Finalizers:        []string{oidcClientFinalizer, UserGroupOIDCClientFinalizer},
+			Finalizers:        []string{oidcClientFinalizer},
 			DeletionTimestamp: &now,
 		},
 		Status: pocketidinternalv1alpha1.PocketIDOIDCClientStatus{

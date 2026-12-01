@@ -58,9 +58,10 @@ import (
 )
 
 const (
-	oidcClientFinalizer          = "pocketid.internal/oidc-client-finalizer"
-	UserGroupOIDCClientFinalizer = "pocketid.internal/user-group-oidc-client-finalizer"
-	lastRotatedAtAnnotation      = "pocketid.internal/last-rotated-at"
+	oidcClientFinalizer = "pocketid.internal/oidc-client-finalizer"
+	// legacyUserGroupRefFinalizer was added to clients that a user group referenced. It is only removed now.
+	legacyUserGroupRefFinalizer = "pocketid.internal/user-group-oidc-client-finalizer"
+	lastRotatedAtAnnotation     = "pocketid.internal/last-rotated-at"
 	// lastScheduledRotationAtAnnotation records only scheduled rotations and is the sole driver
 	// of the instance-wide min-spacing aggregate. Manual rotations update lastRotatedAtAnnotation
 	// (which gates the per-client interval) but deliberately leave this one untouched, so an
@@ -155,13 +156,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return r.ReconcileDelete(ctx, oidcClient)
 	}
 
-	updatedFinalizers, err := r.ReconcileOIDCClientFinalizers(ctx, oidcClient)
-	if err != nil {
-		log.Error(err, "Failed to reconcile OIDC client finalizers")
+	if err := common.AddFinalizer(ctx, r.Client, oidcClient, oidcClientFinalizer); err != nil {
+		log.Error(err, "Failed to add OIDC client finalizer")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-	if updatedFinalizers {
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	instance, err := common.SelectInstance(ctx, r.Client, oidcClient.Spec.InstanceSelector)
@@ -1070,20 +1067,6 @@ func (r *Reconciler) UpdateOIDCClientStatus(ctx context.Context, oidcClient *poc
 	return common.PatchStatus(ctx, r.Client, oidcClient, base)
 }
 
-func (r *Reconciler) ReconcileOIDCClientFinalizers(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (bool, error) {
-	referencedByUserGroup, err := r.isOIDCClientReferencedByUserGroup(ctx, oidcClient)
-	if err != nil {
-		return false, err
-	}
-
-	updates := []helpers.FinalizerUpdate{
-		{Name: oidcClientFinalizer, ShouldAdd: true},
-		{Name: UserGroupOIDCClientFinalizer, ShouldAdd: referencedByUserGroup},
-	}
-
-	return helpers.ReconcileFinalizers(ctx, r.Client, oidcClient, updates)
-}
-
 func (r *Reconciler) isOIDCClientReferencedByUserGroup(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (bool, error) {
 	clientKey := fmt.Sprintf("%s/%s", oidcClient.Namespace, oidcClient.Name)
 	return common.IsReferencedByList(
@@ -1126,18 +1109,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 		logf.FromContext(ctx).Info("OIDC client is referenced by PocketIDUserGroup, blocking deletion", "oidcClient", oidcClient.Name)
 		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
 		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDUserGroup")
-		if _, err := helpers.EnsureFinalizer(ctx, r.Client, oidcClient, UserGroupOIDCClientFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-
-	// Remove UserGroupOIDCClientFinalizer if not referenced
-	if controllerutil.ContainsFinalizer(oidcClient, UserGroupOIDCClientFinalizer) {
-		if err := helpers.RemoveFinalizers(ctx, r.Client, oidcClient, UserGroupOIDCClientFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	// SCIM service providers are cascade-deleted by pocket-id when the
@@ -1147,7 +1119,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 		oidcClient,
 		oidcClient.Status.ClientID,
 		oidcClient.Spec.InstanceSelector,
-		oidcClientFinalizer,
+		[]string{oidcClientFinalizer, legacyUserGroupRefFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			// Deleting the client the instance authenticates with would lock the operator out of it.
 			if id == apiClient.ClientID {

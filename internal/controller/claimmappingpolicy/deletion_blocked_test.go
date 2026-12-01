@@ -25,7 +25,7 @@ func TestReconcileDelete_BlockedPolicyBecomesReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "blocked-policy",
 			Namespace:         "default",
-			Finalizers:        []string{ClaimMappingPolicyFinalizer, OIDCClientClaimMappingPolicyFinalizer},
+			Finalizers:        []string{ClaimMappingPolicyFinalizer},
 			DeletionTimestamp: &now,
 		},
 		Status: pocketidinternalv1alpha1.PocketIDClaimMappingPolicyStatus{
