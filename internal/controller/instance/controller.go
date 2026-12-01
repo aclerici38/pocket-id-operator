@@ -24,6 +24,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"maps"
 	"net/url"
@@ -194,24 +195,24 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{}, fmt.Errorf("ensure static API key secret: %w", err)
 	}
 
+	// Run every step so one failure doesn't block the others, and report the first on Ready.
+	var failReason string
+	var errs []error
+	check := func(reason string, err error) {
+		if err != nil {
+			failReason = cmp.Or(failReason, reason)
+			errs = append(errs, err)
+		}
+	}
 	draining, err := r.reconcileWorkload(ctx, instance)
-	if err != nil {
-		return ctrl.Result{}, err
-	}
+	check("WorkloadFailed", err)
+	check("ServiceFailed", r.reconcileService(ctx, instance))
+	check("HTTPRouteFailed", r.reconcileHTTPRoute(ctx, instance))
+	check("VolumeFailed", r.reconcileVolume(ctx, instance))
 
-	if err := r.reconcileService(ctx, instance); err != nil {
-		return ctrl.Result{}, err
-	}
-
-	if err := r.reconcileHTTPRoute(ctx, instance); err != nil {
-		return ctrl.Result{}, err
-	}
-
-	if err := r.reconcileVolume(ctx, instance); err != nil {
-		return ctrl.Result{}, err
-	}
-
-	if err := r.updateStatus(ctx, instance); err != nil {
+	// Skip the API steps on failure: the version check could halt on a pod the failed apply left running.
+	reconcileErr := stderrors.Join(errs...)
+	if err := stderrors.Join(reconcileErr, r.updateStatus(ctx, instance, failReason, reconcileErr)); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -1200,13 +1201,16 @@ func (r *Reconciler) haltIfUnsupportedVersion(log logr.Logger, instance *pocketi
 	r.halt(1)
 }
 
-func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
+// updateStatus sets Ready from the workload, or to False with failReason when reconcileErr is set.
+func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, failReason string, reconcileErr error) error {
 	base := instance.DeepCopy()
 	ready := metav1.ConditionFalse
 	reason := "Progressing"
 	message := "Workload is starting up"
 
-	if instance.Spec.DeploymentType == "StatefulSet" {
+	if reconcileErr != nil {
+		reason, message = failReason, reconcileErr.Error()
+	} else if instance.Spec.DeploymentType == "StatefulSet" {
 		sts := &appsv1.StatefulSet{}
 		if err := r.Get(ctx, client.ObjectKeyFromObject(instance), sts); err == nil {
 			if sts.Status.ReadyReplicas > 0 {
