@@ -29,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -574,8 +575,34 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDUserGroup{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		Watches(&pocketidinternalv1alpha1.PocketIDUser{}, handler.EnqueueRequestsFromMapFunc(r.requestsForUser)).
-		Watches(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, handler.EnqueueRequestsFromMapFunc(r.requestsForOIDCClient)).
+		Watches(&pocketidinternalv1alpha1.PocketIDUser{}, handler.EnqueueRequestsFromMapFunc(r.requestsForUser),
+			builder.WithPredicates(userPredicate())).
+		Watches(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, handler.EnqueueRequestsFromMapFunc(r.requestsForOIDCClient),
+			builder.WithPredicates(oidcClientPredicate())).
 		Named("pocketidusergroup").
 		Complete(r)
+}
+
+// userPredicate passes only the user changes a group resolves members from. Any other update
+// would rewrite the group in Pocket-ID for nothing.
+func userPredicate() predicate.Predicate {
+	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+		oldUser, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDUser)
+		newUser, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDUser)
+		return okOld && okNew && (oldUser.Status.UserID != newUser.Status.UserID ||
+			helpers.IsResourceReady(oldUser.Status.Conditions) != helpers.IsResourceReady(newUser.Status.Conditions))
+	}}
+}
+
+// oidcClientPredicate passes spec changes, which decide the group's finalizer, and the status a
+// group checks clients by. allowedUserGroupIDs is included because the client writes the group's
+// allowed clients in Pocket-ID, which the group reports in its status.
+func oidcClientPredicate() predicate.Predicate {
+	return predicate.Or(predicate.GenerationChangedPredicate{}, predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+		oldClient, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+		newClient, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+		return okOld && okNew && (oldClient.Status.ClientID != newClient.Status.ClientID ||
+			helpers.IsResourceReady(oldClient.Status.Conditions) != helpers.IsResourceReady(newClient.Status.Conditions) ||
+			!slices.Equal(oldClient.Status.AllowedUserGroupIDs, newClient.Status.AllowedUserGroupIDs))
+	}})
 }
