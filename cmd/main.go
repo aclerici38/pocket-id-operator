@@ -38,9 +38,11 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/config"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
@@ -154,6 +156,19 @@ func main() {
 		&corev1.PersistentVolumeClaim{}: {Label: managedBySelector},
 		&corev1.Secret{}:                {Label: managedBySelector},
 	}
+	// Gateway API is optional. Caching or watching HTTPRoute without its CRD stops the manager
+	// starting, so HTTPRoutes are only managed when the CRD is installed at startup. The instance
+	// controller restarts the operator once it is installed and a route is enabled.
+	gatewayAPI, err := servesHTTPRoute(cfg)
+	if err != nil {
+		setupLog.Error(err, "unable to discover Gateway API")
+		os.Exit(1)
+	}
+	if gatewayAPI {
+		byObject[&gatewayv1.HTTPRoute{}] = cache.ByObject{Label: managedBySelector}
+	} else {
+		setupLog.Info("Gateway API HTTPRoute CRD not installed; HTTPRoutes are disabled until it is")
+	}
 	cacheOptions := cache.Options{
 		ByObject: byObject,
 	}
@@ -189,9 +204,10 @@ func main() {
 	}
 
 	if err := (&instance.Reconciler{
-		Client:    mgr.GetClient(),
-		APIReader: mgr.GetAPIReader(),
-		Scheme:    mgr.GetScheme(),
+		Client:     mgr.GetClient(),
+		APIReader:  mgr.GetAPIReader(),
+		Scheme:     mgr.GetScheme(),
+		GatewayAPI: gatewayAPI,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "PocketIDInstance")
 		os.Exit(1)
@@ -269,4 +285,17 @@ func main() {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
 	}
+}
+
+// servesHTTPRoute reports whether the cluster serves the Gateway API HTTPRoute kind.
+func servesHTTPRoute(cfg *rest.Config) (bool, error) {
+	httpClient, err := rest.HTTPClientFor(cfg)
+	if err != nil {
+		return false, err
+	}
+	mapper, err := apiutil.NewDynamicRESTMapper(cfg, httpClient)
+	if err != nil {
+		return false, err
+	}
+	return instance.ServesHTTPRoute(mapper)
 }

@@ -17,6 +17,7 @@ limitations under the License.
 package oidcclient
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	stderrors "errors"
@@ -31,6 +32,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
@@ -1984,6 +1986,52 @@ func userGroupPredicate() predicate.Predicate {
 	})
 }
 
+// credentialsSecretPredicate passes a deleted credentials Secret, or one whose data changed, so it is repaired
+// without waiting for a resync. Creates are dropped: the operator makes them, and the cache's
+// initial list duplicates the clients' own events.
+func credentialsSecretPredicate() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldSecret, okOld := e.ObjectOld.(*corev1.Secret)
+			newSecret, okNew := e.ObjectNew.(*corev1.Secret)
+			return okOld && okNew && !maps.EqualFunc(oldSecret.Data, newSecret.Data, bytes.Equal)
+		},
+	}
+}
+
+// instancePredicate passes a change to the instance's app URL, which the credentials Secret carries.
+func instancePredicate() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
+		DeleteFunc: func(event.DeleteEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldInstance, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDInstance)
+			newInstance, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDInstance)
+			return okOld && okNew && oldInstance.EffectiveAppURL() != newInstance.EffectiveAppURL()
+		},
+	}
+}
+
+// requestsForInstance enqueues the OIDC clients that select the instance. A nil selector
+// selects every instance, as in common.SelectInstance.
+func (r *Reconciler) requestsForInstance(ctx context.Context, obj client.Object) []reconcile.Request {
+	clients := &pocketidinternalv1alpha1.PocketIDOIDCClientList{}
+	if err := r.List(ctx, clients); err != nil {
+		logf.FromContext(ctx).Error(err, "Failed to list OIDC clients for instance", "instance", client.ObjectKeyFromObject(obj))
+		return nil
+	}
+
+	var requests []reconcile.Request
+	for i := range clients.Items {
+		sel := clients.Items[i].Spec.InstanceSelector
+		if s, err := metav1.LabelSelectorAsSelector(sel); sel == nil || (err == nil && s.Matches(labels.Set(obj.GetLabels()))) {
+			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&clients.Items[i])})
+		}
+	}
+	return requests
+}
+
 // requestsForAPI enqueues OIDC clients whose spec.apiAccess references the given API,
 // so they re-resolve permission IDs when the API's spec changes.
 func (r *Reconciler) requestsForAPI(ctx context.Context, obj client.Object) []reconcile.Request {
@@ -2090,6 +2138,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, builder.WithPredicates(oidcClientPredicate())).
+		Owns(&corev1.Secret{}, builder.WithPredicates(credentialsSecretPredicate())).
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDUserGroup{},
 			handler.EnqueueRequestsFromMapFunc(r.requestsForUserGroup),
@@ -2107,6 +2156,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{},
 			handler.EnqueueRequestsFromMapFunc(r.requestsForClaimMappingPolicy),
+		).
+		Watches(
+			&pocketidinternalv1alpha1.PocketIDInstance{},
+			handler.EnqueueRequestsFromMapFunc(r.requestsForInstance),
+			builder.WithPredicates(instancePredicate()),
 		).
 		Named("pocketidoidcclient").
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).

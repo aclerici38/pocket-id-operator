@@ -127,9 +127,10 @@ var _ = BeforeSuite(func() {
 	}))
 
 	err = (&instance.Reconciler{
-		Client:    k8sManager.GetClient(),
-		APIReader: k8sManager.GetAPIReader(),
-		Scheme:    k8sManager.GetScheme(),
+		Client:     k8sManager.GetClient(),
+		APIReader:  k8sManager.GetAPIReader(),
+		Scheme:     k8sManager.GetScheme(),
+		GatewayAPI: true,
 		NewAPIClient: func(context.Context, client.Client, client.Reader, *pocketidinternalv1alpha1.PocketIDInstance) (*pocketid.Client, error) {
 			return pocketIDClient, nil
 		},

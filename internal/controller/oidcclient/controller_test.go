@@ -3197,3 +3197,64 @@ func TestOidcClientPredicate_ManualRotationEnqueues(t *testing.T) {
 		})
 	}
 }
+
+// The credentials Secret watch repairs deletes and data edits, and ignores the operator's
+// creates and metadata-only updates.
+func TestCredentialsSecretPredicate(t *testing.T) {
+	pred := credentialsSecretPredicate()
+	secret := func(data map[string][]byte, labels map[string]string) *corev1.Secret {
+		return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "trek-oidc-credentials", Labels: labels}, Data: data}
+	}
+	old := secret(map[string][]byte{"client_id": []byte("id")}, nil)
+
+	if pred.Create(event.CreateEvent{Object: old}) {
+		t.Error("Create() = true, want false")
+	}
+	if !pred.Delete(event.DeleteEvent{Object: old}) {
+		t.Error("Delete() = false, want true")
+	}
+	if !pred.Update(event.UpdateEvent{ObjectOld: old, ObjectNew: secret(map[string][]byte{"client_id": []byte("edited")}, nil)}) {
+		t.Error("Update() with changed data = false, want true")
+	}
+	if pred.Update(event.UpdateEvent{ObjectOld: old, ObjectNew: secret(old.Data, map[string]string{"a": "b"})}) {
+		t.Error("Update() with only metadata changed = true, want false")
+	}
+}
+
+// An instance's app URL change requeues only the OIDC clients that select it.
+func TestInstanceWatch(t *testing.T) {
+	inst := func(appURL string) *pocketidinternalv1alpha1.PocketIDInstance {
+		return &pocketidinternalv1alpha1.PocketIDInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "pocket-id", Namespace: testNamespace, Labels: map[string]string{"env": "prod"}},
+			Spec:       pocketidinternalv1alpha1.PocketIDInstanceSpec{AppURL: appURL},
+		}
+	}
+	if !instancePredicate().Update(event.UpdateEvent{ObjectOld: inst("https://a"), ObjectNew: inst("https://b")}) {
+		t.Error("Update() with a changed app URL = false, want true")
+	}
+	changed := inst("https://a")
+	changed.Status.Version = "2.0.0"
+	if instancePredicate().Update(event.UpdateEvent{ObjectOld: inst("https://a"), ObjectNew: changed}) {
+		t.Error("Update() without an app URL change = true, want false")
+	}
+
+	oidcClient := func(name string, selector *metav1.LabelSelector) client.Object {
+		return &pocketidinternalv1alpha1.PocketIDOIDCClient{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
+			Spec:       pocketidinternalv1alpha1.PocketIDOIDCClientSpec{InstanceSelector: selector},
+		}
+	}
+	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(apiAccessScheme(t)).WithObjects(
+		oidcClient("default", nil),
+		oidcClient("matching", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}),
+		oidcClient("other", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "dev"}}),
+	).Build()}
+
+	var got []string
+	for _, req := range r.requestsForInstance(context.Background(), inst("https://a")) {
+		got = append(got, req.Name)
+	}
+	if want := []string{"default", "matching"}; !slices.Equal(got, want) {
+		t.Errorf("requests = %v, want %v", got, want)
+	}
+}

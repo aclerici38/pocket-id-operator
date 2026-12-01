@@ -128,7 +128,7 @@ Requirements:
 
 Behavior:
 - If `spec.route.hostnames` is omitted, the operator derives the hostname from `spec.appUrl`.
-- If Gateway API CRDs are missing and route is enabled, reconcile logs an error and does not create the route.
+- If Gateway API CRDs were missing when the operator started and route is enabled, reconcile logs an error and does not create the route. Once the CRDs are installed, the operator restarts itself to manage the route.
 - Created HTTPRoute defaults to the name of the PocketIDInstance
 - Enabling the route also sets a sensible `TRUST_PROXY` default of private CIDRs (see [Trusted Proxies](#trusted-proxies)).
 

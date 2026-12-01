@@ -14,7 +14,8 @@ import (
 	"github.com/aclerici38/pocket-id-operator/test/utils"
 )
 
-var _ = Describe("HTTPRoute", Ordered, func() {
+// Serial because the operator restarts, which would stall every spec running alongside it.
+var _ = Describe("HTTPRoute", Serial, Ordered, func() {
 	const (
 		// Its own instance: toggling a route rewrites TRUST_PROXY on the Deployment, which
 		// rolls the pod. Doing that to the shared instance would restart the Pocket-ID every
@@ -67,6 +68,16 @@ var _ = Describe("HTTPRoute", Ordered, func() {
 		Expect(err).NotTo(HaveOccurred())
 	}
 
+	// Restores the suite's baseline of an operator started without the CRD.
+	restartOperator := func() {
+		cmd := exec.Command("kubectl", "rollout", "restart", "deployment/pocket-id-operator", "-n", namespace)
+		_, err := utils.Run(cmd)
+		Expect(err).NotTo(HaveOccurred())
+		cmd = exec.Command("kubectl", "rollout", "status", "deployment/pocket-id-operator", "-n", namespace, "--timeout=2m")
+		_, err = utils.Run(cmd)
+		Expect(err).NotTo(HaveOccurred())
+	}
+
 	BeforeAll(func() {
 		uninstallGatewayHTTPRouteCRD()
 		createInstanceAndWaitReady(InstanceOptions{
@@ -79,6 +90,7 @@ var _ = Describe("HTTPRoute", Ordered, func() {
 
 	cleanupAfterAll(func() {
 		uninstallGatewayHTTPRouteCRD()
+		restartOperator()
 		_ = deleteObjectAndWait("pocketidinstance", routeInstance, instanceNS, 2*time.Minute)
 	})
 
@@ -97,6 +109,7 @@ var _ = Describe("HTTPRoute", Ordered, func() {
 		}).Should(Succeed())
 	})
 
+	// The route is still enabled, so the operator restarts itself to pick up the CRD.
 	It("should create, update, and delete HTTPRoute after installing the CRD", func() {
 		installGatewayHTTPRouteCRD()
 		setInstanceRoute(true, []string{updatedHostname})

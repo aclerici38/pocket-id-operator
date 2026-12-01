@@ -171,10 +171,11 @@ func TestReconcile(t *testing.T) {
 		// cleared for the next reconcile to recreate it.
 		{name: "clears status when the group was deleted outside the operator",
 			wantResult: ctrl.Result{RequeueAfter: common.RequeueImmediate}, wantCalls: []string{"patch"}},
-		// The relationship is only checked here, after the group's own state was written.
+		// The relationship is only checked here, after the group's own state was written. The
+		// OIDC client watch requeues the group once the client resolves, so it just resyncs.
 		{name: "is not Ready while a referenced OIDC client is missing", groups: existingGroup(),
-			allowed:    []pocketidinternalv1alpha1.NamespacedOIDCClientReference{{Name: "missing"}},
-			wantResult: ctrl.Result{RequeueAfter: common.Requeue}, wantGroupID: groupID, wantReady: metav1.ConditionFalse,
+			allowed:     []pocketidinternalv1alpha1.NamespacedOIDCClientReference{{Name: "missing"}},
+			wantGroupID: groupID, wantReady: metav1.ConditionFalse,
 			wantCalls: []string{"patch", "claims"}, wantFriendly: "group"},
 	}
 	for _, tt := range tests {
