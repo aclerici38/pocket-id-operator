@@ -142,7 +142,7 @@ func externalInstance(t *testing.T, handler http.Handler) []client.Object {
 					LocalObjectReference: corev1.LocalObjectReference{Name: "admin-token"}, Key: "token",
 				},
 			}},
-			Status: pocketidinternalv1alpha1.PocketIDInstanceStatus{Conditions: []metav1.Condition{{Type: "Ready", Status: metav1.ConditionTrue}}},
+			Status: pocketidinternalv1alpha1.PocketIDInstanceStatus{Version: common.MinimumSupportedPocketIDVersion, Conditions: []metav1.Condition{{Type: "Ready", Status: metav1.ConditionTrue}}},
 		},
 		&corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: "admin-token", Namespace: testNamespace},

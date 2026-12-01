@@ -8,6 +8,8 @@ import (
 
 	"golang.org/x/mod/semver"
 	k8syaml "k8s.io/apimachinery/pkg/util/yaml"
+
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 // imageVersion extracts the tag from a pinned image reference, dropping any digest.
@@ -77,13 +79,13 @@ func TestDefaultPocketIDImage_WithinSupportedRange(t *testing.T) {
 	if !semver.IsValid(tag) {
 		t.Fatalf("default image tag %q is not a valid semver version", tag)
 	}
-	if isBelowMinimumVersion(tag) {
+	if common.IsBelowMinimumVersion(tag) {
 		t.Errorf("default image %q is below minimumSupportedPocketIDVersion %q; unpinned instances would crash loop",
-			DefaultPocketIDImage, minimumSupportedPocketIDVersion)
+			DefaultPocketIDImage, common.MinimumSupportedPocketIDVersion)
 	}
-	if isUnsupportedVersion(tag) {
+	if common.IsUnsupportedVersion(tag) {
 		t.Errorf("default image %q is at or above firstUnsupportedPocketIDVersion %q; unpinned instances would crash loop",
-			DefaultPocketIDImage, firstUnsupportedPocketIDVersion)
+			DefaultPocketIDImage, common.FirstUnsupportedPocketIDVersion)
 	}
 }
 

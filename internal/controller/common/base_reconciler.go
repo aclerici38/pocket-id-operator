@@ -104,6 +104,14 @@ func (r *BaseReconciler) ValidateInstanceReady(ctx context.Context, obj Conditio
 			RequeueAfter:  Requeue,
 		}
 	}
+	if reason, message, blocked := InstanceVersionBlocked(instance); blocked {
+		_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, reason, message)
+		return &InstanceValidationResult{
+			Instance:      instance,
+			ShouldRequeue: true,
+			RequeueAfter:  Requeue,
+		}
+	}
 
 	return &InstanceValidationResult{
 		Instance:      instance,
@@ -183,6 +191,11 @@ func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 		}
 		logger.Error(err, "Failed to select instance")
 		return ctrl.Result{}, err
+	}
+
+	if reason, _, blocked := InstanceVersionBlocked(instance); blocked {
+		logger.Info("Instance version unknown or unsupported, delaying delete", "statusID", statusID, "reason", reason)
+		return ctrl.Result{RequeueAfter: Requeue}, nil
 	}
 
 	apiClient, err := GetAPIClient(ctx, r.Client, r.APIReader, instance)

@@ -53,6 +53,7 @@ func deletingUserGroup() *pocketidinternalv1alpha1.PocketIDUserGroup {
 func deleteReconciler(t *testing.T, obj client.Object) (*BaseReconciler, client.Client) {
 	t.Helper()
 	instance := externalInstance("admin-token", "token")
+	instance.Status.Version = MinimumSupportedPocketIDVersion
 	secret := apiKeySecret("pocket-id", "admin-token", "token", "key")
 
 	k8s := fake.NewClientBuilder().
@@ -271,5 +272,75 @@ func TestSetReadyCondition_SkipsUnchanged(t *testing.T) {
 	}
 	if cond := meta.FindStatusCondition(stored.Status.Conditions, "Ready"); cond == nil || cond.ObservedGeneration != 2 {
 		t.Fatalf("stored Ready condition = %+v, want observedGeneration 2", cond)
+	}
+}
+
+// Other controllers must not write through an API the instance controller is about to halt
+// on, nor before it knows the version at all.
+func TestValidateInstanceReady_GatesOnVersion(t *testing.T) {
+	for _, tc := range []struct {
+		version    string
+		wantReason string // empty when the API may be used
+	}{
+		{version: "", wantReason: "InstanceVersionUnknown"},
+		{version: "2.13.0", wantReason: "UnsupportedInstanceVersion"},
+		{version: FirstUnsupportedPocketIDVersion, wantReason: "UnsupportedInstanceVersion"},
+		{version: MinimumSupportedPocketIDVersion},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			group := deletingUserGroup()
+			reconciler, _ := deleteReconciler(t, group)
+			instance := externalInstance("admin-token", "token")
+			instance.Status.Version = tc.version
+			instance.Status.Conditions = []metav1.Condition{{Type: "Ready", Status: metav1.ConditionTrue}}
+
+			result := reconciler.ValidateInstanceReady(context.Background(), group, instance)
+
+			if result.ShouldRequeue != (tc.wantReason != "") {
+				t.Errorf("ShouldRequeue = %v, want %v", result.ShouldRequeue, tc.wantReason != "")
+			}
+			if tc.wantReason == "" {
+				return
+			}
+			if c := meta.FindStatusCondition(group.Status.Conditions, "Ready"); c == nil || c.Reason != tc.wantReason {
+				t.Errorf("Ready = %+v, want reason %q", c, tc.wantReason)
+			}
+		})
+	}
+}
+
+// A delete is a write too, so it waits for a supported version and keeps the finalizer.
+func TestReconcileDeleteWithPocketID_WaitsOnUnsupportedVersion(t *testing.T) {
+	ctx := context.Background()
+	group := deletingUserGroup()
+	reconciler, k8s := deleteReconciler(t, group)
+	instance := &pocketidinternalv1alpha1.PocketIDInstance{}
+	if err := k8s.Get(ctx, client.ObjectKeyFromObject(externalInstance("", "")), instance); err != nil {
+		t.Fatalf("get instance: %v", err)
+	}
+	instance.Status.Version = FirstUnsupportedPocketIDVersion
+	if err := k8s.Update(ctx, instance); err != nil {
+		t.Fatalf("update instance: %v", err)
+	}
+
+	result, err := reconciler.ReconcileDeleteWithPocketID(ctx, group, group.Status.GroupID, nil, testFinalizer,
+		func(context.Context, *pocketid.Client, string) error {
+			t.Error("the delete reached an unsupported Pocket ID")
+			return nil
+		},
+	)
+	if err != nil {
+		t.Fatalf("ReconcileDeleteWithPocketID: %v", err)
+	}
+	if result.RequeueAfter == 0 {
+		t.Error("expected a requeue while the version is unsupported")
+	}
+
+	stored := &pocketidinternalv1alpha1.PocketIDUserGroup{}
+	if err := k8s.Get(ctx, client.ObjectKeyFromObject(group), stored); err != nil {
+		t.Fatalf("get user group: %v", err)
+	}
+	if !controllerutil.ContainsFinalizer(stored, testFinalizer) {
+		t.Error("finalizer removed without deleting from Pocket ID")
 	}
 }
