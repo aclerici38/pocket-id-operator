@@ -31,7 +31,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -541,34 +540,28 @@ func (r *Reconciler) clearUserStatus(ctx context.Context, user *pocketidinternal
 
 // updateUserStatus updates the User CR status from Pocket-ID response
 func (r *Reconciler) updateUserStatus(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, pUser pid.UserDto) error {
-	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		latest := &pocketidinternalv1alpha1.PocketIDUser{}
-		if err := r.Get(ctx, client.ObjectKeyFromObject(user), latest); err != nil {
-			return err
-		}
-		base := latest.DeepCopy()
+	base := user.DeepCopy()
 
-		oldSecretName := latest.Status.UserInfoSecretName
-		secretName := userInfoOutputSecretName(latest.Name)
-		if oldSecretName != "" && oldSecretName != secretName {
-			if err := helpers.DeleteSecretIfManaged(ctx, r.Client, latest.Namespace, oldSecretName); err != nil {
-				return fmt.Errorf("delete old user info secret %s: %w", oldSecretName, err)
-			}
+	oldSecretName := user.Status.UserInfoSecretName
+	secretName := userInfoOutputSecretName(user.Name)
+	if oldSecretName != "" && oldSecretName != secretName {
+		if err := helpers.DeleteSecretIfManaged(ctx, r.Client, user.Namespace, oldSecretName); err != nil {
+			return fmt.Errorf("delete old user info secret %s: %w", oldSecretName, err)
 		}
-		if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme, latest, secretName, pUser); err != nil {
-			return fmt.Errorf("ensure user info secret: %w", err)
-		}
+	}
+	if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme, user, secretName, pUser); err != nil {
+		return fmt.Errorf("ensure user info secret: %w", err)
+	}
 
-		latest.Status.UserID = pUser.ID
-		latest.Status.UserInfoSecretName = secretName
-		latest.Status.IsAdmin = pUser.IsAdmin
-		latest.Status.Disabled = pUser.Disabled
-		latest.Status.Locale = pUser.Locale
-		latest.Status.EmailVerified = pUser.EmailVerified
-		latest.Status.CustomClaims = helpers.CustomClaimsFromPocketID(pUser.CustomClaims)
+	user.Status.UserID = pUser.ID
+	user.Status.UserInfoSecretName = secretName
+	user.Status.IsAdmin = pUser.IsAdmin
+	user.Status.Disabled = pUser.Disabled
+	user.Status.Locale = pUser.Locale
+	user.Status.EmailVerified = pUser.EmailVerified
+	user.Status.CustomClaims = helpers.CustomClaimsFromPocketID(pUser.CustomClaims)
 
-		return common.PatchStatus(ctx, r.Client, latest, base)
-	})
+	return common.PatchStatus(ctx, r.Client, user, base)
 }
 
 func (r *Reconciler) SetOneTimeLoginStatus(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, instance *pocketidinternalv1alpha1.PocketIDInstance, token string) error {
