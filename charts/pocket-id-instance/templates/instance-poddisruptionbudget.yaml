@@ -1,0 +1,30 @@
+{{- $inst := .Values.instance -}}
+{{- $pdb := $inst.podDisruptionBudget -}}
+{{- if and $inst.enabled $pdb.enabled -}}
+{{- $name := include "pocket-id-instance.instanceName" . -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: pocket-id
+    {{- include "pocket-id-instance.labels" (dict "root" . "component" "instance") | nindent 4 }}
+    {{- with $pdb.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- if hasKey $pdb "minAvailable" }}
+  minAvailable: {{ $pdb.minAvailable | toYaml }}
+  {{- else }}
+  maxUnavailable: {{ $pdb.maxUnavailable | toYaml }}
+  {{- end }}
+  {{- with $pdb.unhealthyPodEvictionPolicy }}
+  unhealthyPodEvictionPolicy: {{ . }}
+  {{- end }}
+  selector:
+    {{- /* The pod labels the operator sets, keyed by the PocketIDInstance name. */}}
+    matchLabels:
+      app.kubernetes.io/name: pocket-id
+      app.kubernetes.io/instance: {{ $name }}
+{{- end -}}

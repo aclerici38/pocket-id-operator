@@ -172,6 +172,25 @@ spec:
   fileBackend: database
 ```
 
+### Spreading Replicas Across Nodes
+
+The selector matches the labels the operator puts on the instance's pods.
+
+```yaml
+spec:
+  replicas: 3
+  podTemplate:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: pocket-id
+              app.kubernetes.io/instance: pocket-id
+```
+
 ### Standalone Francis Runtime
 
 The same replicas joining a standalone Francis runtime instead of the embedded one.
