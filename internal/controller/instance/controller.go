@@ -1231,14 +1231,16 @@ func generateSecureToken(length int) (string, error) {
 }
 
 // ensureStaticAPIKeySecret creates the static API key secret if it doesn't exist, and restores
-// its token and the managed-by label that keeps it in the cache. Returns the token.
+// its token and, on a Secret the instance controls, the managed-by label that keeps it in the
+// cache. Returns the token.
 func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) (string, error) {
 	secretName := common.StaticAPIKeySecretName(instance.Name)
 
 	secret, err := common.GetStaticAPIKeySecret(ctx, r.Client, r.APIReader, instance)
 	if err == nil {
 		hasToken := len(secret.Data["token"]) > 0
-		if hasToken && common.IsManagedByOperator(secret) {
+		// A Secret the instance doesn't control is the user's: use its token, never adopt it.
+		if hasToken && (common.IsManagedByOperator(secret) || !metav1.IsControlledBy(secret, instance)) {
 			return string(secret.Data["token"]), nil
 		}
 		if !hasToken {
