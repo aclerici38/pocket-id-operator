@@ -735,11 +735,25 @@ func (r *Reconciler) reconcileStatefulSet(ctx context.Context, instance *pocketi
 		WithSelector(metav1apply.LabelSelector().WithMatchLabels(selectorLabels(instance))).
 		WithTemplate(podTemplate)
 
+	// volumeClaimTemplates are immutable, so existing ones keep the labels they were created with.
+	existing := &appsv1.StatefulSet{}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(instance), existing); client.IgnoreNotFound(err) != nil {
+		return err
+	}
+	claimLabels := map[string]map[string]string{}
+	for _, t := range existing.Spec.VolumeClaimTemplates {
+		claimLabels[t.Name] = t.Labels
+	}
+
 	// VolumeClaimTemplate when using sts + no existingClaim
 	for _, v := range persistentVolumes(instance) {
 		if v.cfg.Enabled && v.cfg.ExistingClaim == "" {
+			labels, ok := claimLabels[v.name]
+			if !ok {
+				labels = common.ManagedByLabels(instance.Spec.Labels)
+			}
 			stsSpec.WithVolumeClaimTemplates(corev1apply.PersistentVolumeClaim(v.name, instance.Namespace).
-				WithLabels(common.ManagedByLabels(instance.Spec.Labels)).
+				WithLabels(labels).
 				WithSpec(pvcSpec(v.cfg)))
 		}
 	}

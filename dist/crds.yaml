@@ -4457,6 +4457,17 @@ spec:
                 && has(self.persistence.cache) ? has(oldSelf.persistence) && has(oldSelf.persistence.cache)
                 && self.persistence.cache == oldSelf.persistence.cache : !has(oldSelf.persistence)
                 || !has(oldSelf.persistence.cache))'
+            - message: the persistence volumeClaimTemplate (enabled, existingClaim,
+                storageClass, size, accessModes) is immutable when deploymentType
+                is StatefulSet
+              rule: 'self.deploymentType != ''StatefulSet'' || (self.?persistence.enabled.orValue(false)
+                && self.?persistence.existingClaim.orValue("") == "" ? oldSelf.?persistence.enabled.orValue(false)
+                && oldSelf.?persistence.existingClaim.orValue("") == "" && (has(self.persistence.storageClass)
+                ? self.persistence.storageClass : "") == (has(oldSelf.persistence.storageClass)
+                ? oldSelf.persistence.storageClass : "") && self.persistence.size
+                == oldSelf.persistence.size && self.persistence.accessModes == oldSelf.persistence.accessModes
+                : !(oldSelf.?persistence.enabled.orValue(false) && oldSelf.?persistence.existingClaim.orValue("")
+                == ""))'
             - message: external is immutable; create a new PocketIDInstance to switch
                 modes
               rule: has(self.external) == has(oldSelf.external)

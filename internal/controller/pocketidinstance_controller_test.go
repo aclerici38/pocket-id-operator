@@ -1227,6 +1227,47 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			}, timeout, interval).Should(MatchError(ContainSubstring("persistence.cache is immutable when deploymentType is StatefulSet")))
 		})
 
+		It("Should reject changes to the data volumeClaimTemplate but not to its mount", func() {
+			update := func(mutate func(*pocketidinternalv1alpha1.PocketIDInstance)) func() error {
+				return func() error {
+					latest := &pocketidinternalv1alpha1.PocketIDInstance{}
+					if err := k8sClient.Get(ctx, types.NamespacedName{Name: instanceName, Namespace: namespace}, latest); err != nil {
+						return err
+					}
+					mutate(latest)
+					return k8sClient.Update(ctx, latest)
+				}
+			}
+			Eventually(update(func(i *pocketidinternalv1alpha1.PocketIDInstance) {
+				i.Spec.Persistence.Size = resource.MustParse("4Gi")
+			}), timeout, interval).Should(MatchError(ContainSubstring("volumeClaimTemplate")))
+			Eventually(update(func(i *pocketidinternalv1alpha1.PocketIDInstance) {
+				i.Spec.Persistence.Path = "/data"
+			}), timeout, interval).Should(Succeed())
+		})
+
+		It("Should keep the volumeClaimTemplate labels when spec.labels change", func() {
+			sts := &appsv1.StatefulSet{}
+			key := types.NamespacedName{Name: instanceName, Namespace: namespace}
+			Eventually(func() error { return k8sClient.Get(ctx, key, sts) }, timeout, interval).Should(Succeed())
+			claimLabels := sts.Spec.VolumeClaimTemplates[0].Labels
+
+			Eventually(func() error {
+				latest := &pocketidinternalv1alpha1.PocketIDInstance{}
+				if err := k8sClient.Get(ctx, key, latest); err != nil {
+					return err
+				}
+				latest.Spec.Labels = map[string]string{"team": "identity"}
+				return k8sClient.Update(ctx, latest)
+			}, timeout, interval).Should(Succeed())
+
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, sts)).To(Succeed())
+				g.Expect(sts.Labels).To(HaveKeyWithValue("team", "identity"))
+				g.Expect(sts.Spec.VolumeClaimTemplates[0].Labels).To(Equal(claimLabels))
+			}, timeout, interval).Should(Succeed())
+		})
+
 		It("Should NOT create a separate PersistentVolumeClaim", func() {
 			// StatefulSets manage their own PVCs via volumeClaimTemplates
 			pvc := &corev1.PersistentVolumeClaim{}
@@ -1338,6 +1379,17 @@ var _ = Describe("PocketIDInstance Controller", func() {
 					Namespace: namespace,
 				}, pvc)
 			}, time.Second*2, interval).ShouldNot(Succeed())
+		})
+
+		It("Should allow persistence changes while there is no data volumeClaimTemplate", func() {
+			Eventually(func() error {
+				latest := &pocketidinternalv1alpha1.PocketIDInstance{}
+				if err := k8sClient.Get(ctx, types.NamespacedName{Name: instanceName, Namespace: namespace}, latest); err != nil {
+					return err
+				}
+				latest.Spec.Persistence.Size = resource.MustParse("2Gi")
+				return k8sClient.Update(ctx, latest)
+			}, timeout, interval).Should(Succeed())
 		})
 	})
 
