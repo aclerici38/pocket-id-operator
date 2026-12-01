@@ -3220,3 +3220,41 @@ func TestCredentialsSecretPredicate(t *testing.T) {
 		t.Error("Update() with only metadata changed = true, want false")
 	}
 }
+
+// An instance's app URL change requeues only the OIDC clients that select it.
+func TestInstanceWatch(t *testing.T) {
+	inst := func(appURL string) *pocketidinternalv1alpha1.PocketIDInstance {
+		return &pocketidinternalv1alpha1.PocketIDInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "pocket-id", Namespace: testNamespace, Labels: map[string]string{"env": "prod"}},
+			Spec:       pocketidinternalv1alpha1.PocketIDInstanceSpec{AppURL: appURL},
+		}
+	}
+	if !instancePredicate().Update(event.UpdateEvent{ObjectOld: inst("https://a"), ObjectNew: inst("https://b")}) {
+		t.Error("Update() with a changed app URL = false, want true")
+	}
+	changed := inst("https://a")
+	changed.Status.Version = "2.0.0"
+	if instancePredicate().Update(event.UpdateEvent{ObjectOld: inst("https://a"), ObjectNew: changed}) {
+		t.Error("Update() without an app URL change = true, want false")
+	}
+
+	oidcClient := func(name string, selector *metav1.LabelSelector) client.Object {
+		return &pocketidinternalv1alpha1.PocketIDOIDCClient{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
+			Spec:       pocketidinternalv1alpha1.PocketIDOIDCClientSpec{InstanceSelector: selector},
+		}
+	}
+	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(apiAccessScheme(t)).WithObjects(
+		oidcClient("default", nil),
+		oidcClient("matching", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}),
+		oidcClient("other", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "dev"}}),
+	).Build()}
+
+	var got []string
+	for _, req := range r.requestsForInstance(context.Background(), inst("https://a")) {
+		got = append(got, req.Name)
+	}
+	if want := []string{"default", "matching"}; !slices.Equal(got, want) {
+		t.Errorf("requests = %v, want %v", got, want)
+	}
+}
