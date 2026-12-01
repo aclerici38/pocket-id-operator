@@ -223,7 +223,6 @@ func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 	logger.Info("Deleting from PocketID", "statusID", statusID)
 	if err := deleteFunc(ctx, apiClient, statusID); err != nil {
 		if !pocketid.IsNotFoundError(err) {
-			logger.Error(err, "Failed to delete from PocketID")
 			return ctrl.Result{}, err
 		}
 		logger.Info("Already absent from PocketID, treating delete as complete", "statusID", statusID)

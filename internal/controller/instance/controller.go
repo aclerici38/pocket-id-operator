@@ -208,7 +208,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	// Skip the API steps on failure: the version check could halt on a pod the failed apply left running.
 	reconcileErr := stderrors.Join(errs...)
-	if err := stderrors.Join(reconcileErr, r.updateStatus(ctx, instance, failReason, reconcileErr)); err != nil {
+	if err := stderrors.Join(reconcileErr, r.updateStatus(ctx, instance, draining, failReason, reconcileErr)); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -288,10 +288,12 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 
 	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
 
-	if ready == metav1.ConditionTrue {
-		if err := r.reconcileBuiltInAPI(ctx, instance); err != nil {
-			log.Error(err, "Could not set the built-in API's CIMD access")
-		}
+	// Nothing the operator watches changes when an external instance recovers, so poll for it.
+	if ready != metav1.ConditionTrue {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+	}
+	if err := r.reconcileBuiltInAPI(ctx, instance); err != nil {
+		log.Error(err, "Could not set the built-in API's CIMD access")
 	}
 
 	return common.ApplyResync(ctrl.Result{}), nil
@@ -1141,8 +1143,9 @@ func (r *Reconciler) haltIfUnsupportedVersion(log logr.Logger, instance *pocketi
 	r.halt(1)
 }
 
-// updateStatus sets Ready from the workload, or to False with failReason when reconcileErr is set.
-func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, failReason string, reconcileErr error) error {
+// updateStatus sets Ready from the workload, or to False with failReason when reconcileErr is set
+// or Draining while every pod stops.
+func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, draining bool, failReason string, reconcileErr error) error {
 	base := instance.DeepCopy()
 	ready := metav1.ConditionFalse
 	reason := "Progressing"
@@ -1150,6 +1153,8 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 
 	if reconcileErr != nil {
 		reason, message = failReason, reconcileErr.Error()
+	} else if draining {
+		reason, message = "Draining", "Stopping every pod to change HA_ENABLED"
 	} else if instance.Spec.DeploymentType == "StatefulSet" {
 		sts := &appsv1.StatefulSet{}
 		if err := r.Get(ctx, client.ObjectKeyFromObject(instance), sts); err == nil {

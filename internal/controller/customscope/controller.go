@@ -232,11 +232,12 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinterna
 			return nil
 		},
 	)
-	// Pocket-ID refuses to delete a scope a policy made outside this cluster still uses.
+	// Pocket-ID refuses to delete a scope a policy made outside this cluster still uses. Nothing
+	// watched changes when that policy goes, so retry on the resync rather than calling every 5s.
 	if pocketid.IsCustomScopeInUseError(err) {
 		logf.FromContext(ctx).Info("Custom scope is used by a claim mapping policy in Pocket-ID, blocking deletion", "scope", scope.Name, "error", err.Error())
 		_ = r.SetReadyCondition(ctx, scope, metav1.ConditionTrue, "DeletionBlocked", fmt.Sprintf("Deletion is blocked: %s", err))
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		return common.ApplyResync(ctrl.Result{}), nil
 	}
 	if err == nil && result == (ctrl.Result{}) {
 		metrics.DeleteReadinessGauge("PocketIDCustomScope", scope.Namespace, scope.Name)
