@@ -928,4 +928,30 @@ var _ = Describe("PocketIDUser Controller", func() {
 			Entry("duplicate scopes", map[string]any{"scopes": []any{"account:read", "account:read"}}),
 		)
 	})
+
+	Context("List key uniqueness", func() {
+		It("Should reject two API keys with the same name", func() {
+			key := pocketidinternalv1alpha1.APIKeySpec{Name: "ci", Scopes: []string{"account:read"}}
+			user := &pocketidinternalv1alpha1.PocketIDUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-duplicate-api-keys", Namespace: namespace},
+				Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: []pocketidinternalv1alpha1.APIKeySpec{key, key}},
+			}
+			err := k8sClient.Create(ctx, user)
+			Expect(errors.IsInvalid(err)).To(BeTrue(), "got %v", err)
+			Expect(err.Error()).To(ContainSubstring("spec.apiKeys[1]: Duplicate value"))
+		})
+
+		It("Should reject two custom claims with the same key", func() {
+			user := &pocketidinternalv1alpha1.PocketIDUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-duplicate-claims", Namespace: namespace},
+				Spec: pocketidinternalv1alpha1.PocketIDUserSpec{CustomClaims: []pocketidinternalv1alpha1.CustomClaim{
+					{Key: "team", Value: "a"},
+					{Key: "team", Value: "b"},
+				}},
+			}
+			err := k8sClient.Create(ctx, user)
+			Expect(errors.IsInvalid(err)).To(BeTrue(), "got %v", err)
+			Expect(err.Error()).To(ContainSubstring("spec.customClaims[1]: Duplicate value"))
+		})
+	})
 })

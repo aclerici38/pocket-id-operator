@@ -5526,6 +5526,9 @@ spec:
                   - value
                   type: object
                 type: array
+                x-kubernetes-list-map-keys:
+                - key
+                x-kubernetes-list-type: map
               friendlyName:
                 description: FriendlyName is the display name of the user group. Defaults
                   to the name.
@@ -5821,6 +5824,9 @@ spec:
                   - scopes
                   type: object
                 type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               customClaims:
                 description: CustomClaims are additional claims to attach to this
                   user. User claims take precedence over claims inherited from the
@@ -5840,6 +5846,9 @@ spec:
                   - value
                   type: object
                 type: array
+                x-kubernetes-list-map-keys:
+                - key
+                x-kubernetes-list-type: map
               disabled:
                 default: false
                 description: Disabled indicates whether the user account is disabled.

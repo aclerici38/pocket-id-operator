@@ -5002,7 +5002,11 @@
                     "type": [
                       "array",
                       "null"
-                    ]
+                    ],
+                    "x-kubernetes-list-map-keys": [
+                      "name"
+                    ],
+                    "x-kubernetes-list-type": "map"
                   },
                   "customClaims": {
                     "description": "CustomClaims are additional claims to attach to this user. User claims take precedence over claims inherited from the user's groups.",
@@ -5028,7 +5032,11 @@
                     "type": [
                       "array",
                       "null"
-                    ]
+                    ],
+                    "x-kubernetes-list-map-keys": [
+                      "key"
+                    ],
+                    "x-kubernetes-list-type": "map"
                   },
                   "disabled": {
                     "default": false,
@@ -5481,7 +5489,11 @@
                     "type": [
                       "array",
                       "null"
-                    ]
+                    ],
+                    "x-kubernetes-list-map-keys": [
+                      "key"
+                    ],
+                    "x-kubernetes-list-type": "map"
                   },
                   "friendlyName": {
                     "description": "FriendlyName is the display name of the user group. Defaults to the name.",
