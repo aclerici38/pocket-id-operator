@@ -25,6 +25,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -627,6 +628,24 @@ var _ = Describe("PocketIDInstance Controller", func() {
 				return k8sClient.Get(ctx, types.NamespacedName{Name: instanceName + "-cache", Namespace: namespace}, cachePVC)
 			}, timeout, interval).Should(Succeed())
 			Expect(cachePVC.Spec.Resources.Requests[corev1.ResourceStorage]).To(Equal(resource.MustParse("1Gi")))
+
+			// Another tool labels the PVC, then a kubectl scale: the operator takes replicas back and keeps the label.
+			base := pvc.DeepCopy()
+			pvc.Labels["backup"] = "daily"
+			Expect(k8sClient.Patch(ctx, pvc, client.MergeFrom(base))).To(Succeed())
+
+			deployment := &appsv1.Deployment{}
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: instanceName, Namespace: namespace}, deployment)).To(Succeed())
+			replicas := *deployment.Spec.Replicas
+			scale := &autoscalingv1.Scale{Spec: autoscalingv1.ScaleSpec{Replicas: replicas + 2}}
+			Expect(k8sClient.SubResource("scale").Update(ctx, deployment, client.WithSubResourceBody(scale))).To(Succeed())
+
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(deployment), deployment)).To(Succeed())
+				g.Expect(*deployment.Spec.Replicas).To(Equal(replicas))
+			}, timeout, interval).Should(Succeed())
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pvc), pvc)).To(Succeed())
+			Expect(pvc.Labels).To(HaveKeyWithValue("backup", "daily"))
 		})
 
 		It("Should mount the PVC in the Deployment", func() {

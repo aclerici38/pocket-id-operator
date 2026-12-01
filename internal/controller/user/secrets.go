@@ -50,7 +50,7 @@ func ensureAPIKeySecret(ctx context.Context, c client.Client, scheme *runtime.Sc
 			APIKeySecretKey: []byte(token),
 		})
 
-	return c.Apply(ctx, secret, client.FieldOwner("pocket-id-operator"))
+	return common.Apply(ctx, c, secret)
 }
 
 func mergeAPIKeyStatus(user *pocketidinternalv1alpha1.PocketIDUser, keyStatus pocketidinternalv1alpha1.APIKeyStatus) {
@@ -82,5 +82,5 @@ func ensureUserInfoSecret(ctx context.Context, c client.Client, scheme *runtime.
 			UserInfoSecretKeyDisplayName: []byte(pUser.DisplayName),
 		})
 
-	return c.Apply(ctx, secret, client.FieldOwner("pocket-id-operator"))
+	return common.Apply(ctx, c, secret)
 }

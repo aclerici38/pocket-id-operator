@@ -719,7 +719,7 @@ func (r *Reconciler) reconcileDeployment(ctx context.Context, instance *pocketid
 			WithTemplate(podTemplate),
 		)
 
-	return r.Apply(ctx, deployment, client.FieldOwner("pocket-id-operator"))
+	return common.Apply(ctx, r.Client, deployment)
 }
 
 func (r *Reconciler) reconcileStatefulSet(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, podTemplate *corev1apply.PodTemplateSpecApplyConfiguration, replicas int32) error {
@@ -763,7 +763,7 @@ func (r *Reconciler) reconcileStatefulSet(ctx context.Context, instance *pocketi
 		WithOwnerReferences(ownerRef).
 		WithSpec(stsSpec)
 
-	return r.Apply(ctx, sts, client.FieldOwner("pocket-id-operator"))
+	return common.Apply(ctx, r.Client, sts)
 }
 
 func (r *Reconciler) reconcileService(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
@@ -783,7 +783,7 @@ func (r *Reconciler) reconcileService(ctx context.Context, instance *pocketidint
 		WithOwnerReferences(ownerRef).
 		WithSpec(specApply)
 
-	return r.Apply(ctx, service, client.FieldOwner("pocket-id-operator"))
+	return common.Apply(ctx, r.Client, service)
 }
 
 // buildServiceSpec merges the optional user-provided spec.serviceTemplate with the
@@ -907,7 +907,7 @@ func (r *Reconciler) applyHTTPRoute(ctx context.Context, instance *pocketidinter
 		httpRoute.WithAnnotations(instance.Spec.Route.Annotations)
 	}
 
-	return r.Apply(ctx, httpRoute, client.FieldOwner("pocket-id-operator"))
+	return common.Apply(ctx, r.Client, httpRoute)
 }
 
 // ServesHTTPRoute reports whether the cluster serves the Gateway API HTTPRoute kind. Only a
@@ -1025,35 +1025,15 @@ func (r *Reconciler) reconcilePVC(ctx context.Context, instance *pocketidinterna
 		return nil
 	}
 
-	pvc.Labels = common.ManagedByLabels(instance.Spec.Labels)
-
-	existing := &corev1.PersistentVolumeClaim{}
-	if err := r.Get(ctx, client.ObjectKeyFromObject(pvc), existing); err != nil {
-		if !errors.IsNotFound(err) {
-			return err
-		}
-
-		// PVC doesn't exist
-		ownerRef, err := common.ControllerOwnerReference(instance, r.Scheme)
-		if err != nil {
-			return err
-		}
-
-		pvcApply := corev1apply.PersistentVolumeClaim(pvc.Name, pvc.Namespace).
-			WithLabels(pvc.Labels).
-			WithOwnerReferences(ownerRef).
-			WithSpec(pvcSpec(v.cfg))
-
-		return r.Apply(ctx, pvcApply, client.FieldOwner("pocket-id-operator"))
+	ownerRef, err := common.ControllerOwnerReference(instance, r.Scheme)
+	if err != nil {
+		return err
 	}
 
-	// PVC already exists: only update labels if needed
-	if !reflect.DeepEqual(existing.Labels, pvc.Labels) {
-		existing.Labels = pvc.Labels
-		return r.Update(ctx, existing)
-	}
-
-	return nil
+	return common.Apply(ctx, r.Client, corev1apply.PersistentVolumeClaim(defaultPVCName, instance.Namespace).
+		WithLabels(common.ManagedByLabels(instance.Spec.Labels)).
+		WithOwnerReferences(ownerRef).
+		WithSpec(pvcSpec(v.cfg)))
 }
 
 func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
