@@ -143,27 +143,37 @@ func (r *BaseReconciler) GetAPIClientOrRequeue(ctx context.Context, obj Conditio
 // DeleteFromPocketIDFunc is a function that deletes a resource from PocketID by ID
 type DeleteFromPocketIDFunc func(ctx context.Context, apiClient *pocketid.Client, id string) error
 
-// removeFinalizer removes a finalizer from an object and updates it
-func removeFinalizer(ctx context.Context, c client.Client, obj client.Object, finalizerName string) error {
-	if !controllerutil.ContainsFinalizer(obj, finalizerName) {
+// AddFinalizer adds a finalizer to an object, writing it only if it was missing.
+func AddFinalizer(ctx context.Context, c client.Client, obj client.Object, finalizer string) error {
+	if !controllerutil.AddFinalizer(obj, finalizer) {
 		return nil
 	}
+	return c.Update(ctx, obj)
+}
 
-	controllerutil.RemoveFinalizer(obj, finalizerName)
+// RemoveFinalizers removes finalizers from an object in a single write, skipping it if none are present.
+func RemoveFinalizers(ctx context.Context, c client.Client, obj client.Object, finalizers ...string) error {
+	removed := false
+	for _, f := range finalizers {
+		removed = controllerutil.RemoveFinalizer(obj, f) || removed
+	}
+	if !removed {
+		return nil
+	}
 	return c.Update(ctx, obj)
 }
 
 // ReconcileDeleteWithPocketID provides a common deletion pattern for PocketID-backed resources
 // statusID: the ID of the resource in PocketID (from status field)
 // instanceSelector: the label selector for finding the PocketIDInstance
-// finalizerName: the name of the finalizer to remove
+// finalizers: the finalizers to remove once the resource is gone from PocketID
 // deleteFunc: the function to call to delete the resource from PocketID
 func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 	ctx context.Context,
 	obj client.Object,
 	statusID string,
 	instanceSelector *metav1.LabelSelector,
-	finalizerName string,
+	finalizers []string,
 	deleteFunc DeleteFromPocketIDFunc,
 ) (ctrl.Result, error) {
 	logger := logf.FromContext(ctx)
@@ -171,7 +181,7 @@ func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 	// If no ID in status, resource was never created in PocketID
 	if statusID == "" {
 		logger.Info("No status ID found, removing finalizer without API call")
-		if err := removeFinalizer(ctx, r.Client, obj, finalizerName); err != nil {
+		if err := RemoveFinalizers(ctx, r.Client, obj, finalizers...); err != nil {
 			logger.Error(err, "Failed to remove finalizer")
 			return ctrl.Result{}, err
 		}
@@ -183,7 +193,7 @@ func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 	if err != nil {
 		if stderrors.Is(err, ErrNoInstance) {
 			logger.Info("No PocketIDInstance found, removing finalizer without API call", "statusID", statusID)
-			if err := removeFinalizer(ctx, r.Client, obj, finalizerName); err != nil {
+			if err := RemoveFinalizers(ctx, r.Client, obj, finalizers...); err != nil {
 				logger.Error(err, "Failed to remove finalizer")
 				return ctrl.Result{}, err
 			}
@@ -220,7 +230,7 @@ func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 	}
 
 	// Remove finalizer
-	if err := removeFinalizer(ctx, r.Client, obj, finalizerName); err != nil {
+	if err := RemoveFinalizers(ctx, r.Client, obj, finalizers...); err != nil {
 		logger.Error(err, "Failed to remove finalizer")
 		return ctrl.Result{}, err
 	}

@@ -20,7 +20,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -29,17 +28,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
-	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
-	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
 	"github.com/aclerici38/pocket-id-operator/internal/metrics"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
@@ -47,8 +42,6 @@ import (
 const (
 	// CustomScopeFinalizer ensures the scope is deleted from Pocket-ID before the CR is removed.
 	CustomScopeFinalizer = "pocketid.internal/custom-scope-finalizer"
-	// ClaimMappingPolicyScopeFinalizer blocks deletion while a claim mapping policy still releases claims with this scope.
-	ClaimMappingPolicyScopeFinalizer = "pocketid.internal/claim-mapping-policy-scope-finalizer"
 )
 
 // Reconciler reconciles a PocketIDCustomScope object
@@ -83,13 +76,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return r.ReconcileDelete(ctx, scope)
 	}
 
-	updatedFinalizers, err := r.reconcileFinalizers(ctx, scope)
-	if err != nil {
-		log.Error(err, "Failed to reconcile custom scope finalizers")
+	if err := common.AddFinalizer(ctx, r.Client, scope, CustomScopeFinalizer); err != nil {
+		log.Error(err, "Failed to add custom scope finalizer")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-	if updatedFinalizers {
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	instance, err := common.SelectInstance(ctx, r.Client, scope.Spec.InstanceSelector)
@@ -194,18 +183,6 @@ func scopeInput(scope *pocketidinternalv1alpha1.PocketIDCustomScope) pid.CustomS
 	return pid.CustomScopeInputDto{Key: scope.Spec.Key, Name: name, Description: scope.Spec.Description}
 }
 
-func (r *Reconciler) reconcileFinalizers(ctx context.Context, scope *pocketidinternalv1alpha1.PocketIDCustomScope) (bool, error) {
-	referenced, err := r.isScopeReferencedByPolicy(ctx, scope)
-	if err != nil {
-		return false, err
-	}
-
-	return helpers.ReconcileFinalizers(ctx, r.Client, scope, []helpers.FinalizerUpdate{
-		{Name: CustomScopeFinalizer, ShouldAdd: true},
-		{Name: ClaimMappingPolicyScopeFinalizer, ShouldAdd: referenced},
-	})
-}
-
 // isScopeReferencedByPolicy reports whether a policy for the scope's instance releases claims
 // with its key. Keys are per instance, so policies for other instances don't count, and a scope
 // whose instance can't be selected can't be deleted from Pocket-ID, so it has nothing to protect.
@@ -238,17 +215,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinterna
 		logf.FromContext(ctx).Info("Custom scope is referenced by PocketIDClaimMappingPolicy, blocking deletion", "scope", scope.Name)
 		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
 		_ = r.SetReadyCondition(ctx, scope, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDClaimMappingPolicy")
-		if _, err := helpers.EnsureFinalizer(ctx, r.Client, scope, ClaimMappingPolicyScopeFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-
-	if controllerutil.ContainsFinalizer(scope, ClaimMappingPolicyScopeFinalizer) {
-		if err := helpers.RemoveFinalizers(ctx, r.Client, scope, ClaimMappingPolicyScopeFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(
@@ -256,7 +223,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinterna
 		scope,
 		scope.Status.ScopeID,
 		scope.Spec.InstanceSelector,
-		CustomScopeFinalizer,
+		[]string{CustomScopeFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			if err := pid.Check(apiClient.DeleteCustomOIDCScope(ctx, id)); err != nil {
 				return err
@@ -277,41 +244,10 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinterna
 	return result, err
 }
 
-// requestsForPolicy enqueues the scopes whose reference finalizer may need to change when a
-// policy's mappings change: the scopes it releases claims with now, and those still carrying
-// the finalizer, since the policy's old mappings are invisible here.
-func (r *Reconciler) requestsForPolicy(ctx context.Context, obj client.Object) []reconcile.Request {
-	policy, ok := obj.(*pocketidinternalv1alpha1.PocketIDClaimMappingPolicy)
-	if !ok {
-		return nil
-	}
-
-	scopes := &pocketidinternalv1alpha1.PocketIDCustomScopeList{}
-	if err := r.List(ctx, scopes); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list PocketIDCustomScopes for claim mapping policy mapping")
-		return nil
-	}
-
-	keys := helpers.ClaimMappingPolicyScopes(policy)
-	var requests []reconcile.Request
-	for i := range scopes.Items {
-		scope := &scopes.Items[i]
-		if slices.Contains(keys, scope.Spec.Key) || controllerutil.ContainsFinalizer(scope, ClaimMappingPolicyScopeFinalizer) {
-			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(scope)})
-		}
-	}
-	return requests
-}
-
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDCustomScope{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		Watches(
-			&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForPolicy),
-			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
-		).
 		Named("pocketidcustomscope").
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).
 		Complete(r)

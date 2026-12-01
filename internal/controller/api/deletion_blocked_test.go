@@ -25,7 +25,7 @@ func TestReconcileDelete_BlockedAPIBecomesReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "blocked-api",
 			Namespace:         "default",
-			Finalizers:        []string{APIFinalizer, OIDCClientAPIFinalizer},
+			Finalizers:        []string{APIFinalizer},
 			DeletionTimestamp: &now,
 		},
 		Status: pocketidinternalv1alpha1.PocketIDAPIStatus{

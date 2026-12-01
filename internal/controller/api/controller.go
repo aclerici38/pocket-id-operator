@@ -28,18 +28,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
-	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 	"github.com/oapi-codegen/nullable"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
-	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
 	"github.com/aclerici38/pocket-id-operator/internal/metrics"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
@@ -47,8 +43,8 @@ import (
 const (
 	// APIFinalizer ensures the API is deleted from Pocket-ID before the CR is removed.
 	APIFinalizer = "pocketid.internal/api-finalizer"
-	// OIDCClientAPIFinalizer blocks deletion while an OIDC client still grants access to this API.
-	OIDCClientAPIFinalizer = "pocketid.internal/oidc-client-api-finalizer"
+	// legacyOIDCClientRefFinalizer was added to APIs that an OIDC client granted access to. It is only removed now.
+	legacyOIDCClientRefFinalizer = "pocketid.internal/oidc-client-api-finalizer"
 )
 
 // Reconciler reconciles a PocketIDAPI object
@@ -83,13 +79,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return r.ReconcileDelete(ctx, api)
 	}
 
-	updatedFinalizers, err := r.reconcileFinalizers(ctx, api)
-	if err != nil {
-		log.Error(err, "Failed to reconcile API finalizers")
+	if err := common.AddFinalizer(ctx, r.Client, api, APIFinalizer); err != nil {
+		log.Error(err, "Failed to add API finalizer")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-	if updatedFinalizers {
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	instance, err := common.SelectInstance(ctx, r.Client, api.Spec.InstanceSelector)
@@ -275,20 +267,6 @@ func (r *Reconciler) updateAPIStatus(ctx context.Context, api *pocketidinternalv
 	return common.PatchStatus(ctx, r.Client, api, base)
 }
 
-func (r *Reconciler) reconcileFinalizers(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI) (bool, error) {
-	referencedByOIDCClient, err := r.isAPIReferencedByOIDCClient(ctx, api)
-	if err != nil {
-		return false, err
-	}
-
-	updates := []helpers.FinalizerUpdate{
-		{Name: APIFinalizer, ShouldAdd: true},
-		{Name: OIDCClientAPIFinalizer, ShouldAdd: referencedByOIDCClient},
-	}
-
-	return helpers.ReconcileFinalizers(ctx, r.Client, api, updates)
-}
-
 func (r *Reconciler) isAPIReferencedByOIDCClient(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI) (bool, error) {
 	apiKey := fmt.Sprintf("%s/%s", api.Namespace, api.Name)
 	return common.IsReferencedByList(
@@ -332,18 +310,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv
 		logf.FromContext(ctx).Info("API is referenced by PocketIDOIDCClient, blocking deletion", "api", api.Name)
 		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
 		_ = r.SetReadyCondition(ctx, api, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDOIDCClient")
-		if _, err := helpers.EnsureFinalizer(ctx, r.Client, api, OIDCClientAPIFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-
-	// Remove OIDCClientAPIFinalizer if no longer referenced.
-	if controllerutil.ContainsFinalizer(api, OIDCClientAPIFinalizer) {
-		if err := helpers.RemoveFinalizers(ctx, r.Client, api, OIDCClientAPIFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(
@@ -351,7 +318,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv
 		api,
 		api.Status.APIID,
 		api.Spec.InstanceSelector,
-		APIFinalizer,
+		[]string{APIFinalizer, legacyOIDCClientRefFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			if err := pid.Check(apiClient.DeleteAPI(ctx, id)); err != nil {
 				return err
@@ -366,58 +333,10 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv
 	return result, err
 }
 
-// requestsForOIDCClient enqueues the APIs whose reference finalizer may need to change
-// when an OIDC client's grants change. This covers two cases:
-//   - APIs the client references now, so the reference finalizer is added.
-//   - APIs that still carry the reference finalizer, so it can be removed once the client
-//     drops the grant. The mapping function only sees the client's new spec, so a dropped
-//     grant is invisible here; without enqueuing finalizer-carrying APIs, a blocked,
-//     mid-deletion API would stay stuck until the next resync.
-func (r *Reconciler) requestsForOIDCClient(ctx context.Context, obj client.Object) []reconcile.Request {
-	oidcClient, ok := obj.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-	if !ok {
-		return nil
-	}
-
-	seen := make(map[client.ObjectKey]struct{})
-	for _, grant := range oidcClient.Spec.APIAccess {
-		if grant.APIRef.Name == "" {
-			continue
-		}
-		namespace := grant.APIRef.Namespace
-		if namespace == "" {
-			namespace = oidcClient.Namespace
-		}
-		seen[client.ObjectKey{Namespace: namespace, Name: grant.APIRef.Name}] = struct{}{}
-	}
-
-	apiList := &pocketidinternalv1alpha1.PocketIDAPIList{}
-	if err := r.List(ctx, apiList); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list PocketIDAPIs for OIDC client mapping")
-	} else {
-		for i := range apiList.Items {
-			if controllerutil.ContainsFinalizer(&apiList.Items[i], OIDCClientAPIFinalizer) {
-				seen[client.ObjectKeyFromObject(&apiList.Items[i])] = struct{}{}
-			}
-		}
-	}
-
-	requests := make([]reconcile.Request, 0, len(seen))
-	for key := range seen {
-		requests = append(requests, reconcile.Request{NamespacedName: key})
-	}
-	return requests
-}
-
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDAPI{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		Watches(
-			&pocketidinternalv1alpha1.PocketIDOIDCClient{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForOIDCClient),
-			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
-		).
 		Named("pocketidapi").
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).
 		Complete(r)

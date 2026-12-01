@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"testing"
-	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -16,170 +15,6 @@ import (
 )
 
 const testNamespace = "default"
-
-func TestReconcileUserGroupFinalizers_AddOIDCClientFinalizer(t *testing.T) {
-	ctx := context.Background()
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "finalizer-group",
-			Namespace: testNamespace,
-		},
-	}
-
-	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "finalizer-oidc-client",
-			Namespace: testNamespace,
-		},
-		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-				{Name: group.Name},
-			},
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(group, oidcClient).
-		Build()
-
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
-	updated, err := reconciler.ReconcileUserGroupFinalizers(ctx, group)
-	if err != nil {
-		t.Fatalf("ReconcileUserGroupFinalizers returned error: %v", err)
-	}
-	if !updated {
-		t.Error("expected updated to be true")
-	}
-
-	updatedGroup := &pocketidinternalv1alpha1.PocketIDUserGroup{}
-	if err := fakeClient.Get(ctx, types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updatedGroup); err != nil {
-		t.Fatalf("failed to get updated group: %v", err)
-	}
-
-	hasUserGroupFinalizer := false
-	hasOIDCClientFinalizer := false
-	for _, f := range updatedGroup.Finalizers {
-		if f == UserGroupFinalizer {
-			hasUserGroupFinalizer = true
-		}
-		if f == OIDCClientUserGroupFinalizer {
-			hasOIDCClientFinalizer = true
-		}
-	}
-	if !hasUserGroupFinalizer {
-		t.Error("expected UserGroupFinalizer to be present")
-	}
-	if !hasOIDCClientFinalizer {
-		t.Error("expected OIDCClientUserGroupFinalizer to be present")
-	}
-}
-
-func TestReconcileUserGroupFinalizers_RemoveOIDCClientFinalizer(t *testing.T) {
-	ctx := context.Background()
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "finalizer-group-cleanup",
-			Namespace:  testNamespace,
-			Finalizers: []string{UserGroupFinalizer, OIDCClientUserGroupFinalizer},
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(group).
-		Build()
-
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
-	updated, err := reconciler.ReconcileUserGroupFinalizers(ctx, group)
-	if err != nil {
-		t.Fatalf("ReconcileUserGroupFinalizers returned error: %v", err)
-	}
-	if !updated {
-		t.Error("expected updated to be true")
-	}
-
-	updatedGroup := &pocketidinternalv1alpha1.PocketIDUserGroup{}
-	if err := fakeClient.Get(ctx, types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updatedGroup); err != nil {
-		t.Fatalf("failed to get updated group: %v", err)
-	}
-
-	hasUserGroupFinalizer := false
-	hasOIDCClientFinalizer := false
-	for _, f := range updatedGroup.Finalizers {
-		if f == UserGroupFinalizer {
-			hasUserGroupFinalizer = true
-		}
-		if f == OIDCClientUserGroupFinalizer {
-			hasOIDCClientFinalizer = true
-		}
-	}
-	if !hasUserGroupFinalizer {
-		t.Error("expected UserGroupFinalizer to be present")
-	}
-	if hasOIDCClientFinalizer {
-		t.Error("expected OIDCClientUserGroupFinalizer to be removed")
-	}
-}
-
-func TestReconcileDelete_BlockWhenReferencedByOIDCClient(t *testing.T) {
-	ctx := context.Background()
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-
-	now := metav1.NewTime(time.Now())
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:              "finalizer-group-delete",
-			Namespace:         testNamespace,
-			Finalizers:        []string{UserGroupFinalizer},
-			DeletionTimestamp: &now,
-		},
-	}
-
-	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "finalizer-oidc-client-delete",
-			Namespace: testNamespace,
-		},
-		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-				{Name: group.Name},
-			},
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(group, oidcClient).
-		Build()
-
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
-	result, err := reconciler.ReconcileDelete(ctx, group)
-	if err != nil {
-		t.Fatalf("ReconcileDelete returned error: %v", err)
-	}
-	if result.RequeueAfter <= 0 {
-		t.Error("expected RequeueAfter to be positive when blocked")
-	}
-
-	updatedGroup := &pocketidinternalv1alpha1.PocketIDUserGroup{}
-	if err := fakeClient.Get(ctx, types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updatedGroup); err != nil {
-		t.Fatalf("failed to get updated group: %v", err)
-	}
-
-	// The group is already deleting here, so OIDCClientUserGroupFinalizer can no longer be added.
-	hasUserGroupFinalizer := slices.Contains(updatedGroup.Finalizers, UserGroupFinalizer)
-	if !hasUserGroupFinalizer {
-		t.Error("expected UserGroupFinalizer to be retained so deletion stays blocked")
-	}
-}
 
 func TestReconcileDelete_RemoveFinalizerWhenNoInstance(t *testing.T) {
 	ctx := context.Background()
@@ -265,48 +100,6 @@ func TestReconcileDelete_KeepFinalizerWhenAPIClientNotReady(t *testing.T) {
 	found := slices.Contains(updated.Finalizers, UserGroupFinalizer)
 	if !found {
 		t.Error("expected UserGroupFinalizer to be kept")
-	}
-}
-
-func TestReconcileUserGroupFinalizers_ExternalRefsDoNotCouple(t *testing.T) {
-	ctx := context.Background()
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-
-	// The CR is named "developers" and the client references a Pocket-ID group that
-	// is also named "developers". They must stay decoupled: an external ref names a
-	// group in Pocket-ID, never a CR, so it must not add the blocking finalizer.
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{Name: "developers", Namespace: testNamespace},
-	}
-	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-		ObjectMeta: metav1.ObjectMeta{Name: "external-only-client", Namespace: testNamespace},
-		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-				{GroupName: "developers"},
-				{GroupID: "gid-developers"},
-			},
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(group, oidcClient).
-		Build()
-
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
-	if _, err := reconciler.ReconcileUserGroupFinalizers(ctx, group); err != nil {
-		t.Fatalf("ReconcileUserGroupFinalizers returned error: %v", err)
-	}
-
-	updatedGroup := &pocketidinternalv1alpha1.PocketIDUserGroup{}
-	if err := fakeClient.Get(ctx, types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updatedGroup); err != nil {
-		t.Fatalf("failed to get updated group: %v", err)
-	}
-	for _, f := range updatedGroup.Finalizers {
-		if f == OIDCClientUserGroupFinalizer {
-			t.Error("expected no OIDCClientUserGroupFinalizer for an external-only reference")
-		}
 	}
 }
 
@@ -411,7 +204,7 @@ func TestOIDCClientPredicate(t *testing.T) {
 		mutate func(*pocketidinternalv1alpha1.PocketIDOIDCClient)
 		want   bool
 	}{
-		{"spec changed", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Generation = 2 }, true},
+		{"spec changed", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Generation = 2 }, false},
 		{"clientID changed", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Status.ClientID = "other" }, true},
 		{"became not ready", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) {
 			c.Status.Conditions[0].Status = metav1.ConditionFalse

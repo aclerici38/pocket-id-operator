@@ -30,7 +30,7 @@ func TestReconcileDelete_BlockedScopeBecomesReady(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "blocked-scope",
 			Namespace:         "default",
-			Finalizers:        []string{CustomScopeFinalizer, ClaimMappingPolicyScopeFinalizer},
+			Finalizers:        []string{CustomScopeFinalizer},
 			DeletionTimestamp: &now,
 		},
 		Spec: pocketidinternalv1alpha1.PocketIDCustomScopeSpec{Key: "read:orders"},

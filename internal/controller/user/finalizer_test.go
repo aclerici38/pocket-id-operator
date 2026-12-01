@@ -19,145 +19,6 @@ import (
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
-func TestReconcileUserFinalizers_AddsAuthFinalizer(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
-
-	user := &pocketidinternalv1alpha1.PocketIDUser{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "auth-user",
-			Namespace: "default",
-		},
-	}
-	instance := &pocketidinternalv1alpha1.PocketIDInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "instance",
-			Namespace: "default",
-		},
-		Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{},
-	}
-
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(user, instance).
-		Build()
-
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
-	updated, err := reconciler.ReconcileUserFinalizers(context.Background(), user)
-	if err != nil {
-		t.Fatalf("ReconcileUserFinalizers returned error: %v", err)
-	}
-	if !updated {
-		t.Fatal("expected finalizers to be updated")
-	}
-
-	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
-	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err != nil {
-		t.Fatalf("failed to get updated user: %v", err)
-	}
-	if !containsFinalizer(updatedUser.Finalizers, UserFinalizer) {
-		t.Fatalf("expected finalizer to be set, got %v", updatedUser.Finalizers)
-	}
-}
-
-func TestReconcileUserFinalizers_AddsUserGroupFinalizer(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
-
-	user := &pocketidinternalv1alpha1.PocketIDUser{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "group-user",
-			Namespace: "default",
-		},
-	}
-	instance := &pocketidinternalv1alpha1.PocketIDInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "instance",
-			Namespace: "default",
-		},
-		Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{},
-	}
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "group",
-			Namespace: "default",
-		},
-		Spec: pocketidinternalv1alpha1.PocketIDUserGroupSpec{
-			Users: &pocketidinternalv1alpha1.UserGroupUsers{
-				UserRefs: []pocketidinternalv1alpha1.NamespacedUserReference{
-					{Name: user.Name, Namespace: user.Namespace},
-				},
-			},
-		},
-	}
-
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(user, instance, group).
-		Build()
-
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
-	updated, err := reconciler.ReconcileUserFinalizers(context.Background(), user)
-	if err != nil {
-		t.Fatalf("ReconcileUserFinalizers returned error: %v", err)
-	}
-	if !updated {
-		t.Fatal("expected finalizers to be updated")
-	}
-
-	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
-	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err != nil {
-		t.Fatalf("failed to get updated user: %v", err)
-	}
-	if !containsFinalizer(updatedUser.Finalizers, UserFinalizer) || !containsFinalizer(updatedUser.Finalizers, UserGroupUserFinalizer) {
-		t.Fatalf("expected user and user-group finalizers to be set, got %v", updatedUser.Finalizers)
-	}
-}
-
-func TestReconcileUserFinalizers_RemovesUserGroupFinalizerWhenUnreferenced(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
-
-	user := &pocketidinternalv1alpha1.PocketIDUser{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "group-user-cleanup",
-			Namespace:  "default",
-			Finalizers: []string{UserFinalizer, UserGroupUserFinalizer},
-		},
-	}
-	instance := &pocketidinternalv1alpha1.PocketIDInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "instance",
-			Namespace: "default",
-		},
-	}
-
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(user, instance).
-		Build()
-
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
-	updated, err := reconciler.ReconcileUserFinalizers(context.Background(), user)
-	if err != nil {
-		t.Fatalf("ReconcileUserFinalizers returned error: %v", err)
-	}
-	if !updated {
-		t.Fatal("expected finalizers to be updated")
-	}
-
-	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
-	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err != nil {
-		t.Fatalf("failed to get updated user: %v", err)
-	}
-	if containsFinalizer(updatedUser.Finalizers, UserGroupUserFinalizer) {
-		t.Fatalf("expected user-group finalizer to be removed, got %v", updatedUser.Finalizers)
-	}
-}
-
 func TestReconcileDelete_RemovesFinalizersWhenUnreferenced(t *testing.T) {
 	scheme := runtime.NewScheme()
 	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
@@ -168,7 +29,7 @@ func TestReconcileDelete_RemovesFinalizersWhenUnreferenced(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "auth-user",
 			Namespace:         "default",
-			Finalizers:        []string{UserFinalizer},
+			Finalizers:        []string{UserFinalizer, legacyUserGroupRefFinalizer},
 			DeletionTimestamp: &now,
 		},
 	}
@@ -190,64 +51,10 @@ func TestReconcileDelete_RemovesFinalizersWhenUnreferenced(t *testing.T) {
 		t.Fatalf("ReconcileDelete returned error: %v", err)
 	}
 
-	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
-	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err == nil {
-		if containsFinalizer(updatedUser.Finalizers, UserFinalizer) {
-			t.Fatalf("expected finalizers to be removed, got %v", updatedUser.Finalizers)
-		}
-	} else if !errors.IsNotFound(err) {
-		t.Fatalf("failed to get updated user: %v", err)
-	}
-}
-
-func TestReconcileDelete_BlocksWhenUserGroupReferences(t *testing.T) {
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
-
-	now := metav1.NewTime(time.Now())
-	user := &pocketidinternalv1alpha1.PocketIDUser{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:              "group-referenced-user",
-			Namespace:         "default",
-			Finalizers:        []string{UserFinalizer, UserGroupUserFinalizer},
-			DeletionTimestamp: &now,
-		},
-	}
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "group",
-			Namespace: "default",
-		},
-		Spec: pocketidinternalv1alpha1.PocketIDUserGroupSpec{
-			Users: &pocketidinternalv1alpha1.UserGroupUsers{
-				UserRefs: []pocketidinternalv1alpha1.NamespacedUserReference{
-					{Name: user.Name, Namespace: user.Namespace},
-				},
-			},
-		},
-	}
-
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(user, group).
-		Build()
-
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
-	result, err := reconciler.ReconcileDelete(context.Background(), user)
-	if err != nil {
-		t.Fatalf("ReconcileDelete returned error: %v", err)
-	}
-	if result.RequeueAfter <= 0 {
-		t.Fatalf("expected requeue when referenced by user group, got %s", result.RequeueAfter)
-	}
-
-	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
-	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err != nil {
-		t.Fatalf("failed to get updated user: %v", err)
-	}
-	if !containsFinalizer(updatedUser.Finalizers, UserGroupUserFinalizer) {
-		t.Fatalf("expected user-group finalizer to remain, got %v", updatedUser.Finalizers)
+	// Both finalizers, including the legacy reference one, are removed, so the user is gone.
+	err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, &pocketidinternalv1alpha1.PocketIDUser{})
+	if !errors.IsNotFound(err) {
+		t.Fatalf("expected the user to be deleted, got %v", err)
 	}
 }
 
@@ -310,10 +117,6 @@ func TestReconcileDelete_PreservesAdoptedAPIKeySecret(t *testing.T) {
 	}
 }
 
-func containsFinalizer(finalizers []string, target string) bool {
-	return slices.Contains(finalizers, target)
-}
-
 func TestReconcileDelete_SkipsPocketIDDeletionByDefault(t *testing.T) {
 	scheme := runtime.NewScheme()
 	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
@@ -353,7 +156,7 @@ func TestReconcileDelete_SkipsPocketIDDeletionByDefault(t *testing.T) {
 	// User should be deleted (finalizer removed)
 	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
 	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err == nil {
-		if containsFinalizer(updatedUser.Finalizers, UserFinalizer) {
+		if slices.Contains(updatedUser.Finalizers, UserFinalizer) {
 			t.Fatalf("expected finalizer to be removed, got %v", updatedUser.Finalizers)
 		}
 	} else if !errors.IsNotFound(err) {
@@ -402,7 +205,7 @@ func TestReconcileDelete_SkipsPocketIDDeletionWithWrongAnnotationValue(t *testin
 	// User should be deleted (finalizer removed)
 	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
 	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err == nil {
-		if containsFinalizer(updatedUser.Finalizers, UserFinalizer) {
+		if slices.Contains(updatedUser.Finalizers, UserFinalizer) {
 			t.Fatalf("expected finalizer to be removed, got %v", updatedUser.Finalizers)
 		}
 	} else if !errors.IsNotFound(err) {
@@ -452,7 +255,7 @@ func TestReconcileDelete_AttemptsPocketIDDeletionWithAnnotation(t *testing.T) {
 	// User should be deleted (finalizer removed)
 	updatedUser := &pocketidinternalv1alpha1.PocketIDUser{}
 	if err := client.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser); err == nil {
-		if containsFinalizer(updatedUser.Finalizers, UserFinalizer) {
+		if slices.Contains(updatedUser.Finalizers, UserFinalizer) {
 			t.Fatalf("expected finalizer to be removed, got %v", updatedUser.Finalizers)
 		}
 	} else if !errors.IsNotFound(err) {
@@ -489,7 +292,7 @@ func TestReconcileDelete_UserAlreadyDeletedInPocketID(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              "auth-user",
 			Namespace:         "default",
-			Finalizers:        []string{UserFinalizer},
+			Finalizers:        []string{UserFinalizer, legacyUserGroupRefFinalizer},
 			DeletionTimestamp: &now,
 			Annotations:       map[string]string{DeleteFromPocketIDAnnotation: "true"},
 		},
@@ -531,7 +334,7 @@ func TestReconcileDelete_UserAlreadyDeletedInPocketID(t *testing.T) {
 	err := k8s.Get(context.Background(), types.NamespacedName{Name: user.Name, Namespace: user.Namespace}, updatedUser)
 	switch {
 	case err == nil:
-		if containsFinalizer(updatedUser.Finalizers, UserFinalizer) {
+		if slices.Contains(updatedUser.Finalizers, UserFinalizer) {
 			t.Fatalf("finalizer still present after the user was already gone: %v", updatedUser.Finalizers)
 		}
 	case !errors.IsNotFound(err):

@@ -81,12 +81,10 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 		uiPolicyID := createClaimMappingPolicyInPocketID(uiPolicyName, scopeKey)
 
 		By("deleting the scope while the policy releases claims with it")
-		waitForFinalizer("pocketidcustomscope", scopeName, userNS, "pocketid.internal/claim-mapping-policy-scope-finalizer")
 		deleteObject("pocketidcustomscope", scopeName, userNS)
 		waitForConditionReason("pocketidcustomscope", scopeName, userNS, "Ready", "DeletionBlocked")
 
 		By("deleting the policy while the client references it")
-		waitForFinalizer("pocketidclaimmappingpolicy", policyName, userNS, "pocketid.internal/oidc-client-claim-mapping-policy-finalizer")
 		deleteObject("pocketidclaimmappingpolicy", policyName, userNS)
 		waitForConditionReason("pocketidclaimmappingpolicy", policyName, userNS, "Ready", "DeletionBlocked")
 

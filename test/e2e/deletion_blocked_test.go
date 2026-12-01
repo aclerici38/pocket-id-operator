@@ -4,10 +4,9 @@ package e2e
 
 import (
 	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("Reference Finalizers", Ordered, func() {
+var _ = Describe("Deletion blocked by references", Ordered, func() {
 	Context("User Group blocks OIDC Client deletion", func() {
 		const (
 			finalizerGroupName = "finalizer-oidc-group"
@@ -30,20 +29,11 @@ var _ = Describe("Reference Finalizers", Ordered, func() {
 				AllowedUserGroups:  []string{finalizerGroupName},
 			})
 
-			By("waiting for the OIDC client finalizer to land on the user group")
-			waitForFinalizer("pocketidusergroup", finalizerGroupName, userNS,
-				"pocketid.internal/oidc-client-finalizer")
-
 			By("requesting deletion of the user group")
 			deleteObject("pocketidusergroup", finalizerGroupName, userNS)
 
-			By("verifying deletion is blocked by the OIDC client finalizer")
-			Eventually(func(g Gomega) {
-				deletionTimestamp := getField("pocketidusergroup", finalizerGroupName, userNS, ".metadata.deletionTimestamp")
-				finalizers := getField("pocketidusergroup", finalizerGroupName, userNS, ".metadata.finalizers")
-				g.Expect(deletionTimestamp).NotTo(BeEmpty())
-				g.Expect(finalizers).To(ContainSubstring("pocketid.internal/oidc-client-finalizer"))
-			}).Should(Succeed())
+			By("verifying deletion is blocked by the OIDC client")
+			waitForConditionReason("pocketidusergroup", finalizerGroupName, userNS, "Ready", "DeletionBlocked")
 
 			By("deleting the OIDC client")
 			deleteObject("pocketidoidcclient", finalizerOIDCName, userNS)
@@ -74,20 +64,11 @@ var _ = Describe("Reference Finalizers", Ordered, func() {
 				AllowedOIDCClients: []ResourceRef{{Name: revFinalizerOIDCName}},
 			})
 
-			By("waiting for the user group finalizer to land on the OIDC client")
-			waitForFinalizer("pocketidoidcclient", revFinalizerOIDCName, userNS,
-				"pocketid.internal/user-group-oidc-client-finalizer")
-
 			By("requesting deletion of the OIDC client")
 			deleteObject("pocketidoidcclient", revFinalizerOIDCName, userNS)
 
-			By("verifying deletion is blocked by the user group finalizer")
-			Eventually(func(g Gomega) {
-				deletionTimestamp := getField("pocketidoidcclient", revFinalizerOIDCName, userNS, ".metadata.deletionTimestamp")
-				finalizers := getField("pocketidoidcclient", revFinalizerOIDCName, userNS, ".metadata.finalizers")
-				g.Expect(deletionTimestamp).NotTo(BeEmpty())
-				g.Expect(finalizers).To(ContainSubstring("pocketid.internal/user-group-oidc-client-finalizer"))
-			}).Should(Succeed())
+			By("verifying deletion is blocked by the user group")
+			waitForConditionReason("pocketidoidcclient", revFinalizerOIDCName, userNS, "Ready", "DeletionBlocked")
 
 			By("deleting the user group")
 			deleteObject("pocketidusergroup", revFinalizerGroupName, userNS)
@@ -119,20 +100,11 @@ var _ = Describe("Reference Finalizers", Ordered, func() {
 				UserRefs:     []ResourceRef{{Name: finalizerUserName, Namespace: userNS}},
 			})
 
-			By("waiting for the user group finalizer to land on the user")
-			waitForFinalizer("pocketiduser", finalizerUserName, userNS,
-				"pocketid.internal/user-group-finalizer")
-
 			By("requesting deletion of the user")
 			deleteObject("pocketiduser", finalizerUserName, userNS)
 
-			By("verifying deletion is blocked by the user group finalizer")
-			Eventually(func(g Gomega) {
-				deletionTimestamp := getField("pocketiduser", finalizerUserName, userNS, ".metadata.deletionTimestamp")
-				finalizers := getField("pocketiduser", finalizerUserName, userNS, ".metadata.finalizers")
-				g.Expect(deletionTimestamp).NotTo(BeEmpty())
-				g.Expect(finalizers).To(ContainSubstring("pocketid.internal/user-group-finalizer"))
-			}).Should(Succeed())
+			By("verifying deletion is blocked by the user group")
+			waitForConditionReason("pocketiduser", finalizerUserName, userNS, "Ready", "DeletionBlocked")
 
 			By("deleting the user group")
 			deleteObject("pocketidusergroup", finalizerUserGroupName, userNS)

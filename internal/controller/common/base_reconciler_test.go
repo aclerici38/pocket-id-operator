@@ -72,7 +72,7 @@ func TestReconcileDeleteWithPocketID_TolerantOfMissingResource(t *testing.T) {
 	notFound := &pocketid.APIError{StatusCode: http.StatusNotFound}
 	called := false
 	result, err := reconciler.ReconcileDeleteWithPocketID(
-		context.Background(), group, group.Status.GroupID, nil, testFinalizer,
+		context.Background(), group, group.Status.GroupID, nil, []string{testFinalizer},
 		func(context.Context, *pocketid.Client, string) error {
 			called = true
 			return notFound
@@ -104,7 +104,7 @@ func TestReconcileDeleteWithPocketID_KeepsFinalizerOnRealFailure(t *testing.T) {
 
 	serverError := &pocketid.APIError{StatusCode: http.StatusInternalServerError}
 	_, err := reconciler.ReconcileDeleteWithPocketID(
-		context.Background(), group, group.Status.GroupID, nil, testFinalizer,
+		context.Background(), group, group.Status.GroupID, nil, []string{testFinalizer},
 		func(context.Context, *pocketid.Client, string) error { return serverError },
 	)
 	if err == nil {
@@ -323,7 +323,7 @@ func TestReconcileDeleteWithPocketID_WaitsOnUnsupportedVersion(t *testing.T) {
 		t.Fatalf("update instance: %v", err)
 	}
 
-	result, err := reconciler.ReconcileDeleteWithPocketID(ctx, group, group.Status.GroupID, nil, testFinalizer,
+	result, err := reconciler.ReconcileDeleteWithPocketID(ctx, group, group.Status.GroupID, nil, []string{testFinalizer},
 		func(context.Context, *pocketid.Client, string) error {
 			t.Error("the delete reached an unsupported Pocket ID")
 			return nil

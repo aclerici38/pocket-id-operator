@@ -29,7 +29,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -48,9 +47,6 @@ import (
 const (
 	// ClaimMappingPolicyFinalizer ensures the policy is deleted from Pocket-ID before the CR is removed.
 	ClaimMappingPolicyFinalizer = "pocketid.internal/claim-mapping-policy-finalizer"
-	// OIDCClientClaimMappingPolicyFinalizer blocks deletion while an OIDC client still uses this policy,
-	// since Pocket-ID would silently move the client to the default policy.
-	OIDCClientClaimMappingPolicyFinalizer = "pocketid.internal/oidc-client-claim-mapping-policy-finalizer"
 )
 
 // Reconciler reconciles a PocketIDClaimMappingPolicy object
@@ -85,13 +81,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return r.ReconcileDelete(ctx, policy)
 	}
 
-	updatedFinalizers, err := r.reconcileFinalizers(ctx, policy)
-	if err != nil {
-		log.Error(err, "Failed to reconcile claim mapping policy finalizers")
+	if err := common.AddFinalizer(ctx, r.Client, policy, ClaimMappingPolicyFinalizer); err != nil {
+		log.Error(err, "Failed to add claim mapping policy finalizer")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-	if updatedFinalizers {
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	instance, err := common.SelectInstance(ctx, r.Client, policy.Spec.InstanceSelector)
@@ -277,18 +269,6 @@ func policyInput(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDC
 	}, nil
 }
 
-func (r *Reconciler) reconcileFinalizers(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) (bool, error) {
-	referenced, err := r.isPolicyReferencedByOIDCClient(ctx, policy)
-	if err != nil {
-		return false, err
-	}
-
-	return helpers.ReconcileFinalizers(ctx, r.Client, policy, []helpers.FinalizerUpdate{
-		{Name: ClaimMappingPolicyFinalizer, ShouldAdd: true},
-		{Name: OIDCClientClaimMappingPolicyFinalizer, ShouldAdd: referenced},
-	})
-}
-
 func (r *Reconciler) isPolicyReferencedByOIDCClient(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) (bool, error) {
 	key := client.ObjectKeyFromObject(policy)
 	return common.IsReferencedByList(
@@ -315,17 +295,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidintern
 		logf.FromContext(ctx).Info("Claim mapping policy is referenced by PocketIDOIDCClient, blocking deletion", "policy", policy.Name)
 		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
 		_ = r.SetReadyCondition(ctx, policy, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDOIDCClient")
-		if _, err := helpers.EnsureFinalizer(ctx, r.Client, policy, OIDCClientClaimMappingPolicyFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-
-	if controllerutil.ContainsFinalizer(policy, OIDCClientClaimMappingPolicyFinalizer) {
-		if err := helpers.RemoveFinalizers(ctx, r.Client, policy, OIDCClientClaimMappingPolicyFinalizer); err != nil {
-			return ctrl.Result{}, err
-		}
-		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(
@@ -333,7 +303,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidintern
 		policy,
 		policy.Status.PolicyID,
 		policy.Spec.InstanceSelector,
-		ClaimMappingPolicyFinalizer,
+		[]string{ClaimMappingPolicyFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			if err := pid.Check(apiClient.DeleteOIDCClaimMappingPolicy(ctx, id)); err != nil {
 				return err
@@ -348,21 +318,6 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidintern
 	return result, err
 }
 
-// requestsForOIDCClient enqueues the policy the client references, so its reference finalizer
-// is added, and the policies still carrying that finalizer, since a dropped reference is
-// invisible here.
-func (r *Reconciler) requestsForOIDCClient(ctx context.Context, obj client.Object) []reconcile.Request {
-	oidcClient, ok := obj.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-	if !ok {
-		return nil
-	}
-	ref, referenced := helpers.ClaimMappingPolicyRef(oidcClient)
-	return r.requestPolicies(ctx, func(policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) bool {
-		return (referenced && client.ObjectKeyFromObject(policy) == ref) ||
-			controllerutil.ContainsFinalizer(policy, OIDCClientClaimMappingPolicyFinalizer)
-	})
-}
-
 // requestsForDefaultPeers enqueues the other policies setting isDefault when one more does, so
 // all of them report the conflict.
 func (r *Reconciler) requestsForDefaultPeers(ctx context.Context, obj client.Object) []reconcile.Request {
@@ -370,12 +325,6 @@ func (r *Reconciler) requestsForDefaultPeers(ctx context.Context, obj client.Obj
 	if !ok || !changed.Spec.IsDefault {
 		return nil
 	}
-	return r.requestPolicies(ctx, func(policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) bool {
-		return policy.Spec.IsDefault && policy.UID != changed.UID
-	})
-}
-
-func (r *Reconciler) requestPolicies(ctx context.Context, match func(*pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) bool) []reconcile.Request {
 	policies := &pocketidinternalv1alpha1.PocketIDClaimMappingPolicyList{}
 	if err := r.List(ctx, policies); err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to list PocketIDClaimMappingPolicies")
@@ -383,8 +332,8 @@ func (r *Reconciler) requestPolicies(ctx context.Context, match func(*pocketidin
 	}
 	var requests []reconcile.Request
 	for i := range policies.Items {
-		if match(&policies.Items[i]) {
-			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&policies.Items[i])})
+		if peer := &policies.Items[i]; peer.Spec.IsDefault && peer.UID != changed.UID {
+			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(peer)})
 		}
 	}
 	return requests
@@ -400,11 +349,6 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		Watches(
-			&pocketidinternalv1alpha1.PocketIDOIDCClient{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForOIDCClient),
-			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
-		).
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{},
 			handler.EnqueueRequestsFromMapFunc(r.requestsForDefaultPeers),
