@@ -26,14 +26,3 @@ func DeleteSecretIfManaged(ctx context.Context, c client.Client, namespace, name
 	}
 	return nil
 }
-
-// DeleteSecretsIfManaged deletes multiple operator-managed secrets by name,
-// skipping any that the operator does not own. See DeleteSecretIfManaged.
-func DeleteSecretsIfManaged(ctx context.Context, c client.Client, namespace string, secretNames []string) error {
-	for _, name := range secretNames {
-		if err := DeleteSecretIfManaged(ctx, c, namespace, name); err != nil {
-			return err
-		}
-	}
-	return nil
-}

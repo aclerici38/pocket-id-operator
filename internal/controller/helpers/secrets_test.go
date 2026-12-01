@@ -98,26 +98,3 @@ func TestDeleteSecretIfManaged_MissingSecretIsNoOp(t *testing.T) {
 		t.Fatalf("DeleteSecretIfManaged returned error for missing secret: %v", err)
 	}
 }
-
-func TestDeleteSecretsIfManaged_DeletesOnlyManaged(t *testing.T) {
-	c := secretsTestClient(t,
-		managedSecret("managed-a"),
-		unmanagedSecret("user-owned-b"),
-		managedSecret("managed-c"),
-	)
-
-	names := []string{"managed-a", "user-owned-b", "managed-c", "missing-d"}
-	if err := DeleteSecretsIfManaged(context.Background(), c, "default", names); err != nil {
-		t.Fatalf("DeleteSecretsIfManaged returned error: %v", err)
-	}
-
-	if secretExists(t, c, "managed-a") {
-		t.Fatal("expected managed-a to be deleted")
-	}
-	if secretExists(t, c, "managed-c") {
-		t.Fatal("expected managed-c to be deleted")
-	}
-	if !secretExists(t, c, "user-owned-b") {
-		t.Fatal("expected user-owned-b to be preserved")
-	}
-}

@@ -277,17 +277,6 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 		log.Info("Skipping Pocket-ID user deletion (annotation not set)", "userID", user.Status.UserID, "annotation", DeleteFromPocketIDAnnotation)
 	}
 
-	// Delete associated secrets
-	secretNames := make([]string, 0, len(user.Status.APIKeys))
-	for _, keyStatus := range user.Status.APIKeys {
-		if keyStatus.SecretName != "" {
-			secretNames = append(secretNames, keyStatus.SecretName)
-		}
-	}
-	if err := helpers.DeleteSecretsIfManaged(ctx, r.Client, user.Namespace, secretNames); err != nil {
-		log.Error(err, "Failed to delete secrets")
-	}
-
 	metrics.DeleteReadinessGauge("PocketIDUser", user.Namespace, user.Name)
 
 	if err := common.RemoveFinalizers(ctx, r.Client, user, UserFinalizer, legacyUserGroupRefFinalizer); err != nil {
