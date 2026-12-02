@@ -38,7 +38,7 @@ func TestReconcileSecret_DisabledDeletesManagedSecret(t *testing.T) {
 		},
 	}
 	managed := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
+		ObjectMeta: metav1.ObjectMeta{OwnerReferences: []metav1.OwnerReference{{UID: oidcClient.UID, Controller: new(true)}},
 			Name:      "my-client-oidc-credentials",
 			Namespace: testNamespace,
 			Labels:    map[string]string{common.ManagedByLabelKey: common.ManagedByLabelValue},

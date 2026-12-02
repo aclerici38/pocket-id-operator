@@ -712,10 +712,10 @@ func (r *Reconciler) pruneAPIKeys(ctx context.Context, user *pocketidinternalv1a
 			recordOp("deleted")
 		}
 
-		// Delete secret
+		// Keep the status entry on failure so the next reconcile retries the delete.
 		if keyStatus.SecretName != "" {
-			if err := helpers.DeleteSecretIfManaged(ctx, r.Client, user.Namespace, keyStatus.SecretName); err != nil {
-				log.Error(err, "Failed to delete secret", "name", keyStatus.SecretName)
+			if err := helpers.DeleteSecretIfManaged(ctx, r.Client, user, keyStatus.SecretName); err != nil {
+				return err
 			}
 		}
 

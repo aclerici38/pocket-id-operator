@@ -1100,7 +1100,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 
 	if !enabled {
 		// spec.secret.name may point at the user's own Secret, so only delete a managed one.
-		return helpers.DeleteSecretIfManaged(ctx, r.Client, oidcClient.Namespace, secretName)
+		return helpers.DeleteSecretIfManaged(ctx, r.Client, oidcClient, secretName)
 	}
 
 	// Checked before minting: a mint whose Secret write then fails is retried every reconcile.

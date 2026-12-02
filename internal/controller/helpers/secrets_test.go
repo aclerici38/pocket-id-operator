@@ -56,45 +56,34 @@ func secretExists(t *testing.T, c client.Client, name string) bool {
 	return false
 }
 
-func TestDeleteSecretIfManaged_DeletesManagedSecret(t *testing.T) {
-	c := secretsTestClient(t, managedSecret("managed"))
-
-	if err := DeleteSecretIfManaged(context.Background(), c, "default", "managed"); err != nil {
-		t.Fatalf("DeleteSecretIfManaged returned error: %v", err)
-	}
-	if secretExists(t, c, "managed") {
-		t.Fatal("expected managed secret to be deleted")
-	}
-}
-
-func TestDeleteSecretIfManaged_PreservesUnmanagedSecret(t *testing.T) {
-	c := secretsTestClient(t, unmanagedSecret("user-owned"))
-
-	if err := DeleteSecretIfManaged(context.Background(), c, "default", "user-owned"); err != nil {
-		t.Fatalf("DeleteSecretIfManaged returned error: %v", err)
-	}
-	if !secretExists(t, c, "user-owned") {
-		t.Fatal("expected unmanaged (user-owned) secret to be preserved")
-	}
-}
-
-func TestDeleteSecretIfManaged_PreservesSecretWithWrongManagedByValue(t *testing.T) {
-	s := unmanagedSecret("other-operator")
-	s.Labels = map[string]string{common.ManagedByLabelKey: "another-operator"}
-	c := secretsTestClient(t, s)
-
-	if err := DeleteSecretIfManaged(context.Background(), c, "default", "other-operator"); err != nil {
-		t.Fatalf("DeleteSecretIfManaged returned error: %v", err)
-	}
-	if !secretExists(t, c, "other-operator") {
-		t.Fatal("expected secret managed by a different operator to be preserved")
-	}
-}
-
-func TestDeleteSecretIfManaged_MissingSecretIsNoOp(t *testing.T) {
-	c := secretsTestClient(t)
-
-	if err := DeleteSecretIfManaged(context.Background(), c, "default", "does-not-exist"); err != nil {
-		t.Fatalf("DeleteSecretIfManaged returned error for missing secret: %v", err)
+func TestDeleteSecretIfManaged(t *testing.T) {
+	owner := unmanagedSecret("parent")
+	owner.UID = "expected"
+	for _, tc := range []struct {
+		name             string
+		controller       types.UID
+		managed, deleted bool
+	}{
+		{"owned", owner.UID, true, true}, {"foreign", "other", true, false}, {"unowned", "", true, false}, {"unmanaged", owner.UID, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			secret := unmanagedSecret("output")
+			if tc.managed {
+				secret = managedSecret("output")
+			}
+			if tc.controller != "" {
+				secret.OwnerReferences = []metav1.OwnerReference{{UID: tc.controller, Controller: new(true)}}
+			}
+			c := secretsTestClient(t, secret)
+			if err := DeleteSecretIfManaged(t.Context(), c, owner, secret.Name); err != nil {
+				t.Fatal(err)
+			}
+			if secretExists(t, c, secret.Name) == tc.deleted {
+				t.Errorf("expected deleted=%v", tc.deleted)
+			}
+			if err := DeleteSecretIfManaged(t.Context(), c, owner, "missing"); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
