@@ -10,6 +10,8 @@ pocket-id-instance:
   instance:
     enabled: true
     spec:
+      # Exercise the v3 API targeted by the operator, as in the next-image e2e job.
+      image: ghcr.io/pocket-id/pocket-id:next
       encryptionKey:
         value: "test-key-16chars"
   users:
