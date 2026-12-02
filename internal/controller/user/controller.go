@@ -189,9 +189,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 	}
 	if referencedByUserGroup {
 		log.Info("User is referenced by PocketIDUserGroup, blocking deletion", "user", user.Name)
-		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
-		_ = r.SetReadyCondition(ctx, user, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDUserGroup")
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		return r.ReconcileReferencedDelete(ctx, user, user.Spec.InstanceSelector, &user.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDUserGroup")
 	}
 
 	// Only delete user from Pocket-ID if the annotation is set to "true"

@@ -332,9 +332,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 	}
 	if referencedByOIDCClient {
 		logf.FromContext(ctx).Info("User group is referenced by PocketIDOIDCClient, blocking deletion", "userGroup", userGroup.Name)
-		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
-		_ = r.SetReadyCondition(ctx, userGroup, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDOIDCClient")
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		return r.ReconcileReferencedDelete(ctx, userGroup, userGroup.Spec.InstanceSelector, &userGroup.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDOIDCClient")
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(
