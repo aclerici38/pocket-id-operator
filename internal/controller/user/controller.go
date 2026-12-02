@@ -571,7 +571,7 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 				return fmt.Errorf("API key %s: %w", spec.Name, err)
 			}
 		}
-		return r.pruneAPIKeys(ctx, user, session, recordOp)
+		return r.pruneAPIKeys(ctx, user, session, current, recordOp)
 	})
 	if err == nil {
 		r.apiKeysChecked.Store(user.UID, struct{}{})
@@ -587,6 +587,23 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 	secretName := apiKeySecretName(user.Name, spec.Name)
 	key, exists := current[status.ID]
 
+	if !exists {
+		var err error
+		key, err = r.recoverPendingAPIKey(ctx, user, session, spec.Name, secretName, current)
+		if err != nil {
+			return err
+		}
+		exists = key.ID != ""
+		if exists {
+			// Save the recovered ID before any renewal, so status keeps the expiry of the token in the Secret.
+			status = pocketidinternalv1alpha1.APIKeyStatus{Name: spec.Name, ID: key.ID, ExpiresAt: key.ExpiresAt.Format(time.RFC3339), SecretName: secretName}
+			base := user.DeepCopy()
+			mergeAPIKeyStatus(user, status)
+			if err := common.PatchStatus(ctx, r.Client, user, base); err != nil {
+				return err
+			}
+		}
+	}
 	var issued pid.APIKeyResponseDto
 	switch {
 	case !exists:
@@ -599,10 +616,18 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 		if err != nil {
 			return err
 		}
+		// Record intent before the POST so removal from spec can also finish an interrupted issuance.
+		if status.Name == "" {
+			base := user.DeepCopy()
+			mergeAPIKeyStatus(user, pocketidinternalv1alpha1.APIKeyStatus{Name: spec.Name, SecretName: secretName})
+			if err := common.PatchStatus(ctx, r.Client, user, base); err != nil {
+				return err
+			}
+		}
 		if issued, err = pid.Decode[pid.APIKeyResponseDto](session.CreateAPIKey(ctx, pid.APIKeyCreateDto{
 			Name:        spec.Name,
 			ExpiresAt:   expiresAt,
-			Description: pocketid.NullIfEmpty(spec.Description),
+			Description: pocketid.NullIfEmpty(issuanceMarker(user, spec.Name)),
 			Scopes:      spec.Scopes,
 		})); err != nil {
 			return fmt.Errorf("create API key: %w", err)
@@ -628,14 +653,31 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 	}
 	if issued.Token != "" {
 		key = issued.APIKey
-		if err := ensureAPIKeySecret(ctx, r.Client, r.Scheme(), user, secretName, issued.Token); err != nil {
-			// The retry creates another key, so revoke this one rather than leave a key nobody holds the token for.
-			if !exists {
-				if revokeErr := revokeAPIKey(ctx, session, key.ID); revokeErr != nil {
-					log.Error(revokeErr, "Failed to revoke API key whose token wasn't saved", "name", spec.Name)
-				}
-			}
+		if err := ensureAPIKeySecret(ctx, r.Client, r.Scheme(), user, secretName, key.ID, issued.Token); err != nil {
 			return fmt.Errorf("write token secret: %w", err)
+		}
+	}
+
+	saveStatus := func() error {
+		lastUsedAt := ""
+		if key.LastUsedAt != nil {
+			lastUsedAt = key.LastUsedAt.Format(time.RFC3339)
+		}
+		base := user.DeepCopy()
+		mergeAPIKeyStatus(user, pocketidinternalv1alpha1.APIKeyStatus{
+			Name:       spec.Name,
+			ID:         key.ID,
+			CreatedAt:  key.CreatedAt.Format(time.RFC3339),
+			ExpiresAt:  key.ExpiresAt.Format(time.RFC3339),
+			LastUsedAt: lastUsedAt,
+			SecretName: secretName,
+		})
+		return common.PatchStatus(ctx, r.Client, user, base)
+	}
+	// Clear the recovery marker only after status holds the ID.
+	if key.Description == issuanceMarker(user, spec.Name) {
+		if err := saveStatus(); err != nil {
+			return err
 		}
 	}
 
@@ -653,20 +695,7 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 		recordOp("updated")
 	}
 
-	lastUsedAt := ""
-	if key.LastUsedAt != nil {
-		lastUsedAt = key.LastUsedAt.Format(time.RFC3339)
-	}
-	base := user.DeepCopy()
-	mergeAPIKeyStatus(user, pocketidinternalv1alpha1.APIKeyStatus{
-		Name:       spec.Name,
-		ID:         key.ID,
-		CreatedAt:  key.CreatedAt.Format(time.RFC3339),
-		ExpiresAt:  key.ExpiresAt.Format(time.RFC3339),
-		LastUsedAt: lastUsedAt,
-		SecretName: secretName,
-	})
-	return common.PatchStatus(ctx, r.Client, user, base)
+	return saveStatus()
 }
 
 // apiKeyExpiry returns the spec's expiry, or the default when it sets none.
@@ -689,8 +718,44 @@ func revokeAPIKey(ctx context.Context, session *pid.Client, id string) error {
 	return nil
 }
 
+func issuanceMarker(user *pocketidinternalv1alpha1.PocketIDUser, name string) string {
+	return fmt.Sprintf("pocketid.internal/pending/%s/%s", user.UID, name)
+}
+
+// Until status holds the ID, recover a committed POST by its temporary description.
+func (r *Reconciler) recoverPendingAPIKey(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, session *pid.Client, name, secretName string, current map[string]pid.APIKeyDto) (pid.APIKeyDto, error) {
+	key, err := pendingAPIKey(user, name, current)
+	if err != nil || key.ID == "" {
+		return key, err
+	}
+	secret := &corev1.Secret{}
+	err = r.APIReader.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, secret)
+	if client.IgnoreNotFound(err) != nil {
+		return pid.APIKeyDto{}, err
+	}
+	if err == nil && metav1.IsControlledBy(secret, user) && secret.Annotations[apiKeyIDAnnotation] == key.ID && len(secret.Data[APIKeySecretKey]) > 0 {
+		return key, nil
+	}
+	// No durable token for this issuance. Revoke it before creating its replacement.
+	return pid.APIKeyDto{}, revokeAPIKey(ctx, session, key.ID)
+}
+
+func pendingAPIKey(user *pocketidinternalv1alpha1.PocketIDUser, name string, current map[string]pid.APIKeyDto) (pid.APIKeyDto, error) {
+	var found pid.APIKeyDto
+	marker := issuanceMarker(user, name)
+	for _, key := range current {
+		if key.Name == name && key.Description == marker {
+			if found.ID != "" {
+				return found, fmt.Errorf("multiple pending issuances for API key %q", name)
+			}
+			found = key
+		}
+	}
+	return found, nil
+}
+
 // pruneAPIKeys revokes the keys recorded in status that are no longer in the spec.
-func (r *Reconciler) pruneAPIKeys(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, session *pid.Client, recordOp func(string)) error {
+func (r *Reconciler) pruneAPIKeys(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, session *pid.Client, current map[string]pid.APIKeyDto, recordOp func(string)) error {
 	log := logf.FromContext(ctx)
 
 	wantedKeys := make(map[string]bool, len(user.Spec.APIKeys))
@@ -705,8 +770,18 @@ func (r *Reconciler) pruneAPIKeys(ctx context.Context, user *pocketidinternalv1a
 		}
 
 		log.Info("Deleting API key", "name", name)
-		if keyStatus.ID != "" {
-			if err := revokeAPIKey(ctx, session, keyStatus.ID); err != nil {
+		id := keyStatus.ID
+		if _, exists := current[id]; !exists {
+			pending, err := pendingAPIKey(user, name, current)
+			if err != nil {
+				return err
+			}
+			if pending.ID != "" {
+				id = pending.ID
+			}
+		}
+		if id != "" {
+			if err := revokeAPIKey(ctx, session, id); err != nil {
 				return fmt.Errorf("delete API key %s: %w", name, err)
 			}
 			recordOp("deleted")

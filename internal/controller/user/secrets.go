@@ -17,7 +17,8 @@ import (
 )
 
 const (
-	APIKeySecretKey = "token"
+	APIKeySecretKey    = "token"
+	apiKeyIDAnnotation = "pocketid.internal/api-key-id"
 
 	UserInfoSecretKeyUsername    = "username"
 	UserInfoSecretKeyFirstName   = "firstName"
@@ -37,7 +38,7 @@ func userInfoOutputSecretName(userName string) string {
 	return fmt.Sprintf("%s-user-data", userName)
 }
 
-func ensureAPIKeySecret(ctx context.Context, c client.Client, scheme *runtime.Scheme, user *pocketidinternalv1alpha1.PocketIDUser, secretName, token string) error {
+func ensureAPIKeySecret(ctx context.Context, c client.Client, scheme *runtime.Scheme, user *pocketidinternalv1alpha1.PocketIDUser, secretName, id, token string) error {
 	ownerRef, err := common.ControllerOwnerReference(user, scheme)
 	if err != nil {
 		return err
@@ -47,6 +48,7 @@ func ensureAPIKeySecret(ctx context.Context, c client.Client, scheme *runtime.Sc
 		WithLabels(common.ManagedByLabels(nil)).
 		WithOwnerReferences(ownerRef).
 		WithType(corev1.SecretTypeOpaque).
+		WithAnnotations(map[string]string{apiKeyIDAnnotation: id}).
 		WithData(map[string][]byte{
 			APIKeySecretKey: []byte(token),
 		})

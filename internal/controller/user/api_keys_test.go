@@ -164,12 +164,13 @@ func TestReconcileAPIKeys(t *testing.T) {
 	}{
 		{
 			name:       "creates a key Pocket-ID doesn't have",
-			wantWrites: []string{"POST " + keysPath},
+			wantWrites: []string{"POST " + keysPath, "PUT /api/api-keys/key-new"},
 			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.ID = "key-new" }),
 			wantToken:  "new-token",
 		},
 		{
-			name:        "records nothing when Pocket-ID rejects the key",
+			name:        "records no issued ID when Pocket-ID rejects the key",
+			wantStatus:  []pocketidinternalv1alpha1.APIKeyStatus{{Name: "key", SecretName: "user-key-key"}},
 			writeStatus: http.StatusBadRequest,
 			wantWrites:  []string{"POST " + keysPath},
 			wantErr:     true,
@@ -177,7 +178,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 		{
 			name:       "recreates a key deleted outside the operator",
 			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
-			wantWrites: []string{"POST " + keysPath},
+			wantWrites: []string{"POST " + keysPath, "PUT /api/api-keys/key-new"},
 			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.ID = "key-new" }),
 			wantToken:  "new-token",
 		},
@@ -308,8 +309,8 @@ func TestReconcileAPIKeys_RetriesTokenThatWasNotSaved(t *testing.T) {
 		wantToken  string
 	}{
 		{
-			name:       "revokes a created key and creates another",
-			wantWrites: []string{"POST " + keysPath, "DELETE /api/api-keys/key-new", "POST " + keysPath},
+			name:       "recovers a created key whose token was lost",
+			wantWrites: []string{"POST " + keysPath, "DELETE /api/api-keys/key-new", "POST " + keysPath, "PUT /api/api-keys/key-new"},
 			wantToken:  "new-token",
 		},
 		{
@@ -353,6 +354,69 @@ func TestReconcileAPIKeys_RetriesTokenThatWasNotSaved(t *testing.T) {
 			err := fc.Get(t.Context(), types.NamespacedName{Name: "user-key-key", Namespace: "default"}, secret)
 			if got := string(secret.Data[APIKeySecretKey]); err != nil || got != tt.wantToken {
 				t.Errorf("token secret = %q (err=%v), want %q", got, err, tt.wantToken)
+			}
+		})
+	}
+}
+
+func TestReconcileAPIKeys_RecoversSavedTokenAfterStatusFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		renew      bool
+		wantWrites []string
+		wantToken  string
+	}{
+		{name: "keeps the saved token", wantWrites: []string{"POST " + keysPath, "PUT /api/api-keys/key-new"}, wantToken: "new-token"},
+		{
+			name:       "retries a renewal whose token wasn't saved",
+			renew:      true,
+			wantWrites: []string{"POST " + keysPath, "POST /api/api-keys/key-new/renew", "POST /api/api-keys/key-new/renew", "PUT /api/api-keys/key-new"},
+			wantToken:  "renewed-token",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			user := &pocketidinternalv1alpha1.PocketIDUser{ObjectMeta: metav1.ObjectMeta{Name: "user", Namespace: "default", UID: "user-uid"}, Spec: pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: []pocketidinternalv1alpha1.APIKeySpec{{Name: "key", ExpiresAt: expiresAt}}}, Status: pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "user-1"}}
+			r, fc := newAPIKeyReconciler(user)
+			r.Client = interceptor.NewClient(fc.(client.WithWatch), interceptor.Funcs{
+				SubResourcePatch: func(ctx context.Context, c client.Client, sub string, obj client.Object, patch client.Patch, opts ...client.SubResourcePatchOption) error {
+					if apiKeyStatus(obj.(*pocketidinternalv1alpha1.PocketIDUser), "key").ID != "" {
+						return stderrors.New("status write failed")
+					}
+					return c.SubResource(sub).Patch(ctx, obj, patch, opts...)
+				},
+			})
+			apiClient, keys := newFakeKeys(t, 0)
+			if err := r.reconcileAPIKeys(ctx, user, apiClient, "default", "instance"); err == nil {
+				t.Fatal("expected status failure")
+			}
+			if err := fc.Get(ctx, client.ObjectKeyFromObject(user), user); err != nil {
+				t.Fatal(err)
+			}
+			if id := apiKeyStatus(user, "key").ID; id != "" {
+				t.Fatalf("unexpected saved ID %s", id)
+			}
+			if tc.renew {
+				user.Spec.APIKeys[0].ExpiresAt = renewedAt
+				r.Client = interceptor.NewClient(fc.(client.WithWatch), interceptor.Funcs{
+					Apply: func(context.Context, client.WithWatch, runtime.ApplyConfiguration, ...client.ApplyOption) error {
+						return stderrors.New("secret write failed")
+					},
+				})
+				if err := r.reconcileAPIKeys(ctx, user, apiClient, "default", "instance"); err == nil {
+					t.Fatal("expected secret failure")
+				}
+			}
+			r.Client = fc
+			if err := r.reconcileAPIKeys(ctx, user, apiClient, "default", "instance"); err != nil {
+				t.Fatal(err)
+			}
+			secret := &corev1.Secret{}
+			if err := fc.Get(ctx, client.ObjectKey{Namespace: "default", Name: "user-key-key"}, secret); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(keys.writes, tc.wantWrites) || apiKeyStatus(user, "key").ID != "key-new" || string(secret.Data[APIKeySecretKey]) != tc.wantToken {
+				t.Fatalf("retry did not recover the saved issuance: writes %v, status %v, token %q", keys.writes, user.Status.APIKeys, secret.Data[APIKeySecretKey])
 			}
 		})
 	}
