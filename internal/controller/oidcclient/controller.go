@@ -1118,20 +1118,6 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 		secretData[keys.ClientID] = []byte(oidcClient.Status.ClientID)
 	}
 
-	// Include client_secret for non-public clients that store it.
-	// Only regenerate if the secret doesn't exist yet or if explicitly requested via annotation.
-	var minted *pid.OIDCClientSecretDto
-	var scheduledRotation bool
-	if !isPublicClient(oidcClient) && oidcClient.Status.ClientID != "" {
-		var err error
-		minted, scheduledRotation, err = r.reconcileClientSecretData(ctx, oidcClient, instance, apiClient, observed, declared, secretName, keys, secretData)
-		if err != nil {
-			return err
-		}
-	}
-
-	rotatedAt := rotationTimestamp(minted)
-
 	addInstanceURLData(instance.EffectiveAppURL(), keys, secretData)
 
 	if len(oidcClient.Spec.CallbackURLs) > 0 {
@@ -1153,6 +1139,20 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	if err := r.addAPITokenParams(ctx, oidcClient, keys, secretData); err != nil {
 		return err
 	}
+
+	// Include client_secret for non-public clients that store it.
+	// Only regenerate if the secret doesn't exist yet or if explicitly requested via annotation.
+	var minted *pid.OIDCClientSecretDto
+	var scheduledRotation bool
+	if !isPublicClient(oidcClient) && oidcClient.Status.ClientID != "" {
+		var err error
+		minted, scheduledRotation, err = r.reconcileClientSecretData(ctx, oidcClient, instance, apiClient, observed, declared, secretName, keys, secretData)
+		if err != nil {
+			return err
+		}
+	}
+
+	rotatedAt := rotationTimestamp(minted)
 
 	secretLabels := r.GetSecretLabels(oidcClient)
 	secretAnnotations := r.GetSecretAnnotations(oidcClient)

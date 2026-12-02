@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -321,8 +322,8 @@ func TestResolveAPITokenParams_FallsBackToSpecResource(t *testing.T) {
 	}
 }
 
-func TestResolveAPITokenParams_ErrorsOnSameNameInTwoNamespaces(t *testing.T) {
-	s := apiAccessScheme(t)
+func TestReconcileSecret_RejectsAPICollisionBeforeMint(t *testing.T) {
+
 	local := readyAPI(nil)
 	local.Status.Resource = "https://orders.example.com"
 	shared := readyAPI(nil)
@@ -333,10 +334,13 @@ func TestResolveAPITokenParams_ErrorsOnSameNameInTwoNamespaces(t *testing.T) {
 		{APIRef: pocketidinternalv1alpha1.NamespacedAPIReference{Name: "orders", Namespace: "shared"}},
 	})
 
-	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(local, shared).Build()}}
-	// Both would claim resource_orders.
-	if _, err := r.resolveAPITokenParams(context.Background(), oidcClient); err == nil {
-		t.Fatal("expected error when two APIs collide on the same secret key")
+	r := secretCleanupReconciler(t, local, shared)
+	// A nil Pocket ID client would fail a mint. The collision must win first on every retry.
+	for range 2 {
+		err := r.ReconcileSecret(t.Context(), oidcClient, &pocketidinternalv1alpha1.PocketIDInstance{}, nil, nil, "")
+		if err == nil || !strings.Contains(err.Error(), "collide on the same secret key") {
+			t.Fatalf("expected key collision, got %v", err)
+		}
 	}
 }
 
