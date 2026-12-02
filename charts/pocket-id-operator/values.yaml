@@ -57,11 +57,33 @@ operator:
   # resources are the operator container resources.
   resources:
     limits:
-      cpu: "500m"
       memory: "128Mi"
     requests:
       cpu: "10m"
       memory: "64Mi"
+
+  # affinity is the operator pod affinity. The default schedules only on the platforms the image is built for.
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: "kubernetes.io/arch"
+                operator: "In"
+                values: ["amd64", "arm64"]
+              - key: "kubernetes.io/os"
+                operator: "In"
+                values: ["linux"]
+  # nodeSelector is the operator pod node selector.
+  nodeSelector: {}
+  # tolerations are the operator pod tolerations.
+  tolerations: []
+  # topologySpreadConstraints are the operator pod topology spread constraints.
+  topologySpreadConstraints: []
+  # priorityClassName is the operator pod priority class.
+  priorityClassName: ""
+  # imagePullSecrets are the operator pod image pull secrets, e.g. [{name: regcred}].
+  imagePullSecrets: []
 
 # metrics configures operator metrics. See https://pocket-id-operator.pages.dev/guides/metrics/
 metrics:
@@ -71,13 +93,13 @@ metrics:
   port: 8080
   # serviceMonitor configures a ServiceMonitor for the operator.
   serviceMonitor:
-    # enabled creates the ServiceMonitor.
+    # enabled creates the ServiceMonitor. Requires metrics.enabled.
     enabled: false
     # labels are added to the ServiceMonitor.
     labels: {}
   # prometheusRule configures the operator alerts.
   prometheusRule:
-    # enabled creates the PrometheusRule when its CRD is installed.
+    # enabled creates the PrometheusRule when its CRD is installed. Requires metrics.enabled.
     enabled: true
     # labels are added to the PrometheusRule.
     labels: {}

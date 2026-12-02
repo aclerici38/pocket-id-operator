@@ -66,6 +66,3 @@ annotations:
       name: pocketidclaimmappingpolicies.pocketid.internal
       displayName: PocketID Claim Mapping Policy
       description: Manages a claim mapping policy in a Pocket ID instance
-  artifacthub.io/signKey: |
-    fingerprint: ""
-    url: https://github.com/aclerici38/pocket-id-operator

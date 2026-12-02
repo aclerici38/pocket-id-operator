@@ -6,11 +6,11 @@ The operator exposes Prometheus metrics over HTTP on the `/metrics` endpoint of 
 
 **Helm:** set `metrics.enabled: true`. The chart then binds the server to `metrics.port` (default `8080`) and creates the `pocket-id-operator-metrics-service` Service with an `http` port, labelled `control-plane: controller-manager`.
 
-**Kustomize / `dist/install.yaml`:** the metrics server is enabled on port `8080`, with the same Service in the `pocket-id-operator-system` namespace.
+**Kustomize:** add the `config/components/metrics` component to your overlay. It binds the server to port `8080` and creates the same Service in the `pocket-id-operator-system` namespace. `dist/install.yaml` leaves metrics off.
 
 ### ServiceMonitor
 
-If you are using the [Prometheus Operator](https://github.com/prometheus-operator/prometheus-operator), the chart creates a `ServiceMonitor` with `metrics.serviceMonitor.enabled: true`. To apply it manually instead:
+If you are using the [Prometheus Operator](https://github.com/prometheus-operator/prometheus-operator), the chart creates a `ServiceMonitor` with `metrics.enabled` and `metrics.serviceMonitor.enabled` both `true`. To apply it manually instead:
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -51,7 +51,7 @@ A pre-built dashboard is included in the chart at `charts/pocket-id-operator/fil
 
 ## Alerting Rules
 
-The chart creates a `PrometheusRule` automatically when the `monitoring.coreos.com/v1` CRDs are installed. Disable it with `metrics.prometheusRule.enabled: false`, turn off individual rules with `metrics.prometheusRule.rules.<name>.enabled: false`, and append your own with `metrics.prometheusRule.additionalRules`. See [the template](https://github.com/aclerici38/pocket-id-operator/blob/main/charts/pocket-id-operator/templates/monitoring/prometheusrule.yaml) for the exact expressions.
+With `metrics.enabled: true`, the chart creates a `PrometheusRule` automatically when the `monitoring.coreos.com/v1` CRDs are installed. Disable it with `metrics.prometheusRule.enabled: false`, turn off individual rules with `metrics.prometheusRule.rules.<name>.enabled: false`, and append your own with `metrics.prometheusRule.additionalRules`. See [the template](https://github.com/aclerici38/pocket-id-operator/blob/main/charts/pocket-id-operator/templates/monitoring/prometheusrule.yaml) for the exact expressions.
 
 | Rule | Severity | Fires when |
 | --- | --- | --- |

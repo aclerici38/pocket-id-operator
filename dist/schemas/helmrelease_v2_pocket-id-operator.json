@@ -8985,6 +8985,55 @@
                   "type": "object",
                   "description": "Resource requests and limits for the operator container"
                 },
+                "affinity": {
+                  "type": "object",
+                  "description": "Operator pod affinity. Defaults to amd64/arm64 Linux nodes."
+                },
+                "nodeSelector": {
+                  "type": "object",
+                  "description": "Operator pod node selector",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "default": {}
+                },
+                "tolerations": {
+                  "type": "array",
+                  "description": "Operator pod tolerations",
+                  "items": {
+                    "type": "object"
+                  },
+                  "default": []
+                },
+                "topologySpreadConstraints": {
+                  "type": "array",
+                  "description": "Operator pod topology spread constraints",
+                  "items": {
+                    "type": "object"
+                  },
+                  "default": []
+                },
+                "priorityClassName": {
+                  "type": "string",
+                  "description": "Operator pod priority class name",
+                  "default": ""
+                },
+                "imagePullSecrets": {
+                  "type": "array",
+                  "description": "Operator pod image pull secrets",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "default": []
+                },
                 "timezone": {
                   "type": "string",
                   "description": "Sets the TZ env var on the operator container, controlling the local timezone for clientSecretRotation.window cron expressions. Defaults to UTC when unset.",
@@ -9040,7 +9089,7 @@
                   "properties": {
                     "enabled": {
                       "type": "boolean",
-                      "description": "Create a ServiceMonitor for the operator metrics",
+                      "description": "Create a ServiceMonitor for the operator metrics. Requires metrics.enabled.",
                       "default": false
                     },
                     "labels": {
@@ -9055,7 +9104,7 @@
                 "prometheusRule": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "PrometheusRule for operator alerting (created automatically when CRD is available)",
+                  "description": "PrometheusRule for operator alerting (created automatically when metrics are enabled and the CRD is available)",
                   "properties": {
                     "enabled": {
                       "type": "boolean",

@@ -33,20 +33,10 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      {{- with .Values.operator.affinity }}
       affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: kubernetes.io/arch
-                    operator: In
-                    values:
-                      - amd64
-                      - arm64
-                  - key: kubernetes.io/os
-                    operator: In
-                    values:
-                      - linux
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - args:
             {{- if and .Values.metrics .Values.metrics.enabled }}
@@ -58,7 +48,7 @@ spec:
             - --health-probe-bind-address=:8081
             - --leader-elect
             {{- range .Values.operator.args }}
-            - {{ . }}
+            - {{ . | quote }}
             {{- end }}
           env:
             - name: AUTOGENERATE_LOGOS
@@ -113,6 +103,17 @@ spec:
             {{- else }}
             {}
             {{- end }}
+      {{- with .Values.operator.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.operator.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.operator.priorityClassName }}
+      priorityClassName: {{ . | quote }}
+      {{- end }}
       securityContext:
         {{- if .Values.operator.podSecurityContext }}
         {{- toYaml .Values.operator.podSecurityContext | nindent 8 }}
@@ -121,3 +122,11 @@ spec:
         {{- end }}
       serviceAccountName: pocket-id-operator
       terminationGracePeriodSeconds: 10
+      {{- with .Values.operator.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.operator.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
