@@ -20,8 +20,8 @@ patches:
         # The logo tests opt in per client, so they need a template to generate from.
         - name: DEFAULT_LOGO_URL
           value: "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/{{name}}.webp"
-    - op: replace
-      path: /spec/template/spec/containers/0/args/2
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
       value: --zap-log-level=debug
     # Every spec waits on the operator becoming ready.
     - op: replace

@@ -6374,18 +6374,6 @@ metadata:
   namespace: pocket-id-operator-system
 rules:
 - apiGroups:
-  - ""
-  resources:
-  - configmaps
-  verbs:
-  - get
-  - list
-  - watch
-  - create
-  - update
-  - patch
-  - delete
-- apiGroups:
   - coordination.k8s.io
   resources:
   - leases
@@ -6539,25 +6527,6 @@ subjects:
   name: pocket-id-operator
   namespace: pocket-id-operator-system
 ---
-apiVersion: v1
-kind: Service
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: kustomize
-    app.kubernetes.io/name: pocket-id-operator
-    control-plane: controller-manager
-  name: pocket-id-operator-metrics-service
-  namespace: pocket-id-operator-system
-spec:
-  ports:
-  - name: http
-    port: 8080
-    protocol: TCP
-    targetPort: 8080
-  selector:
-    app.kubernetes.io/name: pocket-id-operator
-    control-plane: controller-manager
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6576,7 +6545,7 @@ spec:
   template:
     metadata:
       annotations:
-        kubectl.kubernetes.io/default-container: manager
+        kubectl.kubernetes.io/default-container: operator
       labels:
         app.kubernetes.io/name: pocket-id-operator
         control-plane: controller-manager
@@ -6597,10 +6566,8 @@ spec:
                 - linux
       containers:
       - args:
-        - --metrics-bind-address=:8080
-        - --leader-elect
         - --health-probe-bind-address=:8081
-        - --zap-log-level=info
+        - --leader-elect
         command:
         - /manager
         image: ghcr.io/aclerici38/pocket-id-operator:v0.16.3@sha256:06f99af4fdbdb689227c86db25f6befd8fb116b2fb5791b4d43de14715a391de
@@ -6610,7 +6577,7 @@ spec:
             port: 8081
           initialDelaySeconds: 15
           periodSeconds: 20
-        name: manager
+        name: operator
         ports: []
         readinessProbe:
           httpGet:

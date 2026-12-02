@@ -20,16 +20,11 @@ resources:
   - ../manager
   # [PROMETHEUS] To enable prometheus monitor, uncomment all sections with 'PROMETHEUS'.
   #- ../prometheus
-  # [METRICS] Expose the controller manager metrics service.
-  - metrics_service.yaml
 # [NETWORK POLICY] Protect the /metrics endpoint with NetworkPolicy.
 # Only Pod(s) running a namespace labeled with 'metrics: enabled' will be able to gather the metrics.
 #- ../network-policy
 
-# Uncomment the patches line if you enable Metrics
-patches:
-  # [METRICS] The following patch will enable the metrics endpoint over HTTP on port :8080.
-  # More info: https://book.kubebuilder.io/reference/metrics
-  - path: manager_metrics_patch.yaml
-    target:
-      kind: Deployment
+# [METRICS] Off by default, as in the Helm chart. Uncomment to serve /metrics over HTTP on :8080
+# and add the metrics Service. PROMETHEUS and NETWORK POLICY need this.
+#components:
+#- ../components/metrics

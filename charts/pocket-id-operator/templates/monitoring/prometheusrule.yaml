@@ -1,4 +1,4 @@
-{{- if and .Values.metrics .Values.metrics.prometheusRule (ne .Values.metrics.prometheusRule.enabled false) (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
+{{- if and .Values.metrics .Values.metrics.enabled .Values.metrics.prometheusRule (ne .Values.metrics.prometheusRule.enabled false) (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
 {{- $rules := .Values.metrics.prometheusRule.rules | default dict }}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule

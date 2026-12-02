@@ -1,0 +1,10 @@
+# Serves /metrics over HTTP on :8080 and adds the metrics Service.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - metrics_service.yaml
+patches:
+  - path: manager_metrics_patch.yaml
+    target:
+      kind: Deployment
+      name: pocket-id-operator

@@ -64,7 +64,6 @@ KIND_CLUSTER = "pocket-id-operator-test-e2e"
 # Host port the shared e2e Pocket-ID instance is published on, in the NodePort range (30000-32767).
 POCKET_ID_NODE_PORT = "31411"
 CONTAINER_TOOL = "docker"
-PLATFORMS = "linux/arm64,linux/amd64,linux/s390x,linux/ppc64le"
 
 ## ── Development ──────────────────────────────────────────────────────────
 [tasks.generate]
@@ -227,7 +226,7 @@ depends = ["manifests"]
 run = '''
 image="${IMG:-$DEFAULT_IMG}"
 kustomize build config/default \
-  | image="$image" yq '(select(.kind == "Deployment") | .spec.template.spec.containers[] | select(.name == "manager") | .image) = strenv(image)' \
+  | image="$image" yq '(select(.kind == "Deployment") | .spec.template.spec.containers[] | select(.name == "operator") | .image) = strenv(image)' \
   | kubectl apply --server-side -f -
 '''
 
@@ -237,7 +236,7 @@ depends = ["manifests"]
 run = '''
 image="${IMG:-$DEFAULT_IMG}"
 kustomize build config/e2e \
-  | image="$image" yq '(select(.kind == "Deployment") | .spec.template.spec.containers[] | select(.name == "manager") | .image) = strenv(image)' \
+  | image="$image" yq '(select(.kind == "Deployment") | .spec.template.spec.containers[] | select(.name == "operator") | .image) = strenv(image)' \
   | kubectl apply --server-side -f -
 '''
 
