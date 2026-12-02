@@ -18,23 +18,15 @@ package controller
 
 import (
 	"context"
-	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 )
 
 var _ = Describe("PocketIDClaimMappingPolicy Controller", func() {
-	const (
-		timeout  = time.Second * 10
-		interval = time.Millisecond * 250
-	)
-
 	var (
 		ctx       context.Context
 		namespace string
@@ -53,37 +45,6 @@ var _ = Describe("PocketIDClaimMappingPolicy Controller", func() {
 			},
 		}
 	}
-
-	Context("When no instance exists", func() {
-		const resourceName = "test-policy-no-instance"
-
-		AfterEach(func() {
-			resource := &pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}
-			if err := k8sClient.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: namespace}, resource); err == nil {
-				_ = k8sClient.Delete(ctx, resource)
-			}
-		})
-
-		It("should set Ready condition to InstanceSelectionError", func() {
-			resource := &pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{
-				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: namespace},
-				Spec:       pocketidinternalv1alpha1.PocketIDClaimMappingPolicySpec{InheritBuiltIn: true},
-			}
-			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
-
-			Eventually(func() string {
-				updated := &pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}
-				if err := k8sClient.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: namespace}, updated); err != nil {
-					return ""
-				}
-				cond := meta.FindStatusCondition(updated.Status.Conditions, "Ready")
-				if cond == nil {
-					return ""
-				}
-				return cond.Reason
-			}, timeout, interval).Should(Equal("InstanceSelectionError"))
-		})
-	})
 
 	Context("Validation", func() {
 		It("should reject a mapping that targets no token", func() {

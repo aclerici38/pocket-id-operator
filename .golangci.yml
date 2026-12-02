@@ -1,11 +1,14 @@
 version: "2"
 run:
   allow-parallel-runners: true
+  build-tags:
+    - e2e
 linters:
   default: none
   enable:
     - dupl
     - errcheck
+    - errorlint
     - ginkgolinter
     - gocyclo
     - govet
@@ -13,8 +16,10 @@ linters:
     - lll
     - misspell
     - nakedret
+    - nolintlint
     - revive
     - staticcheck
+    - thelper
     - unconvert
     - unparam
     - unused
@@ -33,6 +38,9 @@ linters:
           - dupl
           - lll
         path: internal/*
+      - linters:
+          - lll
+        path: test/*
     paths:
       - third_party$
       - builtin$

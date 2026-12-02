@@ -95,7 +95,7 @@ var _ = Describe("Client ID Metadata Documents", Ordered, func() {
 		})
 
 		It("pushes the writable fields and leaves the metadata-owned ones alone", func() {
-			body := getOIDCClientFromPocketID(encodeCIMDClientID(cimdMetadataURL))
+			body := getOIDCClientFromPocketID(cimdPathID)
 
 			By("verifying the fields Pocket-ID persists for a CIMD client were applied")
 			Expect(body).To(ContainSubstring(`"notes":"managed by e2e"`))
@@ -114,9 +114,9 @@ var _ = Describe("Client ID Metadata Documents", Ordered, func() {
 		// fields Pocket-ID discards, so it would push, read back, and push again forever.
 		It("settles instead of drifting", func() {
 			By("recording the current state and letting several reconciles pass")
-			before := getOIDCClientFromPocketID(encodeCIMDClientID(cimdMetadataURL))
+			before := getOIDCClientFromPocketID(cimdPathID)
 			time.Sleep(settleWindow)
-			after := getOIDCClientFromPocketID(encodeCIMDClientID(cimdMetadataURL))
+			after := getOIDCClientFromPocketID(cimdPathID)
 
 			Expect(after).To(Equal(before), "a managed CIMD client must reach a stable state")
 			waitForReady("pocketidoidcclient", clientName, userNS)
@@ -149,7 +149,7 @@ var _ = Describe("Client ID Metadata Documents", Ordered, func() {
 			})
 
 			It("matches what Pocket-ID reports for the client", func() {
-				body := getFromPocketID("/api/admin/api-access/" + encodeCIMDClientID(cimdMetadataURL) + "/apis")
+				body := getFromPocketID("/api/admin/api-access/" + cimdPathID + "/apis")
 				Expect(body).To(ContainSubstring(apiResource))
 				Expect(body).To(ContainSubstring(`"cimdGrantedAccess":true`))
 			})
@@ -182,12 +182,10 @@ var _ = Describe("Client ID Metadata Documents", Ordered, func() {
 	})
 })
 
-// encodeCIMDClientID mirrors the operator's path-parameter encoding: a CIMD client ID is a
+// cimdPathID mirrors the operator's path-parameter encoding: a CIMD client ID is a
 // URL whose slashes cannot survive a path segment, so Pocket-ID accepts it base64url-encoded
 // behind a "~" and decodes it in middleware.
-func encodeCIMDClientID(id string) string {
-	return "~" + base64.RawURLEncoding.EncodeToString([]byte(id))
-}
+var cimdPathID = "~" + base64.RawURLEncoding.EncodeToString([]byte(cimdMetadataURL))
 
 // requireCIMDDocumentReachable fails fast, with a message that explains the fix, when the
 // metadata document is missing or self-inconsistent. It is fetched from the test binary

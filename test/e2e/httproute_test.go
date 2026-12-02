@@ -47,7 +47,7 @@ var _ = Describe("HTTPRoute", Serial, Ordered, func() {
 	}
 
 	operatorControllerPodName := func() string {
-		return getFieldBySelector("pod", namespace, "control-plane=controller-manager", ".metadata.name")
+		return getPodField(namespace, "control-plane=controller-manager", ".metadata.name")
 	}
 
 	installGatewayHTTPRouteCRD := func() {

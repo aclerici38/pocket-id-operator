@@ -28,6 +28,7 @@ import (
 
 // refreshAPI records the client IDs refreshed through it, answering every refresh with status.
 func refreshAPI(t *testing.T, status int) (*pocketid.Client, *[]string) {
+	t.Helper()
 	var calls []string
 	return fakeAPI(t, map[string]http.HandlerFunc{
 		"POST /api/admin/oidc/clients/{id}/refresh": func(w http.ResponseWriter, r *http.Request) {

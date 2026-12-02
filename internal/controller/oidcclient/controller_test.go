@@ -2442,6 +2442,7 @@ func TestAggregateAllowedUserGroupIDs_NilWhenNoRefs(t *testing.T) {
 
 // groupLookup serves groups that have no PocketIDUserGroup in this cluster.
 func groupLookup(t *testing.T, groups ...pid.UserGroupMinimalDto) *pocketid.Client {
+	t.Helper()
 	return fakeAPI(t, map[string]http.HandlerFunc{
 		"GET /api/admin/user-groups": func(w http.ResponseWriter, r *http.Request) {
 			var matches []pid.UserGroupMinimalDto
@@ -2753,6 +2754,7 @@ type fakeSCIMAPI struct {
 }
 
 func (f *fakeSCIMAPI) serve(t *testing.T) *pocketid.Client {
+	t.Helper()
 	return fakeAPI(t, map[string]http.HandlerFunc{
 		"GET /api/admin/oidc/clients/{id}/scim-service-provider": func(w http.ResponseWriter, r *http.Request) {
 			id, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(r.PathValue("id"), "~"))

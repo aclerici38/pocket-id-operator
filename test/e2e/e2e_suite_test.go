@@ -224,7 +224,7 @@ var _ = SynchronizedBeforeSuite(func() []byte {
 		g.Expect(output).To(Equal("True"))
 	}).Should(Succeed())
 
-	actualImage := getFieldBySelector("pod", instanceNS, "app.kubernetes.io/name=pocket-id", ".spec.containers[0].image")
+	actualImage := getPodField(instanceNS, "app.kubernetes.io/name=pocket-id", ".spec.containers[0].image")
 	By(fmt.Sprintf("pocket-id pod is running image: %s", actualImage))
 
 	setupDone = true

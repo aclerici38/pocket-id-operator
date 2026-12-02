@@ -15,8 +15,8 @@ import (
 
 // fakeAPI serves routes, keyed by method pattern such as "PATCH /api/admin/oidc/clients/{id}".
 // Anything else answers 404, as Pocket-ID does for a missing resource.
-func fakeAPI(t testing.TB, routes map[string]http.HandlerFunc) *pocketid.Client {
-	t.Helper()
+func fakeAPI(tb testing.TB, routes map[string]http.HandlerFunc) *pocketid.Client {
+	tb.Helper()
 	mux := http.NewServeMux()
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, handler)
@@ -26,7 +26,7 @@ func fakeAPI(t testing.TB, routes map[string]http.HandlerFunc) *pocketid.Client 
 			writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found", "error": "not found"})
 		})
 	}
-	return pocketidtest.NewClient(t, mux)
+	return pocketidtest.NewClient(tb, mux)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -51,10 +51,10 @@ func clientPath(id string) string {
 }
 
 // decodeBody decodes a request body into v, failing the test on error.
-func decodeBody(t testing.TB, r *http.Request, v any) {
-	t.Helper()
+func decodeBody(tb testing.TB, r *http.Request, v any) {
+	tb.Helper()
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
-		t.Errorf("decode %s %s body: %v", r.Method, r.URL.Path, err)
+		tb.Errorf("decode %s %s body: %v", r.Method, r.URL.Path, err)
 	}
 }
 
@@ -70,8 +70,9 @@ type fakeOIDCClient struct {
 	fail func(r *http.Request, body map[string]any) (status int, resp any)
 }
 
-func newFakeOIDCClient(t testing.TB, id, name string) *fakeOIDCClient {
-	return &fakeOIDCClient{t: t, client: pid.OIDCClientWithAllowedUserGroupsDto{ID: id, Name: name}}
+func newFakeOIDCClient(tb testing.TB, id, name string) *fakeOIDCClient {
+	tb.Helper()
+	return &fakeOIDCClient{t: tb, client: pid.OIDCClientWithAllowedUserGroupsDto{ID: id, Name: name}}
 }
 
 // routes serves the client's endpoints, for combining with others in fakeAPI.

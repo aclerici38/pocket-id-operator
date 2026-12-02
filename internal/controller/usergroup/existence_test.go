@@ -140,6 +140,7 @@ func (f *fakeGroups) handler() http.Handler {
 }
 
 func (f *fakeGroups) client(t *testing.T) *pocketid.Client {
+	t.Helper()
 	return pocketidtest.NewClient(t, f.handler())
 }
 

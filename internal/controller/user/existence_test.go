@@ -63,6 +63,7 @@ func (f *fakeUsers) find(id string) map[string]any {
 }
 
 func (f *fakeUsers) client(t *testing.T) *pocketid.Client {
+	t.Helper()
 	return pocketidtest.NewClient(t, f.handler())
 }
 
