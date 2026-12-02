@@ -31,6 +31,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -405,7 +406,7 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		var userRoute *gatewayv1.HTTPRoute
 
 		BeforeEach(func() {
-			instanceName = "test-unmanaged-route-" + time.Now().Format("150405")
+			instanceName = "test-unmanaged-route-" + utilrand.String(5)
 
 			// A user's own HTTPRoute, named like the operator's default
 			// (instance.Name) but NOT carrying the managed-by label.
@@ -820,8 +821,8 @@ var _ = Describe("PocketIDInstance Controller", func() {
 
 		BeforeEach(func() {
 			// Generate unique names to avoid conflicts
-			instanceName = "test-existing-pvc-instance-" + time.Now().Format("150405")
-			existingPVCName = "my-existing-pvc-" + time.Now().Format("150405")
+			instanceName = "test-existing-pvc-instance-" + utilrand.String(5)
+			existingPVCName = "my-existing-pvc-" + utilrand.String(5)
 
 			// Create an existing PVC
 			existingPVC = &corev1.PersistentVolumeClaim{
@@ -925,7 +926,7 @@ var _ = Describe("PocketIDInstance Controller", func() {
 
 		BeforeEach(func() {
 			// Use the same name as what the operator would generate by default
-			instanceName = "test-default-pvc-name-" + time.Now().Format("150405")
+			instanceName = "test-default-pvc-name-" + utilrand.String(5)
 			existingPVCName = instanceName + "-data"
 
 			// Create an existing PVC
@@ -1015,9 +1016,9 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		var existingPVC *corev1.PersistentVolumeClaim
 
 		BeforeEach(func() {
-			instanceName = "test-switch-pvc-" + time.Now().Format("150405")
+			instanceName = "test-switch-pvc-" + utilrand.String(5)
 			defaultPVCName = instanceName + "-data"
-			existingPVCName = "other-pvc-" + time.Now().Format("150405")
+			existingPVCName = "other-pvc-" + utilrand.String(5)
 
 			secret = &corev1.Secret{
 				ObjectMeta: metav1.ObjectMeta{
@@ -1122,7 +1123,7 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		var secret *corev1.Secret
 
 		BeforeEach(func() {
-			instanceName = "test-adopt-pvc-" + time.Now().Format("150405")
+			instanceName = "test-adopt-pvc-" + utilrand.String(5)
 			defaultPVCName = instanceName + "-data"
 
 			secret = &corev1.Secret{
