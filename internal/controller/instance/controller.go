@@ -364,6 +364,13 @@ func selectorLabels(instance *pocketidinternalv1alpha1.PocketIDInstance) map[str
 	return map[string]string{"app.kubernetes.io/name": appName, "app.kubernetes.io/instance": instance.Name}
 }
 
+// instanceLabels returns labels plus the managed-by and selector labels stamped on every object the instance owns.
+func instanceLabels(instance *pocketidinternalv1alpha1.PocketIDInstance, labels map[string]string) map[string]string {
+	merged := common.ManagedByLabels(labels)
+	maps.Copy(merged, selectorLabels(instance))
+	return merged
+}
+
 // specToApplyConfig converts a typed API object into its server-side-apply
 // configuration by round-tripping through JSON. The two share field json tags, so
 // this lets us build a merged spec as a regular typed struct and then hand it to
@@ -393,9 +400,7 @@ func (r *Reconciler) buildPodTemplate(instance *pocketidinternalv1alpha1.PocketI
 	}
 
 	// Use spec.labels/spec.annotations for single source of truth
-	pt.Labels = common.ManagedByLabels(instance.Spec.Labels)
-	pt.Labels["app.kubernetes.io/name"] = appName
-	pt.Labels["app.kubernetes.io/instance"] = instance.Name
+	pt.Labels = instanceLabels(instance, instance.Spec.Labels)
 	pt.Labels["app.kubernetes.io/managed-by"] = "pocket-id-operator"
 
 	pt.Annotations = make(map[string]string)
@@ -662,7 +667,7 @@ func (r *Reconciler) reconcileDeployment(ctx context.Context, instance *pocketid
 	}
 
 	deployment := appsv1apply.Deployment(instance.Name, instance.Namespace).
-		WithLabels(common.ManagedByLabels(instance.Spec.Labels)).
+		WithLabels(instanceLabels(instance, instance.Spec.Labels)).
 		WithAnnotations(instance.Spec.Annotations).
 		WithOwnerReferences(ownerRef).
 		WithSpec(appsv1apply.DeploymentSpec().
@@ -711,7 +716,7 @@ func (r *Reconciler) reconcileStatefulSet(ctx context.Context, instance *pocketi
 	}
 
 	sts := appsv1apply.StatefulSet(instance.Name, instance.Namespace).
-		WithLabels(common.ManagedByLabels(instance.Spec.Labels)).
+		WithLabels(instanceLabels(instance, instance.Spec.Labels)).
 		WithAnnotations(instance.Spec.Annotations).
 		WithOwnerReferences(ownerRef).
 		WithSpec(stsSpec)
@@ -731,7 +736,7 @@ func (r *Reconciler) reconcileService(ctx context.Context, instance *pocketidint
 	}
 
 	service := corev1apply.Service(instance.Name, instance.Namespace).
-		WithLabels(common.ManagedByLabels(instance.Spec.Labels)).
+		WithLabels(instanceLabels(instance, instance.Spec.Labels)).
 		WithAnnotations(instance.Spec.Annotations).
 		WithOwnerReferences(ownerRef).
 		WithSpec(specApply)
@@ -839,9 +844,7 @@ func (r *Reconciler) applyHTTPRoute(ctx context.Context, instance *pocketidinter
 		return err
 	}
 
-	labels := common.ManagedByLabels(instance.Spec.Route.Labels)
-	labels["app.kubernetes.io/name"] = appName
-	labels["app.kubernetes.io/instance"] = instance.Name
+	labels := instanceLabels(instance, instance.Spec.Route.Labels)
 
 	specApply, err := specToApplyConfig[gatewayv1apply.HTTPRouteSpecApplyConfiguration](buildHTTPRouteSpec(instance))
 	if err != nil {

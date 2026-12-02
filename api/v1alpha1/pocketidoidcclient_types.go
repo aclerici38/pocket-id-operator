@@ -55,8 +55,9 @@ type NamespacedUserGroupReference struct {
 // NamespacedOIDCClientReference references a PocketIDOIDCClient by name and namespace.
 type NamespacedOIDCClientReference struct {
 	// Name is the name of the PocketIDOIDCClient CR.
-	// +optional
-	Name string `json:"name,omitempty"`
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
 
 	// Namespace is the namespace of the PocketIDOIDCClient CR.
 	// Defaults to the referencing resource's namespace.
@@ -578,6 +579,9 @@ type PocketIDOIDCClientStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=oidcclient
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // PocketIDOIDCClient is the Schema for the pocketidoidcclients API
 type PocketIDOIDCClient struct {

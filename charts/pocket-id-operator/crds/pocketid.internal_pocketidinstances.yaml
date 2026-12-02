@@ -16,7 +16,17 @@ spec:
     singular: pocketidinstance
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: PocketIDInstance is the Schema for the pocketidinstances API.
@@ -426,6 +436,9 @@ spec:
                         x-kubernetes-map-type: atomic
                     type: object
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of value or valueFrom
+                  rule: '!(has(self.value) && has(self.valueFrom))'
               deploymentType:
                 default: Deployment
                 description: 'Kind of workload to create: Deployment or StatefulSet.
@@ -620,6 +633,9 @@ spec:
                         x-kubernetes-map-type: atomic
                     type: object
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of value or valueFrom
+                  rule: '!(has(self.value) && has(self.valueFrom))'
               env:
                 description: Additional environment variables to set. Uses Kubernetes
                   env var syntax (secretKeyRef, configMapKeyRef, etc.).
@@ -857,6 +873,9 @@ spec:
                             type: object
                             x-kubernetes-map-type: atomic
                         type: object
+                        x-kubernetes-validations:
+                        - message: set at most one of value or valueFrom
+                          rule: '!(has(self.value) && has(self.valueFrom))'
                       clientSecretRef:
                         description: ClientSecretRef references a Secret key holding
                           the client's secret.
@@ -1053,6 +1072,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                   hostJWTFile:
                     description: |-
                       Path of a token file the runtime accepts, e.g. a projected service account token mounted through podTemplate and persistence.extraVolumeMounts.
@@ -1198,6 +1220,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                 required:
                 - addresses
                 type: object
@@ -1349,6 +1374,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                   maxmindLicenseKey:
                     description: |-
                       MaxMind license key.
@@ -1489,6 +1517,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                 type: object
               image:
                 description: Container image to run. When unset, the operator uses
@@ -1727,6 +1758,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                   skipCertVerify:
                     description: |-
                       Skip LDAP certificate verification.
@@ -2990,6 +3024,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                   bucket:
                     description: |-
                       S3 bucket name.
@@ -3155,6 +3192,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                 required:
                 - accessKeyId
                 - bucket
@@ -3319,6 +3359,9 @@ spec:
                             x-kubernetes-map-type: atomic
                         type: object
                     type: object
+                    x-kubernetes-validations:
+                    - message: set at most one of value or valueFrom
+                      rule: '!(has(self.value) && has(self.valueFrom))'
                   port:
                     description: |-
                       SMTP server port.

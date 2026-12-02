@@ -16,7 +16,17 @@ spec:
     singular: pocketidapi
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: PocketIDAPI is the Schema for the pocketidapis API
@@ -97,8 +107,8 @@ spec:
               name:
                 description: Name of the API to create in Pocket ID. If omitted, defaults
                   to metadata.name of the API resource.
-                maxLength: 255
-                minLength: 2
+                maxLength: 50
+                minLength: 1
                 type: string
               permissions:
                 description: Permissions are the scoped permissions offered by this
@@ -114,19 +124,19 @@ spec:
                     description:
                       description: Description optionally explains what the permission
                         grants.
-                      maxLength: 500
+                      maxLength: 200
                       type: string
                     key:
                       description: |-
                         Key is the permission identifier requested as a token scope, e.g. "read:orders".
                         It must be a valid RFC 6749 scope token: printable ASCII with no space, double quote, or backslash. Reserved OIDC scope/claim names are rejected.
-                      maxLength: 255
+                      maxLength: 128
                       minLength: 1
                       pattern: ^[\x21\x23-\x5B\x5D-\x7E]+$
                       type: string
                     name:
                       description: Name is a human-friendly label for the permission.
-                      maxLength: 255
+                      maxLength: 50
                       minLength: 1
                       type: string
                   required:
@@ -142,7 +152,7 @@ spec:
                 description: Resource is the audience identifier for tokens issued
                   against this API (typically a URI). It is the permanent identifier
                   used to adopt an existing API and is immutable once set.
-                maxLength: 255
+                maxLength: 350
                 minLength: 1
                 type: string
             required:

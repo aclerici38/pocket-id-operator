@@ -256,9 +256,6 @@ func (r *Reconciler) resolveUsers(ctx context.Context, userGroup *pocketidintern
 
 	// Lookup usernames in the instance
 	for _, username := range users.Usernames {
-		if username == "" {
-			return nil, fmt.Errorf("username cannot be empty")
-		}
 		userID, err := r.resolveUsername(ctx, apiClient, username)
 		if err != nil {
 			return nil, fmt.Errorf("resolve username %q: %w", username, err)
@@ -269,9 +266,6 @@ func (r *Reconciler) resolveUsers(ctx context.Context, userGroup *pocketidintern
 
 	// Add userIds directly
 	for _, userID := range users.UserIDs {
-		if userID == "" {
-			return nil, fmt.Errorf("userId cannot be empty")
-		}
 		userIDSet[userID] = struct{}{}
 	}
 

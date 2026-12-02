@@ -49,6 +49,7 @@
               },
               "expiresAt": {
                 "description": "ExpiresAt is the expiration time in RFC3339 format (e.g., \"2030-01-01T00:00:00Z\").\nDefaults to 1 year in the future.",
+                "format": "date-time",
                 "type": [
                   "string",
                   "null"
@@ -177,6 +178,12 @@
           "type": [
             "object",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "set at most one of value or valueFrom",
+              "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+            }
           ]
         },
         "email": {
@@ -227,6 +234,12 @@
           "type": [
             "object",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "set at most one of value or valueFrom",
+              "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+            }
           ]
         },
         "firstName": {
@@ -277,6 +290,12 @@
           "type": [
             "object",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "set at most one of value or valueFrom",
+              "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+            }
           ]
         },
         "instanceSelector": {
@@ -386,6 +405,12 @@
           "type": [
             "object",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "set at most one of value or valueFrom",
+              "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+            }
           ]
         },
         "locale": {
@@ -470,6 +495,12 @@
           "type": [
             "object",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "set at most one of value or valueFrom",
+              "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+            }
           ]
         }
       },

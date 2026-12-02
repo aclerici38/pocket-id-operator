@@ -34,6 +34,10 @@ PocketIDUserSpec defines the desired state of PocketIDUser.
 
 StringValue represents a value that can be either a plain string or from a secret.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -44,6 +48,10 @@ StringValue represents a value that can be either a plain string or from a secre
 <sup>[↩ PocketIDUser.spec](#pocketiduserspec)</sup>
 
 StringValue represents a value that can be either a plain string or from a secret.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -56,6 +64,10 @@ StringValue represents a value that can be either a plain string or from a secre
 
 StringValue represents a value that can be either a plain string or from a secret.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -67,6 +79,10 @@ StringValue represents a value that can be either a plain string or from a secre
 
 StringValue represents a value that can be either a plain string or from a secret.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -77,6 +93,10 @@ StringValue represents a value that can be either a plain string or from a secre
 <sup>[↩ PocketIDUser.spec](#pocketiduserspec)</sup>
 
 StringValue represents a value that can be either a plain string or from a secret.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -92,7 +112,7 @@ APIKeySpec defines the desired state of an API key.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `name` | string | yes |  | Name of the API key (3-50 characters).<br />_MaxLength: 50_<br />_MinLength: 3_ |
-| `expiresAt` | string |  |  | ExpiresAt is the expiration time in RFC3339 format (e.g., "2030-01-01T00:00:00Z").<br />Defaults to 1 year in the future. |
+| `expiresAt` | string |  |  | ExpiresAt is the expiration time in RFC3339 format (e.g., "2030-01-01T00:00:00Z").<br />Defaults to 1 year in the future.<br />_Format: date-time_ |
 | `description` | string |  | `Created by pocket-id-operator` | Description of the API key. |
 | `scopes` | string array | yes |  | Scopes granted to the API key, e.g. "account:read". Must be scopes the user holds.<br />_MinItems: 1_<br />_items:XValidation: \{self != 'admin-access:write' admin-access:write requires a passkey; create this key in the Pocket ID UI    <nil>\}_ |
 

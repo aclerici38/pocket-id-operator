@@ -25,17 +25,17 @@ type APIPermission struct {
 	// Key is the permission identifier requested as a token scope, e.g. "read:orders".
 	// It must be a valid RFC 6749 scope token: printable ASCII with no space, double quote, or backslash. Reserved OIDC scope/claim names are rejected.
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=255
+	// +kubebuilder:validation:MaxLength=128
 	// +kubebuilder:validation:Pattern=`^[\x21\x23-\x5B\x5D-\x7E]+$`
 	Key string `json:"key"`
 
 	// Name is a human-friendly label for the permission.
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=255
+	// +kubebuilder:validation:MaxLength=50
 	Name string `json:"name"`
 
 	// Description optionally explains what the permission grants.
-	// +kubebuilder:validation:MaxLength=500
+	// +kubebuilder:validation:MaxLength=200
 	// +optional
 	Description string `json:"description,omitempty"`
 
@@ -54,14 +54,14 @@ type PocketIDAPISpec struct {
 	InstanceSelector *metav1.LabelSelector `json:"instanceSelector,omitempty"`
 
 	// Name of the API to create in Pocket ID. If omitted, defaults to metadata.name of the API resource.
-	// +kubebuilder:validation:MinLength=2
-	// +kubebuilder:validation:MaxLength=255
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=50
 	// +optional
 	Name string `json:"name,omitempty"`
 
 	// Resource is the audience identifier for tokens issued against this API (typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=255
+	// +kubebuilder:validation:MaxLength=350
 	Resource string `json:"resource"`
 
 	// Permissions are the scoped permissions offered by this API.
@@ -133,6 +133,9 @@ type PocketIDAPIStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=pidapi
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // PocketIDAPI is the Schema for the pocketidapis API
 type PocketIDAPI struct {

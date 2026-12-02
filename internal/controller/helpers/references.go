@@ -31,10 +31,6 @@ func ResolveUserReferences(
 	userIDs := make([]string, 0, len(refs))
 
 	for _, ref := range refs {
-		if ref.Name == "" {
-			return nil, fmt.Errorf("user reference contains an empty name")
-		}
-
 		user := &pocketidv1alpha1.PocketIDUser{}
 		if err := c.Get(ctx, common.RefKey(ref.Namespace, ref.Name, defaultNamespace), user); err != nil {
 			return nil, fmt.Errorf("get user %s: %w", ref.Name, err)
@@ -64,10 +60,6 @@ func ResolveOIDCClientReferences(
 	clientIDs := make([]string, 0, len(refs))
 
 	for _, ref := range refs {
-		if ref.Name == "" {
-			return nil, fmt.Errorf("OIDC client reference contains an empty name")
-		}
-
 		oidcClient := &pocketidv1alpha1.PocketIDOIDCClient{}
 		if err := c.Get(ctx, common.RefKey(ref.Namespace, ref.Name, defaultNamespace), oidcClient); err != nil {
 			return nil, fmt.Errorf("get OIDC client %s: %w", ref.Name, err)

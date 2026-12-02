@@ -27,6 +27,7 @@ import (
 )
 
 // SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+// +kubebuilder:validation:XValidation:rule="!(has(self.value) && has(self.valueFrom))",message="set at most one of value or valueFrom"
 type SensitiveValue struct {
 	// Plain text value.
 	// +optional
@@ -893,6 +894,9 @@ type PocketIDInstanceStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=pidinstance
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // PocketIDInstance is the Schema for the pocketidinstances API.
 type PocketIDInstance struct {

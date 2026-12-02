@@ -22,6 +22,7 @@ import (
 )
 
 // StringValue represents a value that can be either a plain string or from a secret.
+// +kubebuilder:validation:XValidation:rule="!(has(self.value) && has(self.valueFrom))",message="set at most one of value or valueFrom"
 type StringValue struct {
 	// Plain text value.
 	// +optional
@@ -42,6 +43,7 @@ type APIKeySpec struct {
 
 	// ExpiresAt is the expiration time in RFC3339 format (e.g., "2030-01-01T00:00:00Z").
 	// Defaults to 1 year in the future.
+	// +kubebuilder:validation:Format=date-time
 	// +optional
 	ExpiresAt string `json:"expiresAt,omitempty"`
 
@@ -207,6 +209,9 @@ type PocketIDUserStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=piduser
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // PocketIDUser is the Schema for the pocketidusers API.
 type PocketIDUser struct {

@@ -38,8 +38,8 @@ UserGroupUsers is the full member list of a user group.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | [`userRefs`](#pocketidusergroupspecusersuserrefs) | []object |  |  | UserRefs are PocketIDUser custom resources to add to this group. Each must be Ready. |
-| `usernames` | string array |  |  | Usernames are existing Pocket-ID users to add to this group, for users not managed by a PocketIDUser. Each must exist in Pocket-ID. |
-| `userIDs` | string array |  |  | UserIDs are Pocket-ID user IDs to add to this group, for users not managed by a PocketIDUser. |
+| `usernames` | string array |  |  | Usernames are existing Pocket-ID users to add to this group, for users not managed by a PocketIDUser. Each must exist in Pocket-ID.<br />_items:MinLength: 1_ |
+| `userIDs` | string array |  |  | UserIDs are Pocket-ID user IDs to add to this group, for users not managed by a PocketIDUser.<br />_items:MinLength: 1_ |
 
 ## `PocketIDUserGroup.spec.users.userRefs[]`
 
@@ -49,7 +49,7 @@ NamespacedUserReference references a PocketIDUser by name and namespace.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `name` | string |  |  | Name is the name of the PocketIDUser CR. |
+| `name` | string | yes |  | Name is the name of the PocketIDUser CR.<br />_MinLength: 1_ |
 | `namespace` | string |  |  | Namespace is the namespace of the PocketIDUser CR. Defaults to the referencing resource's namespace. |
 
 ## `PocketIDUserGroup.spec.allowedOIDCClients[]`
@@ -60,7 +60,7 @@ NamespacedOIDCClientReference references a PocketIDOIDCClient by name and namesp
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `name` | string |  |  | Name is the name of the PocketIDOIDCClient CR. |
+| `name` | string | yes |  | Name is the name of the PocketIDOIDCClient CR.<br />_MinLength: 1_ |
 | `namespace` | string |  |  | Namespace is the namespace of the PocketIDOIDCClient CR.<br />Defaults to the referencing resource's namespace. |
 
 ## `PocketIDUserGroup.status`
