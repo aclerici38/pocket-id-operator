@@ -16,7 +16,17 @@ spec:
     singular: pocketiduser
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: PocketIDUser is the Schema for the pocketidusers API.
@@ -58,6 +68,7 @@ spec:
                       description: |-
                         ExpiresAt is the expiration time in RFC3339 format (e.g., "2030-01-01T00:00:00Z").
                         Defaults to 1 year in the future.
+                      format: date-time
                       type: string
                     name:
                       description: Name of the API key (3-50 characters).
@@ -142,6 +153,9 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of value or valueFrom
+                  rule: '!(has(self.value) && has(self.valueFrom))'
               email:
                 description: |-
                   Email of the user. Can be a plain value or reference a secret.
@@ -175,6 +189,9 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of value or valueFrom
+                  rule: '!(has(self.value) && has(self.valueFrom))'
               firstName:
                 description: First name of the user. Defaults to the username. Can
                   be a plain value or reference a secret.
@@ -207,6 +224,9 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of value or valueFrom
+                  rule: '!(has(self.value) && has(self.valueFrom))'
               instanceSelector:
                 description: |-
                   InstanceSelector selects the PocketIDInstance to reconcile against.
@@ -287,6 +307,9 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of value or valueFrom
+                  rule: '!(has(self.value) && has(self.valueFrom))'
               locale:
                 description: Locale is the user's preferred locale (e.g., "en", "de",
                   "fr").
@@ -345,6 +368,9 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+                x-kubernetes-validations:
+                - message: set at most one of value or valueFrom
+                  rule: '!(has(self.value) && has(self.valueFrom))'
             type: object
             x-kubernetes-validations:
             - message: userID is immutable

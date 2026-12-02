@@ -16,7 +16,17 @@ spec:
     singular: pocketidusergroup
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: PocketIDUserGroup is the Schema for the pocketidusergroups API.
@@ -52,12 +62,15 @@ spec:
                   properties:
                     name:
                       description: Name is the name of the PocketIDOIDCClient CR.
+                      minLength: 1
                       type: string
                     namespace:
                       description: |-
                         Namespace is the namespace of the PocketIDOIDCClient CR.
                         Defaults to the referencing resource's namespace.
                       type: string
+                  required:
+                  - name
                   type: object
                 type: array
               customClaims:
@@ -154,6 +167,7 @@ spec:
                     description: UserIDs are Pocket-ID user IDs to add to this group,
                       for users not managed by a PocketIDUser.
                     items:
+                      minLength: 1
                       type: string
                     type: array
                   userRefs:
@@ -165,11 +179,14 @@ spec:
                       properties:
                         name:
                           description: Name is the name of the PocketIDUser CR.
+                          minLength: 1
                           type: string
                         namespace:
                           description: Namespace is the namespace of the PocketIDUser
                             CR. Defaults to the referencing resource's namespace.
                           type: string
+                      required:
+                      - name
                       type: object
                     type: array
                   usernames:
@@ -177,6 +194,7 @@ spec:
                       this group, for users not managed by a PocketIDUser. Each must
                       exist in Pocket-ID.
                     items:
+                      minLength: 1
                       type: string
                     type: array
                 type: object

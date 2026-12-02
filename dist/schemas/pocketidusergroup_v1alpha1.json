@@ -33,10 +33,8 @@
             "properties": {
               "name": {
                 "description": "Name is the name of the PocketIDOIDCClient CR.",
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "minLength": 1,
+                "type": "string"
               },
               "namespace": {
                 "description": "Namespace is the namespace of the PocketIDOIDCClient CR.\nDefaults to the referencing resource's namespace.",
@@ -46,6 +44,9 @@
                 ]
               }
             },
+            "required": [
+              "name"
+            ],
             "type": "object"
           },
           "type": [
@@ -175,6 +176,7 @@
             "userIDs": {
               "description": "UserIDs are Pocket-ID user IDs to add to this group, for users not managed by a PocketIDUser.",
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "type": [
@@ -190,10 +192,8 @@
                 "properties": {
                   "name": {
                     "description": "Name is the name of the PocketIDUser CR.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                    "minLength": 1,
+                    "type": "string"
                   },
                   "namespace": {
                     "description": "Namespace is the namespace of the PocketIDUser CR. Defaults to the referencing resource's namespace.",
@@ -203,6 +203,9 @@
                     ]
                   }
                 },
+                "required": [
+                  "name"
+                ],
                 "type": "object"
               },
               "type": [
@@ -213,6 +216,7 @@
             "usernames": {
               "description": "Usernames are existing Pocket-ID users to add to this group, for users not managed by a PocketIDUser. Each must exist in Pocket-ID.",
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "type": [

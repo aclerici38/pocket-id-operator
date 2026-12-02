@@ -627,6 +627,12 @@
                     "type": [
                       "object",
                       "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "set at most one of value or valueFrom",
+                        "rule": "!(has(self.value) && has(self.valueFrom))"
+                      }
                     ]
                   },
                   "deploymentType": {
@@ -900,6 +906,12 @@
                     "type": [
                       "object",
                       "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "set at most one of value or valueFrom",
+                        "rule": "!(has(self.value) && has(self.valueFrom))"
+                      }
                     ]
                   },
                   "env": {
@@ -1202,7 +1214,13 @@
                                 "x-kubernetes-map-type": "atomic"
                               }
                             },
-                            "type": "object"
+                            "type": "object",
+                            "x-kubernetes-validations": [
+                              {
+                                "message": "set at most one of value or valueFrom",
+                                "rule": "!(has(self.value) && has(self.valueFrom))"
+                              }
+                            ]
                           },
                           "clientSecretRef": {
                             "additionalProperties": false,
@@ -1475,6 +1493,12 @@
                         "type": [
                           "object",
                           "null"
+                        ],
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
                         ]
                       },
                       "hostJWTFile": {
@@ -1677,6 +1701,12 @@
                         "type": [
                           "object",
                           "null"
+                        ],
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
                         ]
                       }
                     },
@@ -1892,6 +1922,12 @@
                         "type": [
                           "object",
                           "null"
+                        ],
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
                         ]
                       },
                       "maxmindLicenseKey": {
@@ -2087,6 +2123,12 @@
                         "type": [
                           "object",
                           "null"
+                        ],
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
                         ]
                       }
                     },
@@ -2422,7 +2464,13 @@
                             ]
                           }
                         },
-                        "type": "object"
+                        "type": "object",
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
+                        ]
                       },
                       "skipCertVerify": {
                         "description": "Skip LDAP certificate verification.\nSets LDAP_SKIP_CERT_VERIFY. See https://pocket-id.org/docs/configuration/environment-variables.",
@@ -3936,7 +3984,13 @@
                             ]
                           }
                         },
-                        "type": "object"
+                        "type": "object",
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
+                        ]
                       },
                       "bucket": {
                         "description": "S3 bucket name.\nSets S3_BUCKET. See https://pocket-id.org/docs/configuration/environment-variables.",
@@ -4157,7 +4211,13 @@
                             ]
                           }
                         },
-                        "type": "object"
+                        "type": "object",
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -4380,6 +4440,12 @@
                         "type": [
                           "object",
                           "null"
+                        ],
+                        "x-kubernetes-validations": [
+                          {
+                            "message": "set at most one of value or valueFrom",
+                            "rule": "!(has(self.value) && has(self.valueFrom))"
+                          }
                         ]
                       },
                       "port": {
@@ -5010,6 +5076,7 @@
                         },
                         "expiresAt": {
                           "description": "ExpiresAt is the expiration time in RFC3339 format (e.g., \"2030-01-01T00:00:00Z\").\nDefaults to 1 year in the future.",
+                          "format": "date-time",
                           "type": [
                             "string",
                             "null"
@@ -5138,6 +5205,12 @@
                     "type": [
                       "object",
                       "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "set at most one of value or valueFrom",
+                        "rule": "!(has(self.value) && has(self.valueFrom))"
+                      }
                     ]
                   },
                   "email": {
@@ -5188,6 +5261,12 @@
                     "type": [
                       "object",
                       "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "set at most one of value or valueFrom",
+                        "rule": "!(has(self.value) && has(self.valueFrom))"
+                      }
                     ]
                   },
                   "firstName": {
@@ -5238,6 +5317,12 @@
                     "type": [
                       "object",
                       "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "set at most one of value or valueFrom",
+                        "rule": "!(has(self.value) && has(self.valueFrom))"
+                      }
                     ]
                   },
                   "instanceSelector": {
@@ -5347,6 +5432,12 @@
                     "type": [
                       "object",
                       "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "set at most one of value or valueFrom",
+                        "rule": "!(has(self.value) && has(self.valueFrom))"
+                      }
                     ]
                   },
                   "locale": {
@@ -5431,6 +5522,12 @@
                     "type": [
                       "object",
                       "null"
+                    ],
+                    "x-kubernetes-validations": [
+                      {
+                        "message": "set at most one of value or valueFrom",
+                        "rule": "!(has(self.value) && has(self.valueFrom))"
+                      }
                     ]
                   }
                 },
@@ -5489,10 +5586,8 @@
                       "properties": {
                         "name": {
                           "description": "Name is the name of the PocketIDOIDCClient CR.",
-                          "type": [
-                            "string",
-                            "null"
-                          ]
+                          "minLength": 1,
+                          "type": "string"
                         },
                         "namespace": {
                           "description": "Namespace is the namespace of the PocketIDOIDCClient CR.\nDefaults to the referencing resource's namespace.",
@@ -5502,6 +5597,9 @@
                           ]
                         }
                       },
+                      "required": [
+                        "name"
+                      ],
                       "type": "object"
                     },
                     "type": [
@@ -5631,6 +5729,7 @@
                       "userIDs": {
                         "description": "UserIDs are Pocket-ID user IDs to add to this group, for users not managed by a PocketIDUser.",
                         "items": {
+                          "minLength": 1,
                           "type": "string"
                         },
                         "type": [
@@ -5646,10 +5745,8 @@
                           "properties": {
                             "name": {
                               "description": "Name is the name of the PocketIDUser CR.",
-                              "type": [
-                                "string",
-                                "null"
-                              ]
+                              "minLength": 1,
+                              "type": "string"
                             },
                             "namespace": {
                               "description": "Namespace is the namespace of the PocketIDUser CR. Defaults to the referencing resource's namespace.",
@@ -5659,6 +5756,9 @@
                               ]
                             }
                           },
+                          "required": [
+                            "name"
+                          ],
                           "type": "object"
                         },
                         "type": [
@@ -5669,6 +5769,7 @@
                       "usernames": {
                         "description": "Usernames are existing Pocket-ID users to add to this group, for users not managed by a PocketIDUser. Each must exist in Pocket-ID.",
                         "items": {
+                          "minLength": 1,
                           "type": "string"
                         },
                         "type": [
@@ -6799,8 +6900,8 @@
                   },
                   "name": {
                     "description": "Name of the API to create in Pocket ID. If omitted, defaults to metadata.name of the API resource.",
-                    "maxLength": 255,
-                    "minLength": 2,
+                    "maxLength": 50,
+                    "minLength": 1,
                     "type": [
                       "string",
                       "null"
@@ -6821,7 +6922,7 @@
                         },
                         "description": {
                           "description": "Description optionally explains what the permission grants.",
-                          "maxLength": 500,
+                          "maxLength": 200,
                           "type": [
                             "string",
                             "null"
@@ -6829,14 +6930,14 @@
                         },
                         "key": {
                           "description": "Key is the permission identifier requested as a token scope, e.g. \"read:orders\".\nIt must be a valid RFC 6749 scope token: printable ASCII with no space, double quote, or backslash. Reserved OIDC scope/claim names are rejected.",
-                          "maxLength": 255,
+                          "maxLength": 128,
                           "minLength": 1,
                           "pattern": "^[\\x21\\x23-\\x5B\\x5D-\\x7E]+$",
                           "type": "string"
                         },
                         "name": {
                           "description": "Name is a human-friendly label for the permission.",
-                          "maxLength": 255,
+                          "maxLength": 50,
                           "minLength": 1,
                           "type": "string"
                         }
@@ -6859,7 +6960,7 @@
                   },
                   "resource": {
                     "description": "Resource is the audience identifier for tokens issued against this API (typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.",
-                    "maxLength": 255,
+                    "maxLength": 350,
                     "minLength": 1,
                     "type": "string"
                   }

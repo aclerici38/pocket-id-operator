@@ -522,6 +522,12 @@
           "type": [
             "object",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "set at most one of value or valueFrom",
+              "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+            }
           ]
         },
         "deploymentType": {
@@ -795,6 +801,12 @@
           "type": [
             "object",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "set at most one of value or valueFrom",
+              "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+            }
           ]
         },
         "env": {
@@ -1097,7 +1109,13 @@
                       "x-kubernetes-map-type": "atomic"
                     }
                   },
-                  "type": "object"
+                  "type": "object",
+                  "x-kubernetes-validations": [
+                    {
+                      "message": "set at most one of value or valueFrom",
+                      "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                    }
+                  ]
                 },
                 "clientSecretRef": {
                   "additionalProperties": false,
@@ -1370,6 +1388,12 @@
               "type": [
                 "object",
                 "null"
+              ],
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
               ]
             },
             "hostJWTFile": {
@@ -1572,6 +1596,12 @@
               "type": [
                 "object",
                 "null"
+              ],
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
               ]
             }
           },
@@ -1787,6 +1817,12 @@
               "type": [
                 "object",
                 "null"
+              ],
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
               ]
             },
             "maxmindLicenseKey": {
@@ -1982,6 +2018,12 @@
               "type": [
                 "object",
                 "null"
+              ],
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
               ]
             }
           },
@@ -2317,7 +2359,13 @@
                   ]
                 }
               },
-              "type": "object"
+              "type": "object",
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
+              ]
             },
             "skipCertVerify": {
               "description": "Skip LDAP certificate verification.\nSets LDAP_SKIP_CERT_VERIFY. See https://pocket-id.org/docs/configuration/environment-variables.",
@@ -3831,7 +3879,13 @@
                   ]
                 }
               },
-              "type": "object"
+              "type": "object",
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
+              ]
             },
             "bucket": {
               "description": "S3 bucket name.\nSets S3_BUCKET. See https://pocket-id.org/docs/configuration/environment-variables.",
@@ -4052,7 +4106,13 @@
                   ]
                 }
               },
-              "type": "object"
+              "type": "object",
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
+              ]
             }
           },
           "required": [
@@ -4275,6 +4335,12 @@
               "type": [
                 "object",
                 "null"
+              ],
+              "x-kubernetes-validations": [
+                {
+                  "message": "set at most one of value or valueFrom",
+                  "rule": "!(has(self.value) \u0026\u0026 has(self.valueFrom))"
+                }
               ]
             },
             "port": {

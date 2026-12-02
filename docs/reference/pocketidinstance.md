@@ -88,6 +88,10 @@ FrancisConfig connects Pocket-ID to a standalone Francis actor runtime. Set one 
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -99,6 +103,10 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -109,6 +117,10 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 <sup>[↩ PocketIDInstance.spec](#pocketidinstancespec)</sup>
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -149,6 +161,10 @@ ExternalClientCredentials authenticates the operator as an OIDC client with the 
 
 StringValue represents a value that can be either a plain string or from a secret.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -159,6 +175,10 @@ StringValue represents a value that can be either a plain string or from a secre
 <sup>[↩ PocketIDInstance.spec](#pocketidinstancespec)</sup>
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -262,6 +282,10 @@ S3Config configures S3 as the file backend. When present, the operator sets FILE
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -272,6 +296,10 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 <sup>[↩ PocketIDInstance.spec.s3](#pocketidinstancespecs3)</sup>
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -299,6 +327,10 @@ SMTPConfig configures SMTP email transport.
 <sup>[↩ PocketIDInstance.spec.smtp](#pocketidinstancespecsmtp)</sup>
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -344,6 +376,10 @@ LDAPConfig configures LDAP authentication. When present, the operator sets LDAP_
 <sup>[↩ PocketIDInstance.spec.ldap](#pocketidinstancespecldap)</sup>
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -465,6 +501,10 @@ GeoIPConfig configures GeoIP/MaxMind integration for audit log geolocation.
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
 
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
@@ -475,6 +515,10 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 <sup>[↩ PocketIDInstance.spec.geoip](#pocketidinstancespecgeoip)</sup>
 
 SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

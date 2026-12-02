@@ -34,8 +34,9 @@ type CustomClaim struct {
 // NamespacedUserReference references a PocketIDUser by name and namespace.
 type NamespacedUserReference struct {
 	// Name is the name of the PocketIDUser CR.
-	// +optional
-	Name string `json:"name,omitempty"`
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
 
 	// Namespace is the namespace of the PocketIDUser CR. Defaults to the referencing resource's namespace.
 	// +optional
@@ -49,10 +50,12 @@ type UserGroupUsers struct {
 	UserRefs []NamespacedUserReference `json:"userRefs,omitempty"`
 
 	// Usernames are existing Pocket-ID users to add to this group, for users not managed by a PocketIDUser. Each must exist in Pocket-ID.
+	// +kubebuilder:validation:items:MinLength=1
 	// +optional
 	Usernames []string `json:"usernames,omitempty"`
 
 	// UserIDs are Pocket-ID user IDs to add to this group, for users not managed by a PocketIDUser.
+	// +kubebuilder:validation:items:MinLength=1
 	// +optional
 	UserIDs []string `json:"userIDs,omitempty"`
 }
@@ -140,6 +143,9 @@ type PocketIDUserGroupStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=usergroup
+// +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`
+// +kubebuilder:printcolumn:name="Reason",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].reason`
+// +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // PocketIDUserGroup is the Schema for the pocketidusergroups API.
 type PocketIDUserGroup struct {
