@@ -40,6 +40,7 @@ PocketIDAPIStatus defines the observed state of PocketIDAPI.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `instanceUID` | string |  |  | InstanceUID identifies the PocketIDInstance that owns the remote identity. |
 | `apiID` | string |  |  | APIID is the ID assigned by Pocket-ID. |
 | `name` | string |  |  | Name is the resolved name from Pocket-ID. |
 | `resource` | string |  |  | Resource is the resolved audience identifier from Pocket-ID. |

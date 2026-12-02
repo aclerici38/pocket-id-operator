@@ -101,6 +101,10 @@ type PocketIDUserGroupSpec struct {
 
 // PocketIDUserGroupStatus defines the observed state of PocketIDUserGroup.
 type PocketIDUserGroupStatus struct {
+	// InstanceUID identifies the PocketIDInstance that owns the remote identity.
+	// +optional
+	InstanceUID string `json:"instanceUID,omitempty"`
+
 	// GroupID is the ID assigned by Pocket-ID.
 	// +optional
 	GroupID string `json:"groupID,omitempty"`

@@ -86,7 +86,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if !r.ValidateInstanceReady(ctx, api, instance) {
+	if !r.ValidateInstanceReady(ctx, api, instance, &api.Status.InstanceUID) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -265,7 +265,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv
 		ctx,
 		api,
 		api.Status.APIID,
-		api.Spec.InstanceSelector,
+		api.Spec.InstanceSelector, &api.Status.InstanceUID,
 		[]string{APIFinalizer, legacyOIDCClientRefFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			if err := pid.Check(apiClient.DeleteAPI(ctx, id)); err != nil {

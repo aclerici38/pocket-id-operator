@@ -92,7 +92,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 
 	// Validate instance is ready using base reconciler
-	if !r.ValidateInstanceReady(ctx, userGroup, instance) {
+	if !r.ValidateInstanceReady(ctx, userGroup, instance, &userGroup.Status.InstanceUID) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -341,7 +341,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 		ctx,
 		userGroup,
 		userGroup.Status.GroupID,
-		userGroup.Spec.InstanceSelector,
+		userGroup.Spec.InstanceSelector, &userGroup.Status.InstanceUID,
 		[]string{UserGroupFinalizer, legacyOIDCClientRefFinalizer},
 		func(ctx context.Context, client *pocketid.Client, id string) error {
 			if err := pid.Check(client.DeleteUserGroup(ctx, id)); err != nil {

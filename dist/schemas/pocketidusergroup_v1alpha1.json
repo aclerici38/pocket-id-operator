@@ -363,6 +363,13 @@
             "null"
           ]
         },
+        "instanceUID": {
+          "description": "InstanceUID identifies the PocketIDInstance that owns the remote identity.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "ldapID": {
           "description": "LdapID is the LDAP identifier if the group is synced from LDAP.",
           "type": [

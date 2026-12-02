@@ -96,7 +96,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if !r.ValidateInstanceReady(ctx, policy, instance) {
+	if !r.ValidateInstanceReady(ctx, policy, instance, &policy.Status.InstanceUID) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -282,7 +282,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidintern
 		ctx,
 		policy,
 		policy.Status.PolicyID,
-		policy.Spec.InstanceSelector,
+		policy.Spec.InstanceSelector, &policy.Status.InstanceUID,
 		[]string{ClaimMappingPolicyFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			if err := pid.Check(apiClient.DeleteOIDCClaimMappingPolicy(ctx, id)); err != nil {

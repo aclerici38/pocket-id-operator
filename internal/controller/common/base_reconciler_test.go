@@ -72,7 +72,7 @@ func TestReconcileDeleteWithPocketID_TolerantOfMissingResource(t *testing.T) {
 	notFound := &pocketid.APIError{StatusCode: http.StatusNotFound}
 	called := false
 	result, err := reconciler.ReconcileDeleteWithPocketID(
-		context.Background(), group, group.Status.GroupID, nil, []string{testFinalizer},
+		context.Background(), group, group.Status.GroupID, nil, &group.Status.InstanceUID, []string{testFinalizer},
 		func(context.Context, *pocketid.Client, string) error {
 			called = true
 			return notFound
@@ -104,7 +104,7 @@ func TestReconcileDeleteWithPocketID_KeepsFinalizerOnRealFailure(t *testing.T) {
 
 	serverError := &pocketid.APIError{StatusCode: http.StatusInternalServerError}
 	_, err := reconciler.ReconcileDeleteWithPocketID(
-		context.Background(), group, group.Status.GroupID, nil, []string{testFinalizer},
+		context.Background(), group, group.Status.GroupID, nil, &group.Status.InstanceUID, []string{testFinalizer},
 		func(context.Context, *pocketid.Client, string) error { return serverError },
 	)
 	if err == nil {
@@ -294,7 +294,7 @@ func TestValidateInstanceReady_GatesOnVersion(t *testing.T) {
 			instance.Status.Version = tc.version
 			instance.Status.Conditions = []metav1.Condition{{Type: "Ready", Status: metav1.ConditionTrue}}
 
-			if ready := reconciler.ValidateInstanceReady(context.Background(), group, instance); ready != (tc.wantReason == "") {
+			if ready := reconciler.ValidateInstanceReady(context.Background(), group, instance, &group.Status.InstanceUID); ready != (tc.wantReason == "") {
 				t.Errorf("ValidateInstanceReady = %v, want %v", ready, tc.wantReason == "")
 			}
 			if tc.wantReason == "" {
@@ -321,7 +321,7 @@ func TestReconcileDeleteWithPocketID_WaitsOnUnsupportedVersion(t *testing.T) {
 		t.Fatalf("update instance: %v", err)
 	}
 
-	result, err := reconciler.ReconcileDeleteWithPocketID(ctx, group, group.Status.GroupID, nil, []string{testFinalizer},
+	result, err := reconciler.ReconcileDeleteWithPocketID(ctx, group, group.Status.GroupID, nil, &group.Status.InstanceUID, []string{testFinalizer},
 		func(context.Context, *pocketid.Client, string) error {
 			t.Error("the delete reached an unsupported Pocket ID")
 			return nil
@@ -340,5 +340,45 @@ func TestReconcileDeleteWithPocketID_WaitsOnUnsupportedVersion(t *testing.T) {
 	}
 	if !controllerutil.ContainsFinalizer(stored, testFinalizer) {
 		t.Error("finalizer removed without deleting from Pocket ID")
+	}
+}
+
+func TestInstanceBindingSurvivesReselection(t *testing.T) {
+	group := deletingUserGroup()
+	selected := externalInstance("admin-token", "token")
+	selected.UID = "first"
+	selected.Status.Version = MinimumSupportedPocketIDVersion
+	fc := fake.NewClientBuilder().WithScheme(deleteScheme(t)).WithStatusSubresource(group).WithObjects(group, selected).Build()
+	r := BaseReconciler{Client: fc, APIReader: fc}
+	ctx := t.Context()
+	if err := fc.Get(ctx, client.ObjectKeyFromObject(group), group); err != nil {
+		t.Fatal(err)
+	}
+	if !r.ValidateInstanceBinding(ctx, group, selected, &group.Status.InstanceUID) {
+		t.Fatal("initial binding failed")
+	}
+	if err := fc.Get(ctx, client.ObjectKeyFromObject(group), group); err != nil || group.Status.InstanceUID != "first" {
+		t.Fatalf("binding was not persisted: %v", err)
+	}
+	if err := fc.Delete(ctx, selected); err != nil {
+		t.Fatal(err)
+	}
+	selected.UID = "second"
+	selected.ResourceVersion = ""
+	if err := fc.Create(ctx, selected); err != nil {
+		t.Fatal(err)
+	}
+	if r.ValidateInstanceBinding(ctx, group, selected, &group.Status.InstanceUID) {
+		t.Fatal("accepted different instance")
+	}
+	result, err := r.ReconcileDeleteWithPocketID(ctx, group, group.Status.GroupID, nil, &group.Status.InstanceUID, []string{testFinalizer}, func(context.Context, *pocketid.Client, string) error {
+		t.Fatal("deleted from replacement instance")
+		return nil
+	})
+	if err != nil || result.RequeueAfter == 0 || !controllerutil.ContainsFinalizer(group, testFinalizer) {
+		t.Fatalf("expected deletion to wait: %v, %v", result, err)
+	}
+	if c := meta.FindStatusCondition(group.Status.Conditions, "Ready"); c == nil || c.Reason != "InstanceBindingMismatch" {
+		t.Fatalf("conditions: %v", group.Status.Conditions)
 	}
 }

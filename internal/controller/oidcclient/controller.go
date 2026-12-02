@@ -163,7 +163,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if !r.ValidateInstanceReady(ctx, oidcClient, instance) {
+	if !r.ValidateInstanceReady(ctx, oidcClient, instance, &oidcClient.Status.InstanceUID) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -1068,7 +1068,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 		ctx,
 		oidcClient,
 		oidcClient.Status.ClientID,
-		oidcClient.Spec.InstanceSelector,
+		oidcClient.Spec.InstanceSelector, &oidcClient.Status.InstanceUID,
 		[]string{oidcClientFinalizer, legacyUserGroupRefFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			// Deleting the client the instance authenticates with would lock the operator out of it.

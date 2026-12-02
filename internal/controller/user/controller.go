@@ -106,7 +106,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 
 	// Validate instance is ready using base reconciler
-	if !r.ValidateInstanceReady(ctx, user, instance) {
+	if !r.ValidateInstanceReady(ctx, user, instance, &user.Status.InstanceUID) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -206,6 +206,8 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 				log.Error(err, "Failed to select PocketIDInstance for delete")
 				return ctrl.Result{}, err
 			}
+		} else if !r.ValidateInstanceBinding(ctx, user, instance, &user.Status.InstanceUID) {
+			return ctrl.Result{RequeueAfter: common.Requeue}, nil
 		} else if reason, _, blocked := common.InstanceVersionBlocked(instance); blocked {
 			log.Info("Instance version unknown or unsupported, delaying delete", "userID", user.Status.UserID, "reason", reason)
 			return ctrl.Result{RequeueAfter: common.Requeue}, nil
