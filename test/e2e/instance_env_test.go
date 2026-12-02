@@ -68,7 +68,7 @@ var _ = Describe("PocketIDInstance Maximal Environment", Ordered, func() {
 // pocketIDPodName returns the pod backing the named instance, or "" while it is
 // still being created.
 func pocketIDPodName(instance string) string {
-	return getFieldBySelector("pod", instanceNS, "app.kubernetes.io/instance="+instance, ".metadata.name")
+	return getPodField(instanceNS, "app.kubernetes.io/instance="+instance, ".metadata.name")
 }
 
 // maximalInstanceYAML renders an instance that sets every spec field the

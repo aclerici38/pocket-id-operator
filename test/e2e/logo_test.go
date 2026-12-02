@@ -40,7 +40,7 @@ var _ = Describe("Logo Auto-Generation", Ordered, func() {
 			By("verifying the logo was applied in Pocket-ID")
 			oidcClientID := waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 			Eventually(func(g Gomega) {
-				hasLogo := getOIDCClientField(oidcClientID, "hasLogo")
+				hasLogo := getOIDCClientHasLogo(oidcClientID)
 				g.Expect(hasLogo).To(Equal("true"))
 			}).Should(Succeed())
 
@@ -60,7 +60,7 @@ var _ = Describe("Logo Auto-Generation", Ordered, func() {
 
 			By("verifying the logo is deleted from Pocket-ID and the applied record cleared")
 			Eventually(func(g Gomega) {
-				g.Expect(getOIDCClientField(oidcClientID, "hasLogo")).To(Equal("false"))
+				g.Expect(getOIDCClientHasLogo(oidcClientID)).To(Equal("false"))
 				g.Expect(getField("pocketidoidcclient", clientName, userNS, ".status.logoUrl")).To(BeEmpty())
 			}).Should(Succeed())
 		})
@@ -88,7 +88,7 @@ var _ = Describe("Logo Auto-Generation", Ordered, func() {
 
 			By("verifying no logo was applied in Pocket-ID")
 			oidcClientID := waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
-			hasLogo := getOIDCClientField(oidcClientID, "hasLogo")
+			hasLogo := getOIDCClientHasLogo(oidcClientID)
 			Expect(hasLogo).To(Equal("false"))
 		})
 
@@ -114,12 +114,12 @@ var _ = Describe("Logo Auto-Generation", Ordered, func() {
 
 			By("uploading a logo directly to Pocket-ID, as the UI would")
 			uploadLogoToPocketID(oidcClientID, true)
-			Expect(getOIDCClientField(oidcClientID, "hasLogo")).To(Equal("true"))
+			Expect(getOIDCClientHasLogo(oidcClientID)).To(Equal("true"))
 
 			By("forcing a reconcile and verifying the upload survives")
 			Expect(annotateObject("pocketidoidcclient", clientName, userNS, "test/trigger-reconcile=1")).To(Succeed())
 			Consistently(func(g Gomega) {
-				g.Expect(getOIDCClientField(oidcClientID, "hasLogo")).To(Equal("true"))
+				g.Expect(getOIDCClientHasLogo(oidcClientID)).To(Equal("true"))
 				g.Expect(getField("pocketidoidcclient", clientName, userNS, ".status.logoUrl")).To(BeEmpty())
 			}, settleWindow, 2*time.Second).Should(Succeed())
 		})
@@ -172,15 +172,15 @@ func uploadLogoToPocketID(oidcClientID string, light bool) {
 	Expect(resp.StatusCode).To(BeNumerically("<", 300), "POST %s returned %d: %s", apiPath, resp.StatusCode, body)
 }
 
-// getOIDCClientField returns one top-level field of an OIDC client as Pocket-ID reports
-// it, rendered the way the previous shell version did: bare scalars, so a boolean reads
-// as "true" and an absent field as "<nil>".
-func getOIDCClientField(oidcClientID, field string) string {
+// getOIDCClientHasLogo returns an OIDC client's hasLogo field as Pocket-ID reports it,
+// rendered the way the previous shell version did: a bare scalar, so it reads as "true"
+// and an absent field as "<nil>".
+func getOIDCClientHasLogo(oidcClientID string) string {
 	GinkgoHelper()
 
 	body := getFromPocketID("/api/admin/oidc/clients/" + oidcClientID)
 
 	var client map[string]any
 	Expect(json.Unmarshal([]byte(body), &client)).To(Succeed(), "decoding OIDC client")
-	return fmt.Sprint(client[field])
+	return fmt.Sprint(client["hasLogo"])
 }

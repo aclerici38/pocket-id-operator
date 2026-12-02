@@ -42,7 +42,7 @@ func runReconcile(t *testing.T, r *Reconciler, inst *pocketidinternalv1alpha1.Po
 	t.Helper()
 	defer func() {
 		if rec := recover(); rec != nil {
-			if rec != errHalted {
+			if err, _ := rec.(error); !errors.Is(err, errHalted) {
 				panic(rec)
 			}
 			halted = true

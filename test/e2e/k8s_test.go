@@ -283,7 +283,7 @@ func patchObject(resource, name, namespace, patch string) error {
 }
 
 // annotateObject sets one "key=value" annotation, replacing `kubectl annotate --overwrite`.
-func annotateObject(resource, name, namespace, annotation string) error {
+func annotateObject(resource, name, namespace, annotation string) error { //nolint:unparam // namespace kept for parity with getObject and waitForCondition
 	key, value, found := strings.Cut(annotation, "=")
 	if !found {
 		return fmt.Errorf("annotation %q is not key=value", annotation)
@@ -303,17 +303,17 @@ func getField(resource, name, namespace, path string) string {
 	return fieldString(obj, path)
 }
 
-// getFieldBySelector reads a field from the first object matching a label selector, the way
-// `kubectl get -l ... -o jsonpath={.items[0]...}` did. Callers pass the path relative to the
+// getPodField reads a field from the first pod matching a label selector, the way
+// `kubectl get pod -l ... -o jsonpath={.items[0]...}` did. Callers pass the path relative to the
 // item, without the ".items[0]" prefix.
-func getFieldBySelector(resource, namespace, selector, path string) string {
+func getPodField(namespace, selector, path string) string {
 	GinkgoHelper()
 
 	parsed, err := labels.Parse(selector)
 	Expect(err).NotTo(HaveOccurred(), "parsing selector %q", selector)
 
 	list := &unstructured.UnstructuredList{}
-	gvk := resourceGVK[strings.ToLower(resource)]
+	gvk := resourceGVK["pod"]
 	gvk.Kind += "List"
 	list.SetGroupVersionKind(gvk)
 

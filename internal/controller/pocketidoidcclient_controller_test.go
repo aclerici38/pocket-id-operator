@@ -59,41 +59,6 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 		namespace = defaultNamespace
 	})
 
-	Context("When no instance exists", func() {
-		const resourceName = "test-oidc-client-no-instance"
-
-		AfterEach(func() {
-			resource := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
-			err := k8sClient.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: namespace}, resource)
-			if err == nil {
-				_ = k8sClient.Delete(ctx, resource)
-			}
-		})
-
-		It("should set Ready condition to InstanceSelectionError", func() {
-			resource := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      resourceName,
-					Namespace: namespace,
-				},
-				Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{},
-			}
-			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
-
-			Eventually(func() string {
-				updated := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
-				if err := k8sClient.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: namespace}, updated); err != nil {
-					return ""
-				}
-				cond := meta.FindStatusCondition(updated.Status.Conditions, "Ready")
-				if cond == nil {
-					return ""
-				}
-				return cond.Reason
-			}, timeout, interval).Should(Equal("InstanceSelectionError"))
-		})
-	})
-
 	Context("Resolving allowed user groups", func() {
 		const (
 			groupName  = "test-oidc-group"

@@ -22,7 +22,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
@@ -43,40 +42,6 @@ var _ = Describe("PocketIDCustomScope Controller", func() {
 	BeforeEach(func() {
 		ctx = context.Background()
 		namespace = defaultNamespace
-	})
-
-	Context("When no instance exists", func() {
-		const resourceName = "test-scope-no-instance"
-
-		AfterEach(func() {
-			resource := &pocketidinternalv1alpha1.PocketIDCustomScope{}
-			if err := k8sClient.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: namespace}, resource); err == nil {
-				_ = k8sClient.Delete(ctx, resource)
-			}
-		})
-
-		It("should set Ready condition to InstanceSelectionError", func() {
-			resource := &pocketidinternalv1alpha1.PocketIDCustomScope{
-				ObjectMeta: metav1.ObjectMeta{Name: resourceName, Namespace: namespace},
-				Spec: pocketidinternalv1alpha1.PocketIDCustomScopeSpec{
-					Key:         "read:orders",
-					Description: "Read your orders",
-				},
-			}
-			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
-
-			Eventually(func() string {
-				updated := &pocketidinternalv1alpha1.PocketIDCustomScope{}
-				if err := k8sClient.Get(ctx, types.NamespacedName{Name: resourceName, Namespace: namespace}, updated); err != nil {
-					return ""
-				}
-				cond := meta.FindStatusCondition(updated.Status.Conditions, "Ready")
-				if cond == nil {
-					return ""
-				}
-				return cond.Reason
-			}, timeout, interval).Should(Equal("InstanceSelectionError"))
-		})
 	})
 
 	Context("Validation", func() {

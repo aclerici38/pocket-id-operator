@@ -51,6 +51,7 @@ type fakeKeys struct {
 }
 
 func newFakeKeys(t *testing.T, writeStatus int, keys ...pid.APIKeyDto) (*pocketid.Client, *fakeKeys) {
+	t.Helper()
 	f := &fakeKeys{keys: map[string]pid.APIKeyDto{}, writeStatus: writeStatus}
 	for _, key := range keys {
 		f.keys[key.ID] = key

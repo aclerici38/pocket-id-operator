@@ -70,7 +70,7 @@ func TestReconcileHTTPRoute_RestartsOnceTheCRDIsInstalled(t *testing.T) {
 		inst.Spec.Route = &pocketidinternalv1alpha1.HTTPRouteConfig{Enabled: true}
 
 		halted := func() (halted bool) {
-			defer func() { halted = recover() == errHalted }()
+			defer func() { rec, _ := recover().(error); halted = errors.Is(rec, errHalted) }()
 			if err := r.reconcileHTTPRoute(context.Background(), inst); err == nil {
 				t.Errorf("installed=%t: want an error when not halting, got nil", installed)
 			}

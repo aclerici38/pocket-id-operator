@@ -244,48 +244,48 @@ func buildUserYAML(opts UserOptions) string {
 	var spec strings.Builder
 
 	if opts.UserID != "" {
-		spec.WriteString(fmt.Sprintf("  userID: %s\n", opts.UserID))
+		fmt.Fprintf(&spec, "  userID: %s\n", opts.UserID)
 	}
 	if opts.Username != "" {
-		spec.WriteString(fmt.Sprintf("  username:\n    value: %s\n", opts.Username))
+		fmt.Fprintf(&spec, "  username:\n    value: %s\n", opts.Username)
 	}
 	if opts.FirstName != "" {
-		spec.WriteString(fmt.Sprintf("  firstName:\n    value: %s\n", opts.FirstName))
+		fmt.Fprintf(&spec, "  firstName:\n    value: %s\n", opts.FirstName)
 	}
 	if opts.LastName != "" {
-		spec.WriteString(fmt.Sprintf("  lastName:\n    value: %s\n", opts.LastName))
+		fmt.Fprintf(&spec, "  lastName:\n    value: %s\n", opts.LastName)
 	}
 	if opts.Email != "" {
-		spec.WriteString(fmt.Sprintf("  email:\n    value: %s\n", opts.Email))
+		fmt.Fprintf(&spec, "  email:\n    value: %s\n", opts.Email)
 	}
 	if opts.DisplayName != "" {
-		spec.WriteString(fmt.Sprintf("  displayName:\n    value: %s\n", opts.DisplayName))
+		fmt.Fprintf(&spec, "  displayName:\n    value: %s\n", opts.DisplayName)
 	}
 	if opts.Admin != nil {
-		spec.WriteString(fmt.Sprintf("  admin: %t\n", *opts.Admin))
+		fmt.Fprintf(&spec, "  admin: %t\n", *opts.Admin)
 	}
 	if opts.UserInfoSecret != "" {
-		spec.WriteString(fmt.Sprintf("  userInfoSecretRef:\n    name: %s\n", opts.UserInfoSecret))
+		fmt.Fprintf(&spec, "  userInfoSecretRef:\n    name: %s\n", opts.UserInfoSecret)
 	}
 	if len(opts.CustomClaims) > 0 {
 		spec.WriteString("  customClaims:\n")
 		for _, claim := range opts.CustomClaims {
-			spec.WriteString(fmt.Sprintf("  - key: %s\n    value: %s\n", claim.Key, claim.Value))
+			fmt.Fprintf(&spec, "  - key: %s\n    value: %s\n", claim.Key, claim.Value)
 		}
 	}
 	spec.WriteString(instanceSelectorYAML(opts.InstanceSelector))
 	if len(opts.APIKeys) > 0 {
 		spec.WriteString("  apiKeys:\n")
 		for _, key := range opts.APIKeys {
-			spec.WriteString(fmt.Sprintf("  - name: %s\n", key.Name))
+			fmt.Fprintf(&spec, "  - name: %s\n", key.Name)
 			if key.Description != "" {
-				spec.WriteString(fmt.Sprintf("    description: %s\n", key.Description))
+				fmt.Fprintf(&spec, "    description: %s\n", key.Description)
 			}
 			if key.ExpiresAt != "" {
-				spec.WriteString(fmt.Sprintf("    expiresAt: %s\n", key.ExpiresAt))
+				fmt.Fprintf(&spec, "    expiresAt: %s\n", key.ExpiresAt)
 			}
 			if key.Scopes != nil {
-				spec.WriteString(fmt.Sprintf("    scopes: [%s]\n", strings.Join(key.Scopes, ", ")))
+				fmt.Fprintf(&spec, "    scopes: [%s]\n", strings.Join(key.Scopes, ", "))
 			}
 		}
 	}
@@ -357,17 +357,17 @@ func buildUserGroupYAML(opts UserGroupOptions) string {
 	opts = opts.withDefaults()
 
 	var spec strings.Builder
-	spec.WriteString(fmt.Sprintf("  name: %s\n", opts.GroupName))
-	spec.WriteString(fmt.Sprintf("  friendlyName: %s\n", opts.FriendlyName))
+	fmt.Fprintf(&spec, "  name: %s\n", opts.GroupName)
+	fmt.Fprintf(&spec, "  friendlyName: %s\n", opts.FriendlyName)
 	if opts.Notes != "" {
-		spec.WriteString(fmt.Sprintf("  notes: %q\n", opts.Notes))
+		fmt.Fprintf(&spec, "  notes: %q\n", opts.Notes)
 	}
 	spec.WriteString(instanceSelectorYAML(opts.InstanceSelector))
 
 	if len(opts.CustomClaims) > 0 {
 		spec.WriteString("  customClaims:\n")
 		for _, claim := range opts.CustomClaims {
-			spec.WriteString(fmt.Sprintf("  - key: %s\n    value: %s\n", claim.Key, claim.Value))
+			fmt.Fprintf(&spec, "  - key: %s\n    value: %s\n", claim.Key, claim.Value)
 		}
 	}
 
@@ -379,9 +379,9 @@ func buildUserGroupYAML(opts UserGroupOptions) string {
 		if len(opts.UserRefs) > 0 {
 			spec.WriteString("    userRefs:\n")
 			for _, ref := range opts.UserRefs {
-				spec.WriteString(fmt.Sprintf("    - name: %s\n", ref.Name))
+				fmt.Fprintf(&spec, "    - name: %s\n", ref.Name)
 				if ref.Namespace != "" {
-					spec.WriteString(fmt.Sprintf("      namespace: %s\n", ref.Namespace))
+					fmt.Fprintf(&spec, "      namespace: %s\n", ref.Namespace)
 				}
 			}
 		}
@@ -389,14 +389,14 @@ func buildUserGroupYAML(opts UserGroupOptions) string {
 		if len(opts.Usernames) > 0 {
 			spec.WriteString("    usernames:\n")
 			for _, username := range opts.Usernames {
-				spec.WriteString(fmt.Sprintf("    - %s\n", username))
+				fmt.Fprintf(&spec, "    - %s\n", username)
 			}
 		}
 
 		if len(opts.UserIds) > 0 {
 			spec.WriteString("    userIDs:\n")
 			for _, userID := range opts.UserIds {
-				spec.WriteString(fmt.Sprintf("    - %s\n", userID))
+				fmt.Fprintf(&spec, "    - %s\n", userID)
 			}
 		}
 	}
@@ -404,9 +404,9 @@ func buildUserGroupYAML(opts UserGroupOptions) string {
 	if len(opts.AllowedOIDCClients) > 0 {
 		spec.WriteString("  allowedOIDCClients:\n")
 		for _, ref := range opts.AllowedOIDCClients {
-			spec.WriteString(fmt.Sprintf("  - name: %s\n", ref.Name))
+			fmt.Fprintf(&spec, "  - name: %s\n", ref.Name)
 			if ref.Namespace != "" {
-				spec.WriteString(fmt.Sprintf("    namespace: %s\n", ref.Namespace))
+				fmt.Fprintf(&spec, "    namespace: %s\n", ref.Namespace)
 			}
 		}
 	}
@@ -467,9 +467,9 @@ func federatedIdentitiesFromPocketID(clientID string) []pid.OIDCClientFederatedI
 	GinkgoHelper()
 	ctx, cancel := testCtx()
 	defer cancel()
-	client, err := pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](pocketID.GetOIDCClient(ctx, pid.OIDCClientID(clientID)))
+	oidcClient, err := pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](pocketID.GetOIDCClient(ctx, pid.OIDCClientID(clientID)))
 	Expect(err).NotTo(HaveOccurred())
-	identities := client.Credentials.FederatedIdentities
+	identities := oidcClient.Credentials.FederatedIdentities
 	for i := range identities {
 		if len(identities[i].PublicKeys) == 0 {
 			identities[i].PublicKeys = nil
@@ -550,20 +550,20 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 	spec.WriteString(instanceSelectorYAML(opts.InstanceSelector))
 
 	if opts.SpecName != "" {
-		spec.WriteString(fmt.Sprintf("  name: %s\n", opts.SpecName))
+		fmt.Fprintf(&spec, "  name: %s\n", opts.SpecName)
 	}
 
 	if opts.ClientID != "" {
 		// Quoted because a CIMD client ID is a URL.
-		spec.WriteString(fmt.Sprintf("  clientID: %q\n", opts.ClientID))
+		fmt.Fprintf(&spec, "  clientID: %q\n", opts.ClientID)
 	}
 
 	if opts.Notes != "" {
-		spec.WriteString(fmt.Sprintf("  notes: %s\n", opts.Notes))
+		fmt.Fprintf(&spec, "  notes: %s\n", opts.Notes)
 	}
 
 	if opts.BackchannelLogoutURL != "" {
-		spec.WriteString(fmt.Sprintf("  backchannelLogoutUrl: %q\n", opts.BackchannelLogoutURL))
+		fmt.Fprintf(&spec, "  backchannelLogoutUrl: %q\n", opts.BackchannelLogoutURL)
 	}
 
 	if opts.IsPublic {
@@ -579,156 +579,63 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 	}
 
 	if opts.AccessTokenDurationMinutes != 0 {
-		spec.WriteString(fmt.Sprintf("  accessTokenDurationMinutes: %d\n", opts.AccessTokenDurationMinutes))
+		fmt.Fprintf(&spec, "  accessTokenDurationMinutes: %d\n", opts.AccessTokenDurationMinutes)
 	}
 	if opts.RefreshTokenDurationMinutes != 0 {
-		spec.WriteString(fmt.Sprintf("  refreshTokenDurationMinutes: %d\n", opts.RefreshTokenDurationMinutes))
+		fmt.Fprintf(&spec, "  refreshTokenDurationMinutes: %d\n", opts.RefreshTokenDurationMinutes)
 	}
 
-	if len(opts.FederatedIdentities) > 0 {
-		spec.WriteString("  federatedIdentities:\n")
-		for _, identity := range opts.FederatedIdentities {
-			spec.WriteString(fmt.Sprintf("  - issuer: %s\n", identity.Issuer))
-			if identity.Subject != "" {
-				spec.WriteString(fmt.Sprintf("    subject: %s\n", identity.Subject))
-			}
-			if identity.Audience != "" {
-				spec.WriteString(fmt.Sprintf("    audience: %s\n", identity.Audience))
-			}
-			if identity.JWKS != "" {
-				spec.WriteString(fmt.Sprintf("    jwks: %s\n", identity.JWKS))
-			}
-			if len(identity.PublicKeys) > 0 {
-				spec.WriteString("    publicKeys:\n")
-				for _, key := range identity.PublicKeys {
-					spec.WriteString(fmt.Sprintf("    - %s\n", key))
-				}
-			}
-			if identity.ReplayProtection {
-				spec.WriteString("    replayProtection: true\n")
-			}
-		}
-	}
+	writeFederatedIdentitiesYAML(&spec, opts.FederatedIdentities)
 
 	if len(opts.CallbackURLs) > 0 {
 		spec.WriteString("  callbackUrls:\n")
 		for _, url := range opts.CallbackURLs {
-			spec.WriteString(fmt.Sprintf("  - %s\n", url))
+			fmt.Fprintf(&spec, "  - %s\n", url)
 		}
 	}
 
 	if len(opts.LogoutCallbackURLs) > 0 {
 		spec.WriteString("  logoutCallbackUrls:\n")
 		for _, url := range opts.LogoutCallbackURLs {
-			spec.WriteString(fmt.Sprintf("  - %s\n", url))
+			fmt.Fprintf(&spec, "  - %s\n", url)
 		}
 	}
 
 	if len(opts.AllowedUserGroups) > 0 || len(opts.AllowedGroupNames) > 0 || len(opts.AllowedGroupIDs) > 0 {
 		spec.WriteString("  allowedUserGroups:\n")
 		for _, group := range opts.AllowedUserGroups {
-			spec.WriteString(fmt.Sprintf("  - name: %s\n", group))
+			fmt.Fprintf(&spec, "  - name: %s\n", group)
 		}
 		for _, group := range opts.AllowedGroupNames {
-			spec.WriteString(fmt.Sprintf("  - groupName: %s\n", group))
+			fmt.Fprintf(&spec, "  - groupName: %s\n", group)
 		}
 		for _, group := range opts.AllowedGroupIDs {
-			spec.WriteString(fmt.Sprintf("  - groupID: %s\n", group))
+			fmt.Fprintf(&spec, "  - groupID: %s\n", group)
 		}
 	}
 
 	switch {
 	case opts.ClaimMappingPolicy != "":
-		spec.WriteString(fmt.Sprintf("  claimMappingPolicyRef:\n    name: %s\n", opts.ClaimMappingPolicy))
+		fmt.Fprintf(&spec, "  claimMappingPolicyRef:\n    name: %s\n", opts.ClaimMappingPolicy)
 	case opts.ClaimMappingPolicyName != "":
-		spec.WriteString(fmt.Sprintf("  claimMappingPolicyRef:\n    policyName: %q\n", opts.ClaimMappingPolicyName))
+		fmt.Fprintf(&spec, "  claimMappingPolicyRef:\n    policyName: %q\n", opts.ClaimMappingPolicyName)
 	case opts.ClaimMappingPolicyID != "":
-		spec.WriteString(fmt.Sprintf("  claimMappingPolicyRef:\n    policyID: %q\n", opts.ClaimMappingPolicyID))
+		fmt.Fprintf(&spec, "  claimMappingPolicyRef:\n    policyID: %q\n", opts.ClaimMappingPolicyID)
 	}
 
-	if len(opts.APIAccess) > 0 {
-		spec.WriteString("  apiAccess:\n")
-		for _, grant := range opts.APIAccess {
-			if grant.BuiltIn {
-				spec.WriteString("  - builtIn: true\n")
-			} else {
-				spec.WriteString(fmt.Sprintf("  - apiRef:\n      name: %s\n", grant.APIRefName))
-			}
-			if grant.APIRefNamespace != "" {
-				spec.WriteString(fmt.Sprintf("      namespace: %s\n", grant.APIRefNamespace))
-			}
-			if len(grant.DelegatedPermissions) > 0 {
-				spec.WriteString("    delegatedPermissions:\n")
-				for _, key := range grant.DelegatedPermissions {
-					spec.WriteString(fmt.Sprintf("    - %s\n", key))
-				}
-			}
-			if len(grant.ClientPermissions) > 0 {
-				spec.WriteString("    clientPermissions:\n")
-				for _, key := range grant.ClientPermissions {
-					spec.WriteString(fmt.Sprintf("    - %s\n", key))
-				}
-			}
-			if grant.DelegatedAccess != nil {
-				spec.WriteString(fmt.Sprintf("    delegatedAccess: %t\n", *grant.DelegatedAccess))
-			}
-			if grant.ClientAccess != nil {
-				spec.WriteString(fmt.Sprintf("    clientAccess: %t\n", *grant.ClientAccess))
-			}
-		}
-	}
+	writeAPIAccessYAML(&spec, opts.APIAccess)
 
-	if opts.Logo != nil {
-		spec.WriteString("  logo:\n")
-		if opts.Logo.AutoGenerate != nil {
-			spec.WriteString(fmt.Sprintf("    autoGenerate: %t\n", *opts.Logo.AutoGenerate))
-		}
-		if opts.Logo.NameOverride != "" {
-			spec.WriteString(fmt.Sprintf("    nameOverride: %s\n", opts.Logo.NameOverride))
-		}
-		if opts.Logo.LogoURL != "" {
-			spec.WriteString(fmt.Sprintf("    logoUrl: %s\n", opts.Logo.LogoURL))
-		}
-		if opts.Logo.DarkLogoURL != "" {
-			spec.WriteString(fmt.Sprintf("    darkLogoUrl: %s\n", opts.Logo.DarkLogoURL))
-		}
-	}
+	writeLogoYAML(&spec, opts.Logo)
 
-	if opts.Secret != nil {
-		spec.WriteString("  secret:\n")
-		if opts.Secret.Enabled != nil {
-			spec.WriteString(fmt.Sprintf("    enabled: %t\n", *opts.Secret.Enabled))
-		}
-		if opts.Secret.Name != "" {
-			spec.WriteString(fmt.Sprintf("    name: %s\n", opts.Secret.Name))
-		}
-		if opts.Secret.Keys != nil {
-			spec.WriteString("    keys:\n")
-			if opts.Secret.Keys.ClientID != "" {
-				spec.WriteString(fmt.Sprintf("      clientID: %s\n", opts.Secret.Keys.ClientID))
-			}
-			if opts.Secret.Keys.ClientSecret != "" {
-				spec.WriteString(fmt.Sprintf("      clientSecret: %s\n", opts.Secret.Keys.ClientSecret))
-			}
-			if opts.Secret.Keys.IssuerURL != "" {
-				spec.WriteString(fmt.Sprintf("      issuerUrl: %s\n", opts.Secret.Keys.IssuerURL))
-			}
-			if opts.Secret.Keys.CallbackURLs != "" {
-				spec.WriteString(fmt.Sprintf("      callbackUrls: %s\n", opts.Secret.Keys.CallbackURLs))
-			}
-			if opts.Secret.Keys.LogoutCallbackURLs != "" {
-				spec.WriteString(fmt.Sprintf("      logoutCallbackUrls: %s\n", opts.Secret.Keys.LogoutCallbackURLs))
-			}
-		}
-	}
+	writeSecretYAML(&spec, opts.Secret)
 
 	if opts.SCIM != nil {
 		spec.WriteString("  scim:\n")
-		spec.WriteString(fmt.Sprintf("    endpoint: %s\n", opts.SCIM.Endpoint))
+		fmt.Fprintf(&spec, "    endpoint: %s\n", opts.SCIM.Endpoint)
 		if opts.SCIM.TokenSecretRef != nil {
 			spec.WriteString("    tokenSecretRef:\n")
-			spec.WriteString(fmt.Sprintf("      name: %s\n", opts.SCIM.TokenSecretRef.Name))
-			spec.WriteString(fmt.Sprintf("      key: %s\n", opts.SCIM.TokenSecretRef.Key))
+			fmt.Fprintf(&spec, "      name: %s\n", opts.SCIM.TokenSecretRef.Name)
+			fmt.Fprintf(&spec, "      key: %s\n", opts.SCIM.TokenSecretRef.Key)
 		}
 	}
 
@@ -739,6 +646,115 @@ metadata:
   namespace: %s
 spec:
 %s`, opts.Name, opts.Namespace, spec.String())
+}
+
+func writeFederatedIdentitiesYAML(spec *strings.Builder, identities []FederatedIdentity) {
+	if len(identities) > 0 {
+		spec.WriteString("  federatedIdentities:\n")
+		for _, identity := range identities {
+			fmt.Fprintf(spec, "  - issuer: %s\n", identity.Issuer)
+			if identity.Subject != "" {
+				fmt.Fprintf(spec, "    subject: %s\n", identity.Subject)
+			}
+			if identity.Audience != "" {
+				fmt.Fprintf(spec, "    audience: %s\n", identity.Audience)
+			}
+			if identity.JWKS != "" {
+				fmt.Fprintf(spec, "    jwks: %s\n", identity.JWKS)
+			}
+			if len(identity.PublicKeys) > 0 {
+				spec.WriteString("    publicKeys:\n")
+				for _, key := range identity.PublicKeys {
+					fmt.Fprintf(spec, "    - %s\n", key)
+				}
+			}
+			if identity.ReplayProtection {
+				spec.WriteString("    replayProtection: true\n")
+			}
+		}
+	}
+}
+
+func writeAPIAccessYAML(spec *strings.Builder, grants []APIAccessGrant) {
+	if len(grants) > 0 {
+		spec.WriteString("  apiAccess:\n")
+		for _, grant := range grants {
+			if grant.BuiltIn {
+				spec.WriteString("  - builtIn: true\n")
+			} else {
+				fmt.Fprintf(spec, "  - apiRef:\n      name: %s\n", grant.APIRefName)
+			}
+			if grant.APIRefNamespace != "" {
+				fmt.Fprintf(spec, "      namespace: %s\n", grant.APIRefNamespace)
+			}
+			if len(grant.DelegatedPermissions) > 0 {
+				spec.WriteString("    delegatedPermissions:\n")
+				for _, key := range grant.DelegatedPermissions {
+					fmt.Fprintf(spec, "    - %s\n", key)
+				}
+			}
+			if len(grant.ClientPermissions) > 0 {
+				spec.WriteString("    clientPermissions:\n")
+				for _, key := range grant.ClientPermissions {
+					fmt.Fprintf(spec, "    - %s\n", key)
+				}
+			}
+			if grant.DelegatedAccess != nil {
+				fmt.Fprintf(spec, "    delegatedAccess: %t\n", *grant.DelegatedAccess)
+			}
+			if grant.ClientAccess != nil {
+				fmt.Fprintf(spec, "    clientAccess: %t\n", *grant.ClientAccess)
+			}
+		}
+	}
+}
+
+func writeLogoYAML(spec *strings.Builder, logo *OIDCLogoConfig) {
+	if logo != nil {
+		spec.WriteString("  logo:\n")
+		if logo.AutoGenerate != nil {
+			fmt.Fprintf(spec, "    autoGenerate: %t\n", *logo.AutoGenerate)
+		}
+		if logo.NameOverride != "" {
+			fmt.Fprintf(spec, "    nameOverride: %s\n", logo.NameOverride)
+		}
+		if logo.LogoURL != "" {
+			fmt.Fprintf(spec, "    logoUrl: %s\n", logo.LogoURL)
+		}
+		if logo.DarkLogoURL != "" {
+			fmt.Fprintf(spec, "    darkLogoUrl: %s\n", logo.DarkLogoURL)
+		}
+	}
+}
+
+func writeSecretYAML(spec *strings.Builder, secret *OIDCSecretConfig) {
+	if secret != nil {
+		spec.WriteString("  secret:\n")
+		if secret.Enabled != nil {
+			fmt.Fprintf(spec, "    enabled: %t\n", *secret.Enabled)
+		}
+		if secret.Name != "" {
+			fmt.Fprintf(spec, "    name: %s\n", secret.Name)
+		}
+		if secret.Keys != nil {
+			spec.WriteString("    keys:\n")
+			if secret.Keys.ClientID != "" {
+				fmt.Fprintf(spec, "      clientID: %s\n", secret.Keys.ClientID)
+			}
+			if secret.Keys.ClientSecret != "" {
+				fmt.Fprintf(spec, "      clientSecret: %s\n", secret.Keys.ClientSecret)
+			}
+			if secret.Keys.IssuerURL != "" {
+				fmt.Fprintf(spec, "      issuerUrl: %s\n", secret.Keys.IssuerURL)
+			}
+			if secret.Keys.CallbackURLs != "" {
+				fmt.Fprintf(spec, "      callbackUrls: %s\n", secret.Keys.CallbackURLs)
+			}
+			if secret.Keys.LogoutCallbackURLs != "" {
+				fmt.Fprintf(spec, "      logoutCallbackUrls: %s\n", secret.Keys.LogoutCallbackURLs)
+			}
+		}
+	}
 }
 
 // APIOptions configures a PocketIDAPI YAML.
@@ -781,18 +797,18 @@ func buildAPIYAML(opts APIOptions) string {
 
 	var spec strings.Builder
 	if opts.SpecName != "" {
-		spec.WriteString(fmt.Sprintf("  name: %s\n", opts.SpecName))
+		fmt.Fprintf(&spec, "  name: %s\n", opts.SpecName)
 	}
-	spec.WriteString(fmt.Sprintf("  resource: %s\n", opts.Resource))
+	fmt.Fprintf(&spec, "  resource: %s\n", opts.Resource)
 
 	spec.WriteString(instanceSelectorYAML(opts.InstanceSelector))
 
 	if len(opts.Permissions) > 0 {
 		spec.WriteString("  permissions:\n")
 		for _, p := range opts.Permissions {
-			spec.WriteString(fmt.Sprintf("  - key: %s\n    name: %s\n", p.Key, p.Name))
+			fmt.Fprintf(&spec, "  - key: %s\n    name: %s\n", p.Key, p.Name)
 			if p.Description != "" {
-				spec.WriteString(fmt.Sprintf("    description: %s\n", p.Description))
+				fmt.Fprintf(&spec, "    description: %s\n", p.Description)
 			}
 			if p.CIMDAccess {
 				spec.WriteString("    cimdAccess: true\n")
@@ -801,7 +817,7 @@ func buildAPIYAML(opts APIOptions) string {
 	}
 
 	if opts.CIMDAccess != nil {
-		spec.WriteString(fmt.Sprintf("  cimdAccess: %t\n", *opts.CIMDAccess))
+		fmt.Fprintf(&spec, "  cimdAccess: %t\n", *opts.CIMDAccess)
 	}
 
 	return fmt.Sprintf(`apiVersion: pocketid.internal/v1alpha1
@@ -873,13 +889,13 @@ func buildClaimMappingPolicyYAML(opts ClaimMappingPolicyOptions) string {
 
 	var spec strings.Builder
 	spec.WriteString(instanceSelectorYAML(sharedInstanceLabels))
-	spec.WriteString(fmt.Sprintf("  isDefault: %t\n", opts.IsDefault))
-	spec.WriteString(fmt.Sprintf("  inheritBuiltIn: %t\n", opts.InheritBuiltIn))
+	fmt.Fprintf(&spec, "  isDefault: %t\n", opts.IsDefault)
+	fmt.Fprintf(&spec, "  inheritBuiltIn: %t\n", opts.InheritBuiltIn)
 	if len(opts.ClaimMappings) > 0 {
 		spec.WriteString("  claimMappings:\n")
 		for _, m := range opts.ClaimMappings {
-			spec.WriteString(fmt.Sprintf("  - claimName: %s\n    sourceType: %s\n    sourceValue: %q\n    scopes: [%s]\n    idToken: true\n",
-				m.ClaimName, m.SourceType, m.SourceValue, `"`+strings.Join(m.Scopes, `", "`)+`"`))
+			fmt.Fprintf(&spec, "  - claimName: %s\n    sourceType: %s\n    sourceValue: %q\n    scopes: [%s]\n    idToken: true\n",
+				m.ClaimName, m.SourceType, m.SourceValue, `"`+strings.Join(m.Scopes, `", "`)+`"`)
 		}
 	}
 
@@ -942,7 +958,7 @@ func waitForCondition(resource, name, namespace, conditionType, status string) {
 	}).Should(Succeed())
 }
 
-func waitForConditionReason(resource, name, namespace, conditionType, reason string) {
+func waitForConditionReason(resource, name, namespace, conditionType, reason string) { //nolint:unparam // namespace kept for parity with getObject and waitForCondition
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		obj, err := getObject(resource, name, namespace)
@@ -986,7 +1002,7 @@ func waitForSecretKey(secretName, namespace, key string) string {
 // observedGeneration has caught up to metadata.generation, i.e. the operator has fully
 // reconciled the latest spec. Use this after updating a spec whose effect is not visible
 // in a pollable status field, before asserting directly against Pocket-ID.
-func waitForReconciled(resource, name, namespace string) {
+func waitForReconciled(resource, name, namespace string) { //nolint:unparam // namespace kept for parity with getObject and waitForCondition
 	GinkgoHelper()
 	current, err := getObject(resource, name, namespace)
 	Expect(err).NotTo(HaveOccurred())
@@ -1022,7 +1038,7 @@ func isGone(err error) bool {
 		runtime.IsNotRegisteredError(err)
 }
 
-func waitForSecretExists(secretName, namespace string) {
+func waitForSecretExists(secretName, namespace string) { //nolint:unparam // namespace kept for parity with getObject and waitForCondition
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		_, err := getObject("secret", secretName, namespace)
@@ -1114,7 +1130,7 @@ func createOIDCClientAndWaitReady(opts OIDCClientOptions) {
 func createSecretYAML(name, namespace string, data map[string]string) string {
 	var dataLines strings.Builder
 	for k, v := range data {
-		dataLines.WriteString(fmt.Sprintf("  %s: %s\n", k, v))
+		fmt.Fprintf(&dataLines, "  %s: %s\n", k, v)
 	}
 
 	return fmt.Sprintf(`apiVersion: v1
@@ -1339,7 +1355,7 @@ func instanceSelectorYAML(labels map[string]string) string {
 	var out strings.Builder
 	out.WriteString("  instanceSelector:\n    matchLabels:\n")
 	for k, v := range labels {
-		out.WriteString(fmt.Sprintf("      %s: %s\n", k, v))
+		fmt.Fprintf(&out, "      %s: %s\n", k, v)
 	}
 	return out.String()
 }

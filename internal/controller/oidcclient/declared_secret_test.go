@@ -42,17 +42,18 @@ type fakeSecretServer struct {
 }
 
 // serve returns a client for the server, started on first use.
-func (f *fakeSecretServer) serve(t testing.TB) *pocketid.Client {
+func (f *fakeSecretServer) serve(tb testing.TB) *pocketid.Client {
+	tb.Helper()
 	if f.api != nil {
 		return f.api
 	}
 	fail := func(w http.ResponseWriter, err error) {
 		writeStatus(w, http.StatusInternalServerError, map[string]string{"code": "internal_error", "error": err.Error()})
 	}
-	f.api = fakeAPI(t, map[string]http.HandlerFunc{
+	f.api = fakeAPI(tb, map[string]http.HandlerFunc{
 		"POST /api/admin/oidc/clients/{id}/secrets": func(w http.ResponseWriter, r *http.Request) {
 			var body pid.OIDCClientSecretCreateDto
-			decodeBody(t, r, &body)
+			decodeBody(tb, r, &body)
 			requested := ""
 			if body.Secret != nil {
 				requested = *body.Secret

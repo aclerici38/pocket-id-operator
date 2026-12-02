@@ -131,6 +131,7 @@ func TestPushUserGroupState(t *testing.T) {
 // externalInstance returns a Ready instance adopting the Pocket-ID served by handler, and the
 // Secret holding its API key.
 func externalInstance(t *testing.T, handler http.Handler) []client.Object {
+	t.Helper()
 	ts := httptest.NewTestServer(t, handler)
 	ts.Start()
 	return []client.Object{

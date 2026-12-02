@@ -871,7 +871,7 @@ var _ = Describe("Built-in Pocket ID API CIMD Access", Serial, Ordered, func() {
 		return getField("pocketidoidcclient", clientName, userNS, ".status.cimdGrantedAPIs[*]")
 	}
 	clientGrants := func() string {
-		return getFromPocketID("/api/admin/api-access/" + encodeCIMDClientID(cimdMetadataURL) + "/apis")
+		return getFromPocketID("/api/admin/api-access/" + cimdPathID + "/apis")
 	}
 
 	BeforeAll(func() {

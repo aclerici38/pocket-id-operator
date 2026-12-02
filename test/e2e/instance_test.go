@@ -52,7 +52,7 @@ var _ = Describe("PocketIDInstance", Ordered, func() {
 			Expect(originalHash).NotTo(BeEmpty(), "Deployment should have static-api-key-hash annotation")
 
 			By("getting the current pod name")
-			originalPodName := getFieldBySelector("pod", instanceNS, "app.kubernetes.io/instance="+keyInstance,
+			originalPodName := getPodField(instanceNS, "app.kubernetes.io/instance="+keyInstance,
 				".metadata.name")
 			Expect(originalPodName).NotTo(BeEmpty())
 
@@ -77,7 +77,7 @@ var _ = Describe("PocketIDInstance", Ordered, func() {
 			By("verifying instance rolled out with new pod")
 			Eventually(func(g Gomega) {
 				// Get the current pod name - should be different after rollout
-				currentPodName := getFieldBySelector("pod", instanceNS, "app.kubernetes.io/instance="+keyInstance,
+				currentPodName := getPodField(instanceNS, "app.kubernetes.io/instance="+keyInstance,
 					".metadata.name")
 				g.Expect(currentPodName).NotTo(BeEmpty())
 				g.Expect(currentPodName).NotTo(Equal(originalPodName), "Pod should have been replaced by rollout")
@@ -85,7 +85,7 @@ var _ = Describe("PocketIDInstance", Ordered, func() {
 
 			By("verifying the new pod is running")
 			Eventually(func(g Gomega) {
-				status := getFieldBySelector("pod", instanceNS, "app.kubernetes.io/instance="+keyInstance, ".status.phase")
+				status := getPodField(instanceNS, "app.kubernetes.io/instance="+keyInstance, ".status.phase")
 				g.Expect(status).To(Equal("Running"))
 			}).Should(Succeed())
 
