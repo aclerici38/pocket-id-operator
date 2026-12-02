@@ -156,6 +156,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 		status      []pocketidinternalv1alpha1.APIKeyStatus
 		stored      []pid.APIKeyDto
 		writeStatus int
+		emptyToken  bool
 		wantWrites  []string
 		wantStatus  []pocketidinternalv1alpha1.APIKeyStatus
 		wantToken   string
@@ -231,6 +232,16 @@ func TestReconcileAPIKeys(t *testing.T) {
 			wantToken: "renewed-token",
 		},
 		{
+			name:       "renews an empty token with the existing expiry when none is set",
+			spec:       func(s *pocketidinternalv1alpha1.APIKeySpec) { s.ExpiresAt = "" },
+			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
+			stored:     []pid.APIKeyDto{stored},
+			emptyToken: true,
+			wantWrites: []string{"POST " + renew1Path},
+			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.LastUsedAt = lastUsedAt }),
+			wantToken:  "renewed-token",
+		},
+		{
 			name:       "keeps the expiry Pocket-ID chose when none is set",
 			spec:       func(s *pocketidinternalv1alpha1.APIKeySpec) { s.ExpiresAt = "" },
 			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
@@ -252,7 +263,11 @@ func TestReconcileAPIKeys(t *testing.T) {
 				Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: []pocketidinternalv1alpha1.APIKeySpec{keySpec}},
 				Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "user-1", APIKeys: tt.status},
 			}
-			r, fc := newAPIKeyReconciler(user, storedKeySecret(user))
+			tokenSecret := storedKeySecret(user)
+			if tt.emptyToken {
+				tokenSecret.Data[APIKeySecretKey] = []byte{}
+			}
+			r, fc := newAPIKeyReconciler(user, tokenSecret)
 			apiClient, keys := newFakeKeys(t, tt.writeStatus, tt.stored...)
 
 			err := r.reconcileAPIKeys(ctx, user, apiClient, "default", "instance")
@@ -355,11 +370,13 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 		spec        []pocketidinternalv1alpha1.APIKeySpec
 		status      []pocketidinternalv1alpha1.APIKeyStatus
 		conditions  []metav1.Condition
+		cacheMiss   bool
 		unchecked   bool
 		wantSession bool
 	}{
 		{name: "without keys", conditions: ready(metav1.ConditionFalse, 1), unchecked: true},
 		{name: "when the current spec was reconciled", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2)},
+		{name: "when only the live reader sees the token", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2), cacheMiss: true},
 		{name: "not when this process hasn't checked the keys yet", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2), unchecked: true, wantSession: true},
 		{name: "not when the spec changed since", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 1), wantSession: true},
 		{name: "not when the last reconcile failed", spec: spec, status: tracked, conditions: ready(metav1.ConditionFalse, 2), wantSession: true},
@@ -375,6 +392,9 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 				Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "user-1", APIKeys: tt.status, Conditions: tt.conditions},
 			}
 			r, _ := newAPIKeyReconciler(user, storedKeySecret(user))
+			if tt.cacheMiss {
+				r.Client = fake.NewClientBuilder().WithScheme(r.Scheme()).WithObjects(user).Build()
+			}
 			if !tt.unchecked {
 				r.apiKeysChecked.Store(user.UID, struct{}{})
 			}
@@ -384,7 +404,10 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 				w.WriteHeader(http.StatusTooManyRequests)
 			}))
 
-			_ = r.reconcileAPIKeys(t.Context(), user, apiClient, "default", "instance")
+			err := r.reconcileAPIKeys(t.Context(), user, apiClient, "default", "instance")
+			if !tt.wantSession && err != nil {
+				t.Fatal(err)
+			}
 			if gotSession != tt.wantSession {
 				t.Errorf("session started = %v, want %v", gotSession, tt.wantSession)
 			}
