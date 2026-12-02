@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"time"
 
+	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
+
 	"github.com/aclerici38/pocket-id-operator/internal/controller/user"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -293,6 +296,27 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 			Expect(pocketIDStatusForAPIKey(token, "/api/users/me")).To(Equal(http.StatusUnauthorized))
 		})
 
+		It("should recover an issuance that stopped before saving its token", func() {
+			const name = "test-apikey-recovery"
+			createUserAndWaitReady(UserOptions{Name: name})
+			uid := getField("pocketiduser", name, userNS, ".metadata.uid")
+			userID := getField("pocketiduser", name, userNS, ".status.userID")
+			var issued pid.APIKeyResponseDto
+			ctx, cancel := testCtx()
+			defer cancel()
+			By("leaving a pending issuance in Pocket ID")
+			Expect(pocketID.WithUserSession(ctx, userID, time.Minute, func(session *pid.Client) error {
+				var err error
+				issued, err = pid.Decode[pid.APIKeyResponseDto](session.CreateAPIKey(ctx, pid.APIKeyCreateDto{Name: "key", Description: pocketid.NullIfEmpty("pocketid.internal/pending/" + uid + "/key"), Scopes: []string{"account:read"}, ExpiresAt: time.Now().Add(24 * time.Hour)}))
+				return err
+			})).To(Succeed())
+			Expect(patchObject("pocketiduser", name, userNS, `{"spec":{"apiKeys":[{"name":"key","scopes":["account:read"]}]}}`)).To(Succeed())
+			waitForReconciled("pocketiduser", name, userNS)
+			Expect(getField("pocketiduser", name, userNS, ".status.apiKeys[0].id")).NotTo(Equal(issued.APIKey.ID))
+			Expect(pocketIDUsernameForAPIKey(secretData(name+"-key-key", userNS, "token"))).To(Equal(name))
+			Expect(pocketIDStatusForAPIKey(issued.Token, "/api/users/me")).To(Equal(http.StatusUnauthorized))
+		})
+
 		It("should revoke an API key removed from spec", func() {
 			const userName = "test-apikey-revoke-user"
 
@@ -406,7 +430,7 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 					g.Expect(conditionField(obj, "Ready", "reason")).To(Equal("APIKeyError"))
 					g.Expect(conditionField(obj, "Ready", "message")).To(ContainSubstring("create API key"))
 				}).Should(Succeed())
-				Expect(getField("pocketiduser", userName, userNS, ".status.apiKeys")).To(BeEmpty())
+				Expect(getField("pocketiduser", userName, userNS, ".status.apiKeys[0].id")).To(BeEmpty())
 				waitForSecretNotExists(userName+"-refused-key-key", userNS)
 
 				Expect(patchObject("pocketiduser", userName, userNS,

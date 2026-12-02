@@ -57,6 +57,8 @@ The first time the operator reconciles a user, whether created or adopted, it ge
 
 Each entry in `spec.apiKeys` creates an API key for the user in Pocket-ID and writes its token to a Secret named `<user>-<key>-key` under the key `token`. `expiresAt` defaults to one year after creation. `status.apiKeys` records each key's ID, timestamps, and the Secret holding its token. See [example](../examples/pocketiduser.md#api-keys).
 
+During key issuance, a status entry without an ID records the pending request. Once issued, the token Secret carries its remote ID in the `pocketid.internal/api-key-id` annotation.
+
 `scopes` is required and is passed to Pocket-ID as-is. The operator doesn't define or check scope names. Pocket-ID decides which scopes exist and which a key may hold, and its [scope catalog](https://github.com/pocket-id/pocket-id/blob/main/backend/internal/authz/scope.go) is the list to choose from. In short, `account:*` scopes cover the user's own account and are held by every user, and the remaining scopes, such as `users:read`, are admin-only. Session-only scopes such as `account:api-keys:create` can never be granted to a key.
 
 - If Pocket-ID refuses a scope, because it's unknown, session-only, or one the user doesn't hold, the key isn't created or changed and the user reports `Ready=False` with reason `APIKeyError` until the entry is fixed.
