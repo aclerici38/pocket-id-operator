@@ -394,6 +394,7 @@ func TestReconcileAPIKeys_RemovedKey(t *testing.T) {
 		status      pocketidinternalv1alpha1.APIKeyStatus
 		labels      map[string]string
 		writeStatus int
+		deleteFails bool
 		wantWrites  []string
 		wantKept    bool
 		wantErr     bool
@@ -409,6 +410,15 @@ func TestReconcileAPIKeys_RemovedKey(t *testing.T) {
 			status:      pocketidinternalv1alpha1.APIKeyStatus{Name: "removed", ID: "key-1", SecretName: "removed-key"},
 			labels:      map[string]string{common.ManagedByLabelKey: common.ManagedByLabelValue},
 			writeStatus: http.StatusBadRequest,
+			wantWrites:  []string{"DELETE " + key1Path},
+			wantKept:    true,
+			wantErr:     true,
+		},
+		{
+			name:        "keeps the key for a retry when deleting its secret fails",
+			status:      pocketidinternalv1alpha1.APIKeyStatus{Name: "removed", ID: "key-1", SecretName: "removed-key"},
+			labels:      map[string]string{common.ManagedByLabelKey: common.ManagedByLabelValue},
+			deleteFails: true,
 			wantWrites:  []string{"DELETE " + key1Path},
 			wantKept:    true,
 			wantErr:     true,
@@ -432,6 +442,13 @@ func TestReconcileAPIKeys_RemovedKey(t *testing.T) {
 			}
 			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "removed-key", Namespace: "default", OwnerReferences: []metav1.OwnerReference{{UID: user.UID, Controller: new(true)}}, Labels: tt.labels}}
 			r, fc := newAPIKeyReconciler(user, secret)
+			if tt.deleteFails {
+				r.Client = interceptor.NewClient(fc.(client.WithWatch), interceptor.Funcs{
+					Delete: func(context.Context, client.WithWatch, client.Object, ...client.DeleteOption) error {
+						return stderrors.New("delete failed")
+					},
+				})
+			}
 			apiClient, keys := newFakeKeys(t, tt.writeStatus, pid.APIKeyDto{ID: "key-1", Name: "removed"})
 
 			err := r.reconcileAPIKeys(ctx, user, apiClient, "default", "instance")
