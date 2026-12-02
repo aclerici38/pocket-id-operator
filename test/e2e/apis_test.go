@@ -923,6 +923,7 @@ var _ = Describe("Built-in Pocket ID API CIMD Access", Serial, Ordered, func() {
 		// Not waitForReconciled: an instance's Ready reason is "Ready", not "Reconciled".
 		gen := getField("pocketidinstance", instanceName, instanceNS, ".metadata.generation")
 		waitForStatusField("pocketidinstance", instanceName, instanceNS, ".status.conditions[?(@.type=='Ready')].observedGeneration", gen)
+		Expect(getField("pocketidinstance", instanceName, instanceNS, ".status.conditions[?(@.type=='BuiltInAPIReady')].type")).To(BeEmpty())
 		Consistently(func(g Gomega) {
 			enabled, keys := cimdAccess(g)
 			g.Expect(enabled).To(BeTrue())

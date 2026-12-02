@@ -182,6 +182,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	log.V(1).Info("Reconciling PocketIDInstance", "name", instance.Name)
 
+	// Dropping the condition needs no Pocket ID access, so don't wait behind the early returns below.
+	if instance.Spec.BuiltInAPI == nil && meta.FindStatusCondition(instance.Status.Conditions, builtInAPICondition) != nil {
+		base := instance.DeepCopy()
+		meta.RemoveStatusCondition(&instance.Status.Conditions, builtInAPICondition)
+		if err := common.PatchStatus(ctx, r.Client, instance, base); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
+
 	// External instances skip the deploy pipeline; the operator only manages OIDC
 	// clients/users/groups via the existing instance's API.
 	if instance.Spec.External != nil {
@@ -1018,19 +1027,19 @@ func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidint
 	return nil
 }
 
+const builtInAPICondition = "BuiltInAPIReady"
+
 // finishBuiltInAPI reports permission reconciliation independently of workload readiness.
 func (r *Reconciler) finishBuiltInAPI(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, applyErr error) (ctrl.Result, error) {
-	const kind = "BuiltInAPIReady"
-	base := instance.DeepCopy()
 	if instance.Spec.BuiltInAPI == nil {
-		meta.RemoveStatusCondition(&instance.Status.Conditions, kind)
-	} else {
-		condition := metav1.Condition{Type: kind, ObservedGeneration: instance.Generation, Status: metav1.ConditionTrue, Reason: "Reconciled", Message: "Built-in API permissions applied"}
-		if applyErr != nil {
-			condition.Status, condition.Reason, condition.Message = metav1.ConditionFalse, "ApplyFailed", applyErr.Error()
-		}
-		meta.SetStatusCondition(&instance.Status.Conditions, condition)
+		return common.ApplyResync(ctrl.Result{}), nil
 	}
+	base := instance.DeepCopy()
+	condition := metav1.Condition{Type: builtInAPICondition, ObservedGeneration: instance.Generation, Status: metav1.ConditionTrue, Reason: "Reconciled", Message: "Built-in API permissions applied"}
+	if applyErr != nil {
+		condition.Status, condition.Reason, condition.Message = metav1.ConditionFalse, "ApplyFailed", applyErr.Error()
+	}
+	meta.SetStatusCondition(&instance.Status.Conditions, condition)
 	if err := stderrors.Join(applyErr, common.PatchStatus(ctx, r.Client, instance, base)); err != nil {
 		return ctrl.Result{}, err
 	}
