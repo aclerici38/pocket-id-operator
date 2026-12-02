@@ -135,7 +135,7 @@ func userGroupCRGroupID(
 
 	ready := meta.FindStatusCondition(group.Status.Conditions, "Ready")
 	// A client may itself be what the group is waiting for.
-	if ready == nil || (ready.Status != metav1.ConditionTrue && !(ready.Reason == ReasonWaitingForOIDCClients && ready.ObservedGeneration == group.Generation)) {
+	if ready == nil || (ready.Status != metav1.ConditionTrue && (ready.Reason != ReasonWaitingForOIDCClients || ready.ObservedGeneration != group.Generation)) {
 		return "", fmt.Errorf("user group %s is not ready (Ready condition not True)", ref.Name)
 	}
 
