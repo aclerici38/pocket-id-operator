@@ -22,14 +22,14 @@ Resolved name of the PocketIDInstance.
 {{/*
 Selector label placed on the PocketIDInstance and auto-stamped onto each
 user/group/client's spec.instanceSelector, so this release's resources bind to
-this release's instance. Keyed by the instance name, so deploying the chart
-multiple times with different instance.name values keeps instances isolated.
+this release's instance. Keyed by namespace and instance name because instance selection is cluster-wide.
 A resource that sets its own spec.instanceSelector overrides this; to bind on a
 different label, set it via instance.labels and match it there. Returns YAML
 (parse with fromYaml for a dict).
 */}}
 {{- define "pocket-id-instance.selectorLabels" -}}
-pocketid.internal/instance: {{ include "pocket-id-instance.instanceName" . }}
+pocketid.internal/instance: {{ include "pocket-id-instance.instanceName" . | quote }}
+pocketid.internal/namespace: {{ .Release.Namespace | quote }}
 {{- end }}
 
 {{/*

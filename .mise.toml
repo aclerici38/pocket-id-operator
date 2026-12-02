@@ -129,6 +129,15 @@ description = "Strictly lint the Helm charts, with and without a managed instanc
 depends = ["helm-deps"]
 run = [
   "helm lint --strict charts/pocket-id-operator --values .github/helm-test-values.yaml",
+  # The instance and its user must carry the same namespace-qualified binding.
+  '''
+  for ns in blue green; do
+    for template in pocketidinstance pocketidusers; do
+      helm template demo charts/pocket-id-instance -n "$ns" -f .github/helm-test-values-instance.yaml -s "templates/$template.yaml" |
+        tr -d '"' | grep -q "pocketid.internal/namespace: $ns$" || exit 1
+    done
+  done
+  ''',
   # A leftover root instance must fail the render
   "helm template charts/pocket-id-operator --set instance.enabled=true 2>&1 | grep -q 'were removed from this chart'",
   "helm lint --strict charts/pocket-id-instance --values .github/helm-test-values-instance.yaml",

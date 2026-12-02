@@ -2,14 +2,21 @@
 # yaml-language-server: $schema=../charts/pocket-id-instance/values.schema.json
 instance:
   spec:
+    # Exercise the v3 API targeted by the operator, as in the next-image e2e job.
+    image: ghcr.io/pocket-id/pocket-id:next
     encryptionKey:
       value: "test-key-16chars"
 
 users:
   - name: test-user-1
+    spec:
+      email:
+        value: test-user-1@example.com
   - name: test-user-2
     spec:
       admin: true
+      email:
+        value: test-user-2@example.com
 
 userGroups:
   - name: test-group
