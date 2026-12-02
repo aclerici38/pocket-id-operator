@@ -293,7 +293,7 @@ var _ = Describe("Bidirectional UserGroup and OIDCClient Assignment", Ordered, f
 				AllowedOIDCClients: []ResourceRef{{Name: biRecoveryClient}},
 			})
 
-			By("verifying the group reports a reconcile error")
+			By("verifying the group waits for the OIDC client")
 			waitForConditionReason("pocketidusergroup", biRecoveryGroup, userNS, "Ready", "WaitingForOIDCClients")
 
 			By("creating the missing OIDC client")

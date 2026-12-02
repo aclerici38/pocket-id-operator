@@ -22,6 +22,9 @@ import (
 // it distinctly instead of as a generic reconcile error.
 var ErrUserGroupNotFound = stderrors.New("user group not found in Pocket-ID")
 
+// ReasonWaitingForOIDCClients means the group and its membership were reconciled, but a referenced client is not ready.
+const ReasonWaitingForOIDCClients = "WaitingForOIDCClients"
+
 // ResolveUserReferences resolves PocketIDUser references to user IDs
 func ResolveUserReferences(
 	ctx context.Context,
@@ -117,9 +120,6 @@ func ResolveUserGroupReferences(
 	return groupIDs, nil
 }
 
-// ReasonWaitingForOIDCClients means the group and its membership were reconciled, but a referenced client is not ready.
-const ReasonWaitingForOIDCClients = "WaitingForOIDCClients"
-
 // userGroupCRGroupID returns the Pocket-ID group ID a PocketIDUserGroup CR resolved to.
 func userGroupCRGroupID(
 	ctx context.Context,
@@ -133,10 +133,13 @@ func userGroupCRGroupID(
 		return "", fmt.Errorf("get user group %s: %w", ref.Name, err)
 	}
 
+	// A group waiting only on its clients is usable at its current generation: the referencing
+	// client may itself be what the group is waiting for.
 	ready := meta.FindStatusCondition(group.Status.Conditions, "Ready")
-	// A client may itself be what the group is waiting for.
-	if ready == nil || (ready.Status != metav1.ConditionTrue && (ready.Reason != ReasonWaitingForOIDCClients || ready.ObservedGeneration != group.Generation)) {
-		return "", fmt.Errorf("user group %s is not ready (Ready condition not True)", ref.Name)
+	usable := ready != nil && (ready.Status == metav1.ConditionTrue ||
+		ready.Reason == ReasonWaitingForOIDCClients && ready.ObservedGeneration == group.Generation)
+	if !usable {
+		return "", fmt.Errorf("user group %s is not ready", ref.Name)
 	}
 
 	if group.Status.GroupID == "" {
