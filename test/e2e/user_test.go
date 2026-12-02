@@ -283,6 +283,14 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 
 			By("verifying the token authenticates as that user")
 			Expect(pocketIDUsernameForAPIKey(token)).To(Equal(userName))
+
+			By("renewing the same key when its token Secret is lost")
+			id := getField("pocketiduser", userName, userNS, ".status.apiKeys[0].id")
+			deleteObject("secret", secretName, userNS)
+			Eventually(func() string { return getField("secret", secretName, userNS, ".data.token") }).ShouldNot(BeEmpty())
+			Expect(pocketIDUsernameForAPIKey(secretData(secretName, userNS, "token"))).To(Equal(userName))
+			Expect(getField("pocketiduser", userName, userNS, ".status.apiKeys[0].id")).To(Equal(id))
+			Expect(pocketIDStatusForAPIKey(token, "/api/users/me")).To(Equal(http.StatusUnauthorized))
 		})
 
 		It("should revoke an API key removed from spec", func() {

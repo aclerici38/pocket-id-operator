@@ -539,7 +539,17 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 	if len(user.Spec.APIKeys) == 0 && len(user.Status.APIKeys) == 0 {
 		return nil
 	}
-	if _, checked := r.apiKeysChecked.Load(user.UID); checked && apiKeysConverged(user) {
+	missing := make(map[string]bool)
+	for _, key := range user.Spec.APIKeys {
+		present, err := r.apiKeyTokenPresent(ctx, user, key.Name)
+		if err != nil {
+			return err
+		}
+		if !present {
+			missing[key.Name] = true
+		}
+	}
+	if _, checked := r.apiKeysChecked.Load(user.UID); checked && len(missing) == 0 && apiKeysConverged(user) {
 		return nil
 	}
 	err := apiClient.WithUserSession(ctx, user.Status.UserID, loginTokenTTL, func(session *pid.Client) error {
@@ -557,7 +567,7 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 			metrics.APIKeyOperations.WithLabelValues(instanceNamespace, instanceName, operation).Inc()
 		}
 		for _, spec := range user.Spec.APIKeys {
-			if err := r.reconcileAPIKey(ctx, user, session, spec, current, recordOp); err != nil {
+			if err := r.reconcileAPIKey(ctx, user, session, spec, current, missing[spec.Name], recordOp); err != nil {
 				return fmt.Errorf("API key %s: %w", spec.Name, err)
 			}
 		}
@@ -570,11 +580,11 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 }
 
 // reconcileAPIKey creates the key if Pocket-ID doesn't have it, then pushes any drift from the spec.
-func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, session *pid.Client, spec pocketidinternalv1alpha1.APIKeySpec, current map[string]pid.APIKeyDto, recordOp func(string)) error {
+func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, session *pid.Client, spec pocketidinternalv1alpha1.APIKeySpec, current map[string]pid.APIKeyDto, missingToken bool, recordOp func(string)) error {
 	log := logf.FromContext(ctx)
 
 	status := apiKeyStatus(user, spec.Name)
-	secretName := fmt.Sprintf("%s-%s-key", user.Name, spec.Name)
+	secretName := apiKeySecretName(user.Name, spec.Name)
 	key, exists := current[status.ID]
 
 	var issued pid.APIKeyResponseDto
@@ -599,11 +609,14 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 		}
 		recordOp("created")
 	// Status records the expiry whose token was saved, so a renewal whose token never reached the Secret is retried.
-	case expiryDrifted(spec.ExpiresAt, key.ExpiresAt.Format(time.RFC3339)) || expiryDrifted(spec.ExpiresAt, status.ExpiresAt):
+	case missingToken || expiryDrifted(spec.ExpiresAt, key.ExpiresAt.Format(time.RFC3339)) || expiryDrifted(spec.ExpiresAt, status.ExpiresAt):
 		log.Info("Renewing API key", "name", spec.Name, "expiresAt", spec.ExpiresAt)
 		expiresAt, err := apiKeyExpiry(spec.ExpiresAt)
 		if err != nil {
 			return err
+		}
+		if missingToken && spec.ExpiresAt == "" {
+			expiresAt = key.ExpiresAt
 		}
 		if issued, err = pid.Decode[pid.APIKeyResponseDto](session.RenewAPIKey(ctx, key.ID, pid.APIKeyRenewDto{
 			ExpiresAt:        expiresAt,
