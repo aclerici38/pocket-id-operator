@@ -1502,7 +1502,7 @@ func (r *Reconciler) secretRegenDecision(ctx context.Context, oidcClient *pocket
 		return d, nil
 	}
 	keys := r.GetSecretKeys(oidcClient)
-	if _, exists := d.existing.Data[keys.ClientSecret]; !exists {
+	if len(d.existing.Data[keys.ClientSecret]) == 0 {
 		d.regenerate, d.trigger = true, "initial"
 		return d, nil
 	}

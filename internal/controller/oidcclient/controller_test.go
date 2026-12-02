@@ -2068,6 +2068,7 @@ func TestSecretRegenDecision(t *testing.T) {
 	}{
 		{name: "missing secret is initial creation", secret: nil, wantRegen: true, wantScheduled: false},
 		{name: "missing client_secret regenerates unscheduled", secret: &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: testNamespace}, Data: map[string][]byte{"client_id": []byte("c-id")}}, wantRegen: true, wantScheduled: false},
+		{name: "empty client_secret regenerates unscheduled", secret: &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: testNamespace}, Data: map[string][]byte{"client_secret": {}}}, wantRegen: true},
 		{name: "manual annotation regenerates unscheduled", regenAnnotation: true, secret: fullSecret(-1 * time.Hour), wantRegen: true, wantScheduled: false},
 		{name: "scheduled rotation due", rotation: dueRotation, secret: fullSecret(-48 * time.Hour), wantRegen: true, wantScheduled: true},
 		{name: "not due does not regenerate", rotation: dueRotation, secret: fullSecret(-1 * time.Hour), wantRegen: false, wantScheduled: false},
