@@ -13,10 +13,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
 func TestReconcileDelete_RemovesFinalizersWhenUnreferenced(t *testing.T) {
@@ -41,8 +41,7 @@ func TestReconcileDelete_RemovesFinalizersWhenUnreferenced(t *testing.T) {
 		Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{},
 	}
 
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
+	client := commontest.NewClientBuilder(scheme).
 		WithObjects(user, instance).
 		Build()
 
@@ -76,8 +75,7 @@ func TestReconcileDelete_SkipsPocketIDDeletionByDefault(t *testing.T) {
 		},
 	}
 
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
+	client := commontest.NewClientBuilder(scheme).
 		WithObjects(user).
 		WithStatusSubresource(user).
 		Build()
@@ -126,8 +124,7 @@ func TestReconcileDelete_SkipsPocketIDDeletionWithWrongAnnotationValue(t *testin
 		},
 	}
 
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
+	client := commontest.NewClientBuilder(scheme).
 		WithObjects(user).
 		WithStatusSubresource(user).
 		Build()
@@ -175,8 +172,7 @@ func TestReconcileDelete_AttemptsPocketIDDeletionWithAnnotation(t *testing.T) {
 		},
 	}
 
-	client := fake.NewClientBuilder().
-		WithScheme(scheme).
+	client := commontest.NewClientBuilder(scheme).
 		WithObjects(user).
 		WithStatusSubresource(user).
 		Build()
@@ -258,8 +254,7 @@ func TestReconcileDelete_UserAlreadyDeletedInPocketID(t *testing.T) {
 		Data:       map[string][]byte{"token": []byte("key")},
 	}
 
-	k8s := fake.NewClientBuilder().
-		WithScheme(scheme).
+	k8s := commontest.NewClientBuilder(scheme).
 		WithObjects(user, instance, secret).
 		Build()
 

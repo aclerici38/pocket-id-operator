@@ -9,11 +9,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
-	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
 // A scope a policy still releases claims with stays Ready while its deletion is blocked,
@@ -51,13 +50,9 @@ func TestReconcileDelete_BlockedScopeBecomesReady(t *testing.T) {
 		},
 	}
 
-	c := fake.NewClientBuilder().
-		WithScheme(scheme).
+	c := commontest.NewClientBuilder(scheme).
 		WithObjects(instance, scope, policy).
 		WithStatusSubresource(scope).
-		WithIndex(&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}, common.ClaimMappingPolicyScopeIndexKey, func(o client.Object) []string {
-			return helpers.ClaimMappingPolicyScopes(o.(*pocketidinternalv1alpha1.PocketIDClaimMappingPolicy))
-		}).
 		Build()
 
 	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: c, APIReader: c}}

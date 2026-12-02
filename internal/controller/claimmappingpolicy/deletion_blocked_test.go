@@ -9,10 +9,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
 // A policy an OIDC client still references stays Ready while its deletion is blocked, since
@@ -46,8 +46,7 @@ func TestReconcileDelete_BlockedPolicyBecomesReady(t *testing.T) {
 		},
 	}
 
-	c := fake.NewClientBuilder().
-		WithScheme(scheme).
+	c := commontest.NewClientBuilder(scheme).
 		WithObjects(policy, oidcClient).
 		WithStatusSubresource(policy).
 		Build()

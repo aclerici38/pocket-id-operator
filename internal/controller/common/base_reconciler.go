@@ -241,47 +241,6 @@ func PatchStatus(ctx context.Context, c client.Client, obj, base client.Object) 
 	return c.Status().Patch(ctx, obj, client.RawPatch(types.MergePatchType, data))
 }
 
-// IsReferencedByList checks if a resource is referenced by any item in a list.
-// Items that are being deleted don't count, so resources referencing each other
-// can't block each other's deletion forever.
-//
-// Parameters:
-//   - ctx: context for the operation
-//   - c: the client to use for listing
-//   - indexKey: the field index key to try first (e.g., common.UserGroupUserRefIndexKey)
-//   - indexValue: the value to match in the index (e.g., "namespace/name")
-//   - list: an empty ObjectList to populate (e.g., &PocketIDUserGroupList{})
-//   - predicate: a function that checks if a single item references the resource
-func IsReferencedByList(
-	ctx context.Context,
-	c client.Client,
-	indexKey string,
-	indexValue string,
-	list client.ObjectList,
-	predicate func(item client.Object) bool,
-) (bool, error) {
-	indexed := c.List(ctx, list, client.MatchingFields{indexKey: indexValue}) == nil
-	if !indexed {
-		if err := c.List(ctx, list); err != nil {
-			return false, err
-		}
-	}
-
-	items, err := meta.ExtractList(list)
-	if err != nil {
-		return false, err
-	}
-
-	for _, item := range items {
-		obj := item.(client.Object)
-		if obj.GetDeletionTimestamp().IsZero() && (indexed || predicate(obj)) {
-			return true, nil
-		}
-	}
-
-	return false, nil
-}
-
 // SelectsInstance reports whether selector selects instance.
 func SelectsInstance(ctx context.Context, c client.Client, selector *metav1.LabelSelector, instance *pocketidv1alpha1.PocketIDInstance) bool {
 	selected, err := SelectInstance(ctx, c, selector)

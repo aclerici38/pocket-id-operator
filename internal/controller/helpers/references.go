@@ -5,7 +5,6 @@ import (
 	stderrors "errors"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -13,6 +12,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
 
@@ -35,13 +35,8 @@ func ResolveUserReferences(
 			return nil, fmt.Errorf("user reference contains an empty name")
 		}
 
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = defaultNamespace
-		}
-
 		user := &pocketidv1alpha1.PocketIDUser{}
-		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, user); err != nil {
+		if err := c.Get(ctx, common.RefKey(ref.Namespace, ref.Name, defaultNamespace), user); err != nil {
 			return nil, fmt.Errorf("get user %s: %w", ref.Name, err)
 		}
 
@@ -73,13 +68,8 @@ func ResolveOIDCClientReferences(
 			return nil, fmt.Errorf("OIDC client reference contains an empty name")
 		}
 
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = defaultNamespace
-		}
-
 		oidcClient := &pocketidv1alpha1.PocketIDOIDCClient{}
-		if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, oidcClient); err != nil {
+		if err := c.Get(ctx, common.RefKey(ref.Namespace, ref.Name, defaultNamespace), oidcClient); err != nil {
 			return nil, fmt.Errorf("get OIDC client %s: %w", ref.Name, err)
 		}
 
@@ -141,13 +131,9 @@ func userGroupCRGroupID(
 	ref pocketidv1alpha1.NamespacedUserGroupReference,
 	defaultNamespace string,
 ) (string, error) {
-	namespace := ref.Namespace
-	if namespace == "" {
-		namespace = defaultNamespace
-	}
 
 	group := &pocketidv1alpha1.PocketIDUserGroup{}
-	if err := c.Get(ctx, client.ObjectKey{Namespace: namespace, Name: ref.Name}, group); err != nil {
+	if err := c.Get(ctx, common.RefKey(ref.Namespace, ref.Name, defaultNamespace), group); err != nil {
 		return "", fmt.Errorf("get user group %s: %w", ref.Name, err)
 	}
 
@@ -200,19 +186,6 @@ func lookupUserGroupByID(ctx context.Context, lookup *pocketid.Client, id string
 	return group.ID, nil
 }
 
-// ClaimMappingPolicyRef returns the PocketIDClaimMappingPolicy CR the OIDC client references, if any.
-func ClaimMappingPolicyRef(oidcClient *pocketidv1alpha1.PocketIDOIDCClient) (client.ObjectKey, bool) {
-	ref := oidcClient.Spec.ClaimMappingPolicyRef
-	if ref == nil || ref.Name == "" {
-		return client.ObjectKey{}, false
-	}
-	namespace := ref.Namespace
-	if namespace == "" {
-		namespace = oidcClient.Namespace
-	}
-	return client.ObjectKey{Namespace: namespace, Name: ref.Name}, true
-}
-
 // ResolveClaimMappingPolicyID returns the Pocket-ID ID of the policy the OIDC client references,
 // or "" for the instance's default policy. A policyID is passed through as is: Pocket-ID rejects
 // an unknown one on the client write.
@@ -237,7 +210,7 @@ func ResolveClaimMappingPolicyID(ctx context.Context, c client.Client, lookup *p
 		return ids[0], nil
 	}
 
-	key, _ := ClaimMappingPolicyRef(oidcClient)
+	key, _ := common.ClaimMappingPolicyRef(oidcClient)
 	policy := &pocketidv1alpha1.PocketIDClaimMappingPolicy{}
 	if err := c.Get(ctx, key, policy); err != nil {
 		return "", fmt.Errorf("get claim mapping policy %s: %w", key.Name, err)
@@ -263,14 +236,4 @@ func ClaimMappingPolicyIDsNamed(ctx context.Context, lookup *pocketid.Client, na
 		}
 	}
 	return ids, nil
-}
-
-// ClaimMappingPolicyScopes returns every scope key the policy releases claims with.
-func ClaimMappingPolicyScopes(policy *pocketidv1alpha1.PocketIDClaimMappingPolicy) []string {
-	var keys []string
-	for _, mapping := range policy.Spec.ClaimMappings {
-		keys = append(keys, mapping.Scopes...)
-	}
-	slices.Sort(keys)
-	return slices.Compact(keys)
 }

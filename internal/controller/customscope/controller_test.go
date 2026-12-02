@@ -7,12 +7,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
-	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
 // Scope keys are per instance, so only a policy for the scope's own instance protects it.
@@ -46,12 +44,8 @@ func TestIsScopeReferencedByPolicy_OnlyCountsTheScopesInstance(t *testing.T) {
 		policyInstance string
 		want           bool
 	}{{"b", false}, {"a", true}} {
-		c := fake.NewClientBuilder().
-			WithScheme(scheme).
+		c := commontest.NewClientBuilder(scheme).
 			WithObjects(instance("a"), instance("b"), policy(tc.policyInstance)).
-			WithIndex(&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}, common.ClaimMappingPolicyScopeIndexKey, func(o client.Object) []string {
-				return helpers.ClaimMappingPolicyScopes(o.(*pocketidinternalv1alpha1.PocketIDClaimMappingPolicy))
-			}).
 			Build()
 
 		got, err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: c}}).isScopeReferencedByPolicy(context.Background(), scope)

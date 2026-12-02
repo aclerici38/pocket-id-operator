@@ -1048,39 +1048,9 @@ func (r *Reconciler) UpdateOIDCClientStatus(ctx context.Context, oidcClient *poc
 	return common.PatchStatus(ctx, r.Client, oidcClient, base)
 }
 
-func (r *Reconciler) isOIDCClientReferencedByUserGroup(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (bool, error) {
-	clientKey := fmt.Sprintf("%s/%s", oidcClient.Namespace, oidcClient.Name)
-	return common.IsReferencedByList(
-		ctx,
-		r.Client,
-		common.UserGroupAllowedOIDCClientIndexKey,
-		clientKey,
-		&pocketidinternalv1alpha1.PocketIDUserGroupList{},
-		func(item client.Object) bool {
-			group := item.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-			return userGroupAllowsOIDCClient(group, oidcClient.Namespace, oidcClient.Name)
-		},
-	)
-}
-
-func userGroupAllowsOIDCClient(group *pocketidinternalv1alpha1.PocketIDUserGroup, clientNamespace, clientName string) bool {
-	for _, ref := range group.Spec.AllowedOIDCClients {
-		if ref.Name == "" {
-			continue
-		}
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = group.Namespace
-		}
-		if ref.Name == clientName && namespace == clientNamespace {
-			return true
-		}
-	}
-	return false
-}
-
 func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (ctrl.Result, error) {
-	referencedByUserGroup, err := r.isOIDCClientReferencedByUserGroup(ctx, oidcClient)
+	referencedByUserGroup, err := common.IsReferenced(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{},
+		common.UserGroupAllowedOIDCClientIndexKey, client.ObjectKeyFromObject(oidcClient).String())
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDUserGroup references")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
@@ -1869,45 +1839,16 @@ func (r *Reconciler) GetSecretKeys(oidcClient *pocketidinternalv1alpha1.PocketID
 	return keys
 }
 
+// requestsForUserGroup enqueues the OIDC clients that allow the group, and those the group allows.
 func (r *Reconciler) requestsForUserGroup(ctx context.Context, obj client.Object) []reconcile.Request {
-	group, ok := obj.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-	if !ok {
-		return nil
-	}
-
-	seen := make(map[client.ObjectKey]struct{})
-	var requests []reconcile.Request
-
-	// Forward: OIDCClients whose spec.allowedUserGroups references this group
-	clients := &pocketidinternalv1alpha1.PocketIDOIDCClientList{}
-	if err := r.List(ctx, clients, client.MatchingFields{
-		common.OIDCClientAllowedGroupIndexKey: client.ObjectKeyFromObject(group).String(),
-	}); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list OIDC clients for user group", "userGroup", client.ObjectKeyFromObject(group))
-		return nil
-	}
-	for i := range clients.Items {
-		key := client.ObjectKeyFromObject(&clients.Items[i])
-		seen[key] = struct{}{}
-		requests = append(requests, reconcile.Request{NamespacedName: key})
-	}
-
-	// Reverse: OIDCClients referenced in this UserGroup's spec.allowedOIDCClients
+	group := obj.(*pocketidinternalv1alpha1.PocketIDUserGroup)
+	requests := common.ReferrerRequests(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{},
+		common.OIDCClientAllowedGroupIndexKey, client.ObjectKeyFromObject(group).String())
 	for _, ref := range group.Spec.AllowedOIDCClients {
-		if ref.Name == "" {
-			continue
-		}
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = group.Namespace
-		}
-		key := client.ObjectKey{Namespace: namespace, Name: ref.Name}
-		if _, ok := seen[key]; !ok {
-			seen[key] = struct{}{}
-			requests = append(requests, reconcile.Request{NamespacedName: key})
+		if ref.Name != "" {
+			requests = append(requests, reconcile.Request{NamespacedName: common.RefKey(ref.Namespace, ref.Name, group.Namespace)})
 		}
 	}
-
 	return requests
 }
 
@@ -1980,110 +1921,8 @@ func (r *Reconciler) requestsForInstance(ctx context.Context, obj client.Object)
 	return requests
 }
 
-// requestsForAPI enqueues OIDC clients whose spec.apiAccess references the given API,
-// so they re-resolve permission IDs when the API's spec changes.
-func (r *Reconciler) requestsForAPI(ctx context.Context, obj client.Object) []reconcile.Request {
-	api, ok := obj.(*pocketidinternalv1alpha1.PocketIDAPI)
-	if !ok {
-		return nil
-	}
-
-	clients := &pocketidinternalv1alpha1.PocketIDOIDCClientList{}
-	if err := r.List(ctx, clients, client.MatchingFields{
-		common.OIDCClientAPIAccessIndexKey: client.ObjectKeyFromObject(api).String(),
-	}); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list OIDC clients for API", "api", client.ObjectKeyFromObject(api))
-		return nil
-	}
-
-	requests := make([]reconcile.Request, 0, len(clients.Items))
-	for i := range clients.Items {
-		requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&clients.Items[i])})
-	}
-	return requests
-}
-
-// requestsForClaimMappingPolicy enqueues the OIDC clients that reference the given policy.
-func (r *Reconciler) requestsForClaimMappingPolicy(ctx context.Context, obj client.Object) []reconcile.Request {
-	clients := &pocketidinternalv1alpha1.PocketIDOIDCClientList{}
-	if err := r.List(ctx, clients, client.MatchingFields{
-		common.OIDCClientClaimMappingPolicyIndexKey: client.ObjectKeyFromObject(obj).String(),
-	}); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list OIDC clients for claim mapping policy", "policy", client.ObjectKeyFromObject(obj))
-		return nil
-	}
-
-	requests := make([]reconcile.Request, 0, len(clients.Items))
-	for i := range clients.Items {
-		requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&clients.Items[i])})
-	}
-	return requests
-}
-
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
-	ctx := context.Background()
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &pocketidinternalv1alpha1.PocketIDOIDCClient{}, common.OIDCClientAllowedGroupIndexKey, func(raw client.Object) []string {
-		oidcClient, ok := raw.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-		if !ok {
-			return nil
-		}
-
-		if len(oidcClient.Spec.AllowedUserGroups) == 0 {
-			return nil
-		}
-
-		keys := make([]string, 0, len(oidcClient.Spec.AllowedUserGroups))
-		for _, ref := range oidcClient.Spec.AllowedUserGroups {
-			if ref.Name == "" {
-				continue
-			}
-			namespace := ref.Namespace
-			if namespace == "" {
-				namespace = oidcClient.Namespace
-			}
-			keys = append(keys, fmt.Sprintf("%s/%s", namespace, ref.Name))
-		}
-		return keys
-	}); err != nil {
-		return err
-	}
-
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &pocketidinternalv1alpha1.PocketIDOIDCClient{}, common.OIDCClientAPIAccessIndexKey, func(raw client.Object) []string {
-		oidcClient, ok := raw.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-		if !ok {
-			return nil
-		}
-
-		if len(oidcClient.Spec.APIAccess) == 0 {
-			return nil
-		}
-
-		keys := make([]string, 0, len(oidcClient.Spec.APIAccess))
-		for _, grant := range oidcClient.Spec.APIAccess {
-			if grant.APIRef.Name == "" {
-				continue
-			}
-			namespace := grant.APIRef.Namespace
-			if namespace == "" {
-				namespace = oidcClient.Namespace
-			}
-			keys = append(keys, fmt.Sprintf("%s/%s", namespace, grant.APIRef.Name))
-		}
-		return keys
-	}); err != nil {
-		return err
-	}
-
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &pocketidinternalv1alpha1.PocketIDOIDCClient{}, common.OIDCClientClaimMappingPolicyIndexKey, func(raw client.Object) []string {
-		if ref, ok := helpers.ClaimMappingPolicyRef(raw.(*pocketidinternalv1alpha1.PocketIDOIDCClient)); ok {
-			return []string{ref.String()}
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, builder.WithPredicates(oidcClientPredicate())).
 		Owns(&corev1.Secret{}, builder.WithPredicates(credentialsSecretPredicate())).
@@ -2098,12 +1937,12 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// changes gives clients an instant re-resolve instead of waiting for a resync.
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDAPI{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForAPI),
+			common.EnqueueReferrers(r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{}, common.OIDCClientAPIAccessIndexKey),
 		).
 		// Unfiltered for the same reason: clients resolve their policy from its status.policyID.
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForClaimMappingPolicy),
+			common.EnqueueReferrers(r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{}, common.OIDCClientClaimMappingPolicyIndexKey),
 		).
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDInstance{},

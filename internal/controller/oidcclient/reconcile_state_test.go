@@ -13,10 +13,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
 // reconcileFixture builds a reconciler whose whole dependency chain — instance, API key,
@@ -91,12 +91,9 @@ func reconcilerAgainst(t *testing.T, url string, oidcClient *pocketidinternalv1a
 	api := readyAPI([]pocketidinternalv1alpha1.ObservedAPIPermission{{ID: "p-read", Key: "read:orders"}})
 	api.Namespace = testNamespace
 
-	c := fake.NewClientBuilder().
-		WithScheme(s).
+	c := commontest.NewClientBuilder(s).
 		WithObjects(instance, apiKeySecret, api, oidcClient).
 		WithStatusSubresource(instance, api, oidcClient).
-		WithIndex(&pocketidinternalv1alpha1.PocketIDUserGroup{}, common.UserGroupAllowedOIDCClientIndexKey,
-			func(client.Object) []string { return nil }).
 		Build()
 
 	return &Reconciler{

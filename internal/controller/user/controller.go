@@ -175,47 +175,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return common.ApplyResync(ctrl.Result{}), nil
 }
 
-func (r *Reconciler) isUserReferencedByUserGroup(ctx context.Context, userName, userNamespace string) (bool, error) {
-	userKey := fmt.Sprintf("%s/%s", userNamespace, userName)
-	return common.IsReferencedByList(
-		ctx,
-		r.Client,
-		common.UserGroupUserRefIndexKey,
-		userKey,
-		&pocketidinternalv1alpha1.PocketIDUserGroupList{},
-		func(item client.Object) bool {
-			group := item.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-			return userGroupHasUserRef(group, userName, userNamespace)
-		},
-	)
-}
-
-func userGroupHasUserRef(group *pocketidinternalv1alpha1.PocketIDUserGroup, userName, userNamespace string) bool {
-	if group.Spec.Users == nil {
-		return false
-	}
-	for _, ref := range group.Spec.Users.UserRefs {
-		if ref.Name == "" {
-			continue
-		}
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = group.Namespace
-		}
-		if ref.Name == userName && namespace == userNamespace {
-			return true
-		}
-	}
-	return false
-}
-
 // ReconcileDelete handles user deletion
 func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 	r.apiKeysChecked.Delete(user.UID)
 
 	// Check if user is referenced by user groups
-	referencedByUserGroup, err := r.isUserReferencedByUserGroup(ctx, user.Name, user.Namespace)
+	referencedByUserGroup, err := common.IsReferenced(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{},
+		common.UserGroupUserRefIndexKey, client.ObjectKeyFromObject(user).String())
 	if err != nil {
 		log.Error(err, "Failed to check PocketIDUserGroup references")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil

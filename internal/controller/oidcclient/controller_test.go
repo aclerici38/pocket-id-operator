@@ -29,6 +29,7 @@ import (
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
 	"github.com/aclerici38/pocket-id-operator/internal/metrics"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
@@ -2271,24 +2272,8 @@ func TestReconcileSecret_SelfHealsAfterLostInstanceWrite(t *testing.T) {
 }
 
 func newAggregationFakeClient(scheme *runtime.Scheme, objs ...client.Object) client.Client {
-	return fake.NewClientBuilder().
-		WithScheme(scheme).
+	return commontest.NewClientBuilder(scheme).
 		WithObjects(objs...).
-		WithIndex(&pocketidinternalv1alpha1.PocketIDUserGroup{}, "pocketidusergroup.allowedOIDCClient", func(raw client.Object) []string {
-			ug := raw.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-			var keys []string
-			for _, ref := range ug.Spec.AllowedOIDCClients {
-				if ref.Name == "" {
-					continue
-				}
-				ns := ref.Namespace
-				if ns == "" {
-					ns = ug.Namespace
-				}
-				keys = append(keys, ns+"/"+ref.Name)
-			}
-			return keys
-		}).
 		Build()
 }
 
@@ -2644,18 +2629,6 @@ func TestAggregateAllowedUserGroupIDs_UnionsExternalAndReverseRefs(t *testing.T)
 	}
 }
 
-func TestUserGroupAllowsOIDCClient_IgnoresRefsWithoutName(t *testing.T) {
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{Name: "group-a", Namespace: testNamespace},
-		Spec: pocketidinternalv1alpha1.PocketIDUserGroupSpec{
-			AllowedOIDCClients: []pocketidinternalv1alpha1.NamespacedOIDCClientReference{{Name: ""}},
-		},
-	}
-	if userGroupAllowsOIDCClient(group, testNamespace, "client-a") {
-		t.Error("expected an empty client ref to match nothing")
-	}
-}
-
 func TestReconcileDelete_RemoveFinalizerWithoutDeleting(t *testing.T) {
 	// Any request fails against this URL, so a delete attempt returns an error.
 	instance := &pocketidinternalv1alpha1.PocketIDInstance{
@@ -2698,8 +2671,7 @@ func TestReconcileDelete_RemoveFinalizerWithoutDeleting(t *testing.T) {
 				Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{},
 			}
 
-			fakeClient := fake.NewClientBuilder().
-				WithScheme(scheme).
+			fakeClient := commontest.NewClientBuilder(scheme).
 				WithObjects(append(objects, resource)...).
 				Build()
 
