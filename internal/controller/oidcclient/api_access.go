@@ -21,9 +21,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 
+	"k8s.io/apimachinery/pkg/api/meta"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -32,7 +32,6 @@ import (
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
-	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
 
@@ -147,7 +146,7 @@ func (r *Reconciler) resolveAPIAccess(ctx context.Context, oidcClient *pocketidi
 			if err := r.Get(ctx, client.ObjectKey{Namespace: namespace, Name: grant.APIRef.Name}, api); err != nil {
 				return nil, fmt.Errorf("get API %s: %w", grant.APIRef.Name, err)
 			}
-			if !helpers.IsResourceReady(api.Status.Conditions) {
+			if !meta.IsStatusConditionTrue(api.Status.Conditions, "Ready") {
 				return nil, fmt.Errorf("API %s is not ready (Ready condition not True)", grant.APIRef.Name)
 			}
 			if api.Status.APIID == "" {
@@ -289,20 +288,10 @@ func (r *Reconciler) resolveAPITokenParams(ctx context.Context, oidcClient *pock
 	}
 
 	params := make([]apiTokenParams, 0, len(byName))
-	for _, name := range sortedKeysOf(byName) {
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
 		params = append(params, *byName[name])
 	}
 	return params, nil
-}
-
-// sortedKeysOf returns the map's keys, sorted.
-func sortedKeysOf(entries map[string]*apiTokenParams) []string {
-	names := make([]string, 0, len(entries))
-	for name := range entries {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
 }
 
 // accessRequested reports whether a flow is granted: the explicit flag when set, otherwise
@@ -326,11 +315,12 @@ func collectPermissionIDs(keys []string, keyToID map[string]string, apiName stri
 	return nil
 }
 
+// sortedKeys returns the set's members sorted, as an empty rather than nil slice when it has none.
 func sortedKeys(set map[string]struct{}) []string {
 	keys := make([]string, 0, len(set))
 	for k := range set {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	return keys
 }

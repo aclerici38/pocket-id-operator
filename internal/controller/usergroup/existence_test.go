@@ -17,6 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
@@ -204,7 +205,7 @@ func TestCreateOrAdoptUserGroup(t *testing.T) {
 			fc := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(group).WithStatusSubresource(group).Build()
 			f := &fakeGroups{groups: tt.groups, createStatus: tt.createStatus}
 
-			requeue, err := (&Reconciler{Client: fc}).createOrAdoptUserGroup(context.Background(), group, f.client(t))
+			requeue, err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}).createOrAdoptUserGroup(context.Background(), group, f.client(t))
 			if err != nil || !requeue {
 				t.Fatalf("createOrAdoptUserGroup = %v, %v; want a requeue", requeue, err)
 			}

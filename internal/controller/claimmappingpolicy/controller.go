@@ -24,7 +24,6 @@ import (
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -51,10 +50,7 @@ const (
 
 // Reconciler reconciles a PocketIDClaimMappingPolicy object
 type Reconciler struct {
-	client.Client
 	common.BaseReconciler
-	APIReader client.Reader
-	Scheme    *runtime.Scheme
 }
 
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidclaimmappingpolicies,verbs=get;list;watch;create;update;patch;delete
@@ -65,7 +61,6 @@ type Reconciler struct {
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	r.EnsureClient(r.Client)
 
 	policy := &pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}
 	if err := r.Get(ctx, req.NamespacedName, policy); err != nil {
@@ -101,8 +96,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if validationResult := r.ValidateInstanceReady(ctx, policy, instance); validationResult.ShouldRequeue {
-		return ctrl.Result{RequeueAfter: validationResult.RequeueAfter}, validationResult.Error
+	if !r.ValidateInstanceReady(ctx, policy, instance) {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	apiClient, result, err := r.GetAPIClientOrRequeue(ctx, policy, instance)
@@ -285,7 +280,6 @@ func (r *Reconciler) isPolicyReferencedByOIDCClient(ctx context.Context, policy 
 }
 
 func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) (ctrl.Result, error) {
-	r.EnsureClient(r.Client)
 	referenced, err := r.isPolicyReferencedByOIDCClient(ctx, policy)
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDOIDCClient references")

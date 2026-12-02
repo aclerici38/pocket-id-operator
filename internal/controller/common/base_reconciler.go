@@ -4,13 +4,13 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
-	"time"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
@@ -28,36 +28,8 @@ type ConditionedResource interface {
 // BaseReconciler provides common reconciliation utilities for all controllers
 type BaseReconciler struct {
 	client.Client
+	// APIReader reads from the API server directly, for objects the cache doesn't hold or may hold stale.
 	APIReader client.Reader
-}
-
-// EnsureClient sets the base client if it hasn't been initialized.
-func (r *BaseReconciler) EnsureClient(fallback client.Client) {
-	if r.Client == nil {
-		r.Client = fallback
-	}
-}
-
-// resourceKind returns a human-readable kind string for a managed resource.
-func resourceKind(obj client.Object) string {
-	switch obj.(type) {
-	case *pocketidv1alpha1.PocketIDUser:
-		return "PocketIDUser"
-	case *pocketidv1alpha1.PocketIDUserGroup:
-		return "PocketIDUserGroup"
-	case *pocketidv1alpha1.PocketIDOIDCClient:
-		return "PocketIDOIDCClient"
-	case *pocketidv1alpha1.PocketIDInstance:
-		return "PocketIDInstance"
-	case *pocketidv1alpha1.PocketIDAPI:
-		return "PocketIDAPI"
-	case *pocketidv1alpha1.PocketIDCustomScope:
-		return "PocketIDCustomScope"
-	case *pocketidv1alpha1.PocketIDClaimMappingPolicy:
-		return "PocketIDClaimMappingPolicy"
-	default:
-		return obj.GetObjectKind().GroupVersionKind().Kind
-	}
 }
 
 // SetReadyCondition updates the Ready condition on a resource
@@ -80,43 +52,28 @@ func (r *BaseReconciler) SetReadyCondition(ctx context.Context, obj ConditionedR
 		return err
 	}
 
-	metrics.RecordReadiness(resourceKind(obj), obj.GetNamespace(), obj.GetName(), status == metav1.ConditionTrue)
+	kind := obj.GetObjectKind().GroupVersionKind().Kind
+	if gvk, err := apiutil.GVKForObject(obj, r.Scheme()); err == nil {
+		kind = gvk.Kind
+	}
+	metrics.RecordReadiness(kind, obj.GetNamespace(), obj.GetName(), status == metav1.ConditionTrue)
 
 	return nil
 }
 
-// InstanceValidationResult contains the result of instance validation
-type InstanceValidationResult struct {
-	Instance      *pocketidv1alpha1.PocketIDInstance
-	ShouldRequeue bool
-	RequeueAfter  time.Duration
-	Error         error
-}
-
-// ValidateInstanceReady performs the common instance validation flow
-func (r *BaseReconciler) ValidateInstanceReady(ctx context.Context, obj ConditionedResource, instance *pocketidv1alpha1.PocketIDInstance) *InstanceValidationResult {
-	if !InstanceReady(instance) {
+// ValidateInstanceReady reports whether the instance is ready for obj to reconcile against,
+// setting obj's Ready condition to say what it waits for when it isn't.
+func (r *BaseReconciler) ValidateInstanceReady(ctx context.Context, obj ConditionedResource, instance *pocketidv1alpha1.PocketIDInstance) bool {
+	if !meta.IsStatusConditionTrue(instance.Status.Conditions, "Ready") {
 		_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, "InstanceNotReady",
 			fmt.Sprintf("Waiting for PocketID instance '%s/%s' to be ready", instance.Namespace, instance.Name))
-		return &InstanceValidationResult{
-			Instance:      instance,
-			ShouldRequeue: true,
-			RequeueAfter:  Requeue,
-		}
+		return false
 	}
 	if reason, message, blocked := InstanceVersionBlocked(instance); blocked {
 		_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, reason, message)
-		return &InstanceValidationResult{
-			Instance:      instance,
-			ShouldRequeue: true,
-			RequeueAfter:  Requeue,
-		}
+		return false
 	}
-
-	return &InstanceValidationResult{
-		Instance:      instance,
-		ShouldRequeue: false,
-	}
+	return true
 }
 
 // GetAPIClientOrRequeue creates an API client for the instance, or returns a requeue result if not ready.
@@ -238,53 +195,31 @@ func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 	return ctrl.Result{}, nil
 }
 
-// CreateOrAdoptResult contains the result of a create-or-adopt operation.
-type CreateOrAdoptResult[T any] struct {
-	// Resource is the created or adopted resource from Pocket-ID
-	Resource T
-	// IsNewlyCreated is true if the resource was newly created (not adopted)
-	IsNewlyCreated bool
-}
+// CreateOrAdopt creates a Pocket-ID resource, or adopts the existing one when Pocket-ID reports
+// a conflict, and counts the operation under kind. It reports whether the resource was created.
+// It is only for a resource with no status ID yet.
+func CreateOrAdopt[T any](ctx context.Context, kind, id string, create, findExisting func() (*T, error)) (*T, bool, error) {
+	log := logf.FromContext(ctx).WithValues("kind", kind, "id", id)
 
-// CreateOrAdoptConfig contains the configuration for a create-or-adopt operation.
-type CreateOrAdoptConfig[T any] struct {
-	// ResourceKind is the human-readable kind name for logging (e.g., "user", "OIDC client")
-	ResourceKind string
-	// ResourceID is the identifier for logging (e.g., username, clientID)
-	ResourceID string
-	// Create attempts to create the resource and returns the created resource
-	Create func() (T, error)
-	// FindExisting attempts to find an existing resource for adoption
-	FindExisting func() (T, error)
-	// IsNil checks if the resource is nil (for generic nil checking)
-	IsNil func(T) bool
-}
-
-// CreateOrAdopt implements the common create-or-adopt pattern for Pocket-ID resources.
-// It tries to create the resource. If creation fails with "already exists",
-// it attempts to find and adopt the existing resource.
-// This should only be called when the resource has no status ID (i.e., first creation).
-func CreateOrAdopt[T any](ctx context.Context, config CreateOrAdoptConfig[T]) (*CreateOrAdoptResult[T], error) {
-	log := logf.FromContext(ctx)
-
-	log.Info("Creating resource in Pocket-ID", "kind", config.ResourceKind, "id", config.ResourceID)
-	resource, err := config.Create()
-	if err != nil {
-		if pocketid.IsAlreadyExistsError(err) {
-			log.Info("Resource already exists in Pocket-ID, attempting to adopt", "kind", config.ResourceKind, "id", config.ResourceID)
-			existing, findErr := config.FindExisting()
-			if findErr != nil {
-				return nil, fmt.Errorf("find existing %s after create conflict: %w", config.ResourceKind, findErr)
-			}
-			if config.IsNil(existing) {
-				return nil, fmt.Errorf("create %s failed with conflict but could not find existing: %w", config.ResourceKind, err)
-			}
-			log.Info("Adopting existing resource from Pocket-ID", "kind", config.ResourceKind, "id", config.ResourceID)
-			return &CreateOrAdoptResult[T]{Resource: existing, IsNewlyCreated: false}, nil
-		}
-		return nil, fmt.Errorf("create %s: %w", config.ResourceKind, err)
+	log.Info("Creating resource in Pocket-ID")
+	resource, err := create()
+	if err == nil {
+		metrics.ResourceOperations.WithLabelValues(kind, "created").Inc()
+		return resource, true, nil
 	}
-	return &CreateOrAdoptResult[T]{Resource: resource, IsNewlyCreated: true}, nil
+	if !pocketid.IsAlreadyExistsError(err) {
+		return nil, false, fmt.Errorf("create %s: %w", kind, err)
+	}
+	log.Info("Resource already exists in Pocket-ID, adopting")
+	existing, findErr := findExisting()
+	if findErr != nil {
+		return nil, false, fmt.Errorf("find existing %s after create conflict: %w", kind, findErr)
+	}
+	if existing == nil {
+		return nil, false, fmt.Errorf("create %s failed with conflict but could not find existing: %w", kind, err)
+	}
+	metrics.ResourceOperations.WithLabelValues(kind, "adopted").Inc()
+	return existing, false, nil
 }
 
 // ClearStatusField clears a status field on an object using a patch.
@@ -351,16 +286,6 @@ func IsReferencedByList(
 func SelectsInstance(ctx context.Context, c client.Client, selector *metav1.LabelSelector, instance *pocketidv1alpha1.PocketIDInstance) bool {
 	selected, err := SelectInstance(ctx, c, selector)
 	return err == nil && selected.UID == instance.UID
-}
-
-// InstanceReady checks if a PocketIDInstance has the Ready condition set to True
-func InstanceReady(instance *pocketidv1alpha1.PocketIDInstance) bool {
-	for _, cond := range instance.Status.Conditions {
-		if cond.Type == "Ready" && cond.Status == metav1.ConditionTrue {
-			return true
-		}
-	}
-	return false
 }
 
 var (

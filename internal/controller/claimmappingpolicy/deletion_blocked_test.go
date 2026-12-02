@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 // A policy an OIDC client still references stays Ready while its deletion is blocked, since
@@ -51,7 +52,7 @@ func TestReconcileDelete_BlockedPolicyBecomesReady(t *testing.T) {
 		WithStatusSubresource(policy).
 		Build()
 
-	r := &Reconciler{Client: c, APIReader: c, Scheme: scheme}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: c, APIReader: c}}
 	result, err := r.ReconcileDelete(context.Background(), policy)
 	if err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)

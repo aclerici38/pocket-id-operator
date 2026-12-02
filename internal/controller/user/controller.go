@@ -30,7 +30,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -63,13 +62,7 @@ const (
 
 // Reconciler reconciles a PocketIDUser object
 type Reconciler struct {
-	client.Client
 	common.BaseReconciler
-	// APIReader provides direct API reads for externally-managed secrets.
-	// Used only when reading user-provided secrets (userInfoSecretRef, secretRef for API keys)
-	// to avoid cache delays when secrets are created externally.
-	APIReader client.Reader
-	Scheme    *runtime.Scheme
 
 	// apiKeysChecked holds the UIDs of users whose keys this process has compared with Pocket-ID,
 	// so a restart or rollout checks every user's keys once.
@@ -85,7 +78,6 @@ type Reconciler struct {
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	r.EnsureClient(r.Client)
 
 	user := &pocketidinternalv1alpha1.PocketIDUser{}
 	if err := r.Get(ctx, req.NamespacedName, user); err != nil {
@@ -114,8 +106,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 
 	// Validate instance is ready using base reconciler
-	if validationResult := r.ValidateInstanceReady(ctx, user, instance); validationResult.ShouldRequeue {
-		return ctrl.Result{RequeueAfter: validationResult.RequeueAfter}, validationResult.Error
+	if !r.ValidateInstanceReady(ctx, user, instance) {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	apiClient, result, err := r.GetAPIClientOrRequeue(ctx, user, instance)
@@ -125,7 +117,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	// No user ID yet, create or adopt
 	if user.Status.UserID == "" {
-		requeue, err := r.createOrAdoptUser(ctx, user, apiClient, instance)
+		requeue, err := r.createOrAdoptUser(ctx, user, apiClient)
 		if err != nil {
 			log.Error(err, "Failed to create or adopt user")
 			_ = r.SetReadyCondition(ctx, user, metav1.ConditionFalse, common.ErrorReason(err, "ReconcileError"), err.Error())
@@ -220,7 +212,6 @@ func userGroupHasUserRef(group *pocketidinternalv1alpha1.PocketIDUserGroup, user
 // ReconcileDelete handles user deletion
 func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	r.EnsureClient(r.Client)
 	r.apiKeysChecked.Delete(user.UID)
 
 	// Check if user is referenced by user groups
@@ -409,7 +400,7 @@ func userPatch(user *pocketidinternalv1alpha1.PocketIDUser, input userInput) pid
 
 // createOrAdoptUser handles creation or adoption when no status ID exists.
 // Returns (requeue, error). On success, sets the status ID and signals a requeue.
-func (r *Reconciler) createOrAdoptUser(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, apiClient *pocketid.Client, instance *pocketidinternalv1alpha1.PocketIDInstance) (bool, error) {
+func (r *Reconciler) createOrAdoptUser(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, apiClient *pocketid.Client) (bool, error) {
 	log := logf.FromContext(ctx)
 
 	input, err := r.buildUserInput(ctx, user)
@@ -432,10 +423,8 @@ func (r *Reconciler) createOrAdoptUser(ctx context.Context, user *pocketidintern
 	}
 
 	patch := userPatch(user, input)
-	result, err := common.CreateOrAdopt(ctx, common.CreateOrAdoptConfig[*pid.UserDto]{
-		ResourceKind: "user",
-		ResourceID:   input.username,
-		Create: func() (*pid.UserDto, error) {
+	created, _, err := common.CreateOrAdopt(ctx, "PocketIDUser", input.username,
+		func() (*pid.UserDto, error) {
 			body := pid.UserCreateDto{
 				Username:    input.username,
 				FirstName:   patch.FirstName,
@@ -452,44 +441,14 @@ func (r *Reconciler) createOrAdoptUser(ctx context.Context, user *pocketidintern
 			}
 			return pid.Decode[*pid.UserDto](apiClient.CreateUser(ctx, body))
 		},
-		FindExisting: func() (*pid.UserDto, error) {
+		func() (*pid.UserDto, error) {
 			return r.FindExistingUser(ctx, apiClient, id, input.username, input.email)
 		},
-		IsNil: func(u *pid.UserDto) bool {
-			return u == nil
-		},
-	})
+	)
 	if err != nil {
 		return false, err
 	}
-
-	if result.Resource == nil {
-		return true, nil
-	}
-
-	operation := "adopted"
-	if result.IsNewlyCreated {
-		operation = "created"
-	}
-	metrics.ResourceOperations.WithLabelValues("PocketIDUser", operation).Inc()
-
-	if err := r.setUserID(ctx, user, result.Resource.ID); err != nil {
-		return false, err
-	}
-
-	// Generate one-time login token for newly created user only
-	if result.IsNewlyCreated {
-		token, err := createLoginToken(ctx, apiClient, result.Resource.ID)
-		if err != nil {
-			log.Error(err, "Failed to create one-time login token - user created but token not available")
-		} else {
-			if err := r.SetOneTimeLoginStatus(ctx, user, instance, token); err != nil {
-				return false, fmt.Errorf("set one-time login status: %w", err)
-			}
-		}
-	}
-
-	return true, nil
+	return true, r.setUserID(ctx, user, created.ID)
 }
 
 // pushUserState writes the spec's profile and custom claims, and returns the user as it stands
@@ -531,14 +490,8 @@ func (r *Reconciler) clearUserStatus(ctx context.Context, user *pocketidinternal
 func (r *Reconciler) updateUserStatus(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, pUser pid.UserDto) error {
 	base := user.DeepCopy()
 
-	oldSecretName := user.Status.UserInfoSecretName
 	secretName := userInfoOutputSecretName(user.Name)
-	if oldSecretName != "" && oldSecretName != secretName {
-		if err := helpers.DeleteSecretIfManaged(ctx, r.Client, user.Namespace, oldSecretName); err != nil {
-			return fmt.Errorf("delete old user info secret %s: %w", oldSecretName, err)
-		}
-	}
-	if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme, user, secretName, pUser); err != nil {
+	if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme(), user, secretName, pUser); err != nil {
 		return fmt.Errorf("ensure user info secret: %w", err)
 	}
 
@@ -573,9 +526,6 @@ func (r *Reconciler) SetOneTimeLoginStatus(ctx context.Context, user *pocketidin
 // createOneTimeToken generates a one-time login token for the user
 // if one doesn't already exist, and writes it to the CR status.
 func (r *Reconciler) createOneTimeToken(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, apiClient *pocketid.Client, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
-	if user.Status.UserID == "" {
-		return nil
-	}
 	if user.Status.OneTimeLoginExpiresAt != "" {
 		return nil
 	}
@@ -598,38 +548,21 @@ func createLoginToken(ctx context.Context, apiClient *pocketid.Client, userID st
 // cleanupOneTimeToken clears the one-time login token from status if it
 // has expired, or returns a requeue result to clean it up when it does expire.
 func (r *Reconciler) cleanupOneTimeToken(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser) (ctrl.Result, error) {
-	if user.Status.OneTimeLoginExpiresAt == "" {
-		return ctrl.Result{}, nil
-	}
-
-	if user.Status.OneTimeLoginToken == "" && user.Status.OneTimeLoginURL == "" {
+	if user.Status.OneTimeLoginExpiresAt == "" || user.Status.OneTimeLoginToken == "" && user.Status.OneTimeLoginURL == "" {
 		return ctrl.Result{}, nil
 	}
 
 	expiresAt, err := time.Parse(time.RFC3339, user.Status.OneTimeLoginExpiresAt)
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Invalid one-time login expiry timestamp")
-		return r.clearOneTimeLoginStatus(ctx, user)
+	} else if remaining := time.Until(expiresAt); remaining > 0 {
+		return ctrl.Result{RequeueAfter: remaining}, nil
 	}
 
-	now := time.Now().UTC()
-	if !expiresAt.After(now) {
-		return r.clearOneTimeLoginStatus(ctx, user)
-	}
-
-	return ctrl.Result{RequeueAfter: time.Until(expiresAt)}, nil
-}
-
-func (r *Reconciler) clearOneTimeLoginStatus(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser) (ctrl.Result, error) {
-	base := user.DeepCopy()
-	user.Status.OneTimeLoginToken = ""
-	user.Status.OneTimeLoginURL = ""
-
-	if err := common.PatchStatus(ctx, r.Client, user, base); err != nil {
-		return ctrl.Result{}, err
-	}
-
-	return ctrl.Result{}, nil
+	return ctrl.Result{}, r.ClearStatusField(ctx, user, func() {
+		user.Status.OneTimeLoginToken = ""
+		user.Status.OneTimeLoginURL = ""
+	})
 }
 
 // reconcileAPIKeys converges the user's API keys in Pocket-ID, and the Secrets holding their tokens, onto the spec.
@@ -715,7 +648,7 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 	}
 	if issued.Token != "" {
 		key = issued.APIKey
-		if err := ensureAPIKeySecret(ctx, r.Client, r.Scheme, user, secretName, issued.Token); err != nil {
+		if err := ensureAPIKeySecret(ctx, r.Client, r.Scheme(), user, secretName, issued.Token); err != nil {
 			// The retry creates another key, so revoke this one rather than leave a key nobody holds the token for.
 			if !exists {
 				if revokeErr := revokeAPIKey(ctx, session, key.ID); revokeErr != nil {

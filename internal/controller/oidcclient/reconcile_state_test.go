@@ -100,9 +100,6 @@ func reconcilerAgainst(t *testing.T, url string, oidcClient *pocketidinternalv1a
 		Build()
 
 	return &Reconciler{
-		Client:         c,
-		APIReader:      c,
-		Scheme:         s,
 		BaseReconciler: common.BaseReconciler{Client: c, APIReader: c},
 	}
 }

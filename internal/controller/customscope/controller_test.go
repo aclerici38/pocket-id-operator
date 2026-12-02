@@ -54,7 +54,7 @@ func TestIsScopeReferencedByPolicy_OnlyCountsTheScopesInstance(t *testing.T) {
 			}).
 			Build()
 
-		got, err := (&Reconciler{Client: c}).isScopeReferencedByPolicy(context.Background(), scope)
+		got, err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: c}}).isScopeReferencedByPolicy(context.Background(), scope)
 		if err != nil || got != tc.want {
 			t.Errorf("policy on instance %q: got (%v, %v), want %v", tc.policyInstance, got, err, tc.want)
 		}

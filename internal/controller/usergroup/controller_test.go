@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 const testNamespace = "default"
@@ -37,7 +38,7 @@ func TestReconcileDelete_RemoveFinalizerWhenNoInstance(t *testing.T) {
 		WithObjects(group).
 		Build()
 
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient}}
 	_, err := reconciler.ReconcileDelete(ctx, group)
 	if err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)
@@ -86,7 +87,7 @@ func TestReconcileDelete_KeepFinalizerWhenAPIClientNotReady(t *testing.T) {
 		WithObjects(instance, group).
 		Build()
 
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient}}
 	_, err := reconciler.ReconcileDelete(ctx, group)
 	if err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)

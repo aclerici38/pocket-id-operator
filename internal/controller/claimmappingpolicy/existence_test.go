@@ -15,6 +15,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
@@ -95,7 +96,7 @@ func TestCreateOrAdoptPolicy(t *testing.T) {
 			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(policy).WithStatusSubresource(policy).Build()
 			apiClient, creates := policyServer(t, tc.existing...)
 
-			err := (&Reconciler{Client: c}).createOrAdoptPolicy(context.Background(), policy, apiClient, pid.OIDCClaimMappingPolicyInputDto{Name: tc.policyName})
+			err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: c}}).createOrAdoptPolicy(context.Background(), policy, apiClient, pid.OIDCClaimMappingPolicyInputDto{Name: tc.policyName})
 			if tc.wantErr {
 				if err == nil {
 					t.Fatal("expected an error")

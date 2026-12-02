@@ -26,9 +26,6 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
 
-// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
-// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
 // SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
 type SensitiveValue struct {
 	// Plain text value.
@@ -182,7 +179,7 @@ type SMTPConfig struct {
 
 // EmailNotificationsConfig controls which email notifications Pocket-ID sends. Requires smtp.
 type EmailNotificationsConfig struct {
-	// When users receive a sign-in notification email. Requires Pocket-ID v2.19.0 or newer.
+	// When users receive a sign-in notification email.
 	// Sets EMAIL_LOGIN_NOTIFICATION_MODE. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +kubebuilder:validation:Enum=disabled;always;ipAndUserAgent;browserRecognition
 	// +optional
@@ -203,7 +200,7 @@ type EmailNotificationsConfig struct {
 	// +optional
 	OneTimeAccessAsUnauthenticated *bool `json:"oneTimeAccessAsUnauthenticated,omitempty"`
 
-	// Email verification mode. Requires Pocket-ID v2.19.0 or newer.
+	// Email verification mode.
 	// With required, non-admin users (including operator-managed ones) must verify their email before using Pocket-ID.
 	// Sets EMAIL_VERIFICATION. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +kubebuilder:validation:Enum=disabled;optional;required
@@ -576,7 +573,7 @@ type TrustedProxiesConfig struct {
 	CIDRs []string `json:"cidrs,omitempty"`
 }
 
-// OutboundAllowedHostsConfig lists the private or reserved destinations Pocket-ID may reach when fetching URLs for each feature. Requires Pocket-ID v2.19.0 or newer.
+// OutboundAllowedHostsConfig lists the private or reserved destinations Pocket-ID may reach when fetching URLs for each feature.
 // Entries are IP addresses, CIDR ranges, hostnames ("*.example.com" matches subdomains) or the keywords "private", "loopback" and "none".
 // An unset field keeps Pocket-ID's default; use ["none"] to block every private destination.
 type OutboundAllowedHostsConfig struct {
@@ -640,11 +637,6 @@ type TLSConfig struct {
 // +kubebuilder:validation:XValidation:rule="!has(self.encryptionKey) || !has(self.encryptionKey.value) || size(self.encryptionKey.value) == 0 || size(self.encryptionKey.value) >= 16",message="encryptionKey value must be at least 16 characters"
 // +kubebuilder:validation:XValidation:rule="has(self.external) != has(self.encryptionKey)",message="set exactly one of external (adopt an existing Pocket-ID) or encryptionKey (deploy a new one)"
 type PocketIDInstanceSpec struct {
-	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
-	// Important: Run "mise run generate" to regenerate code after modifying this file
-	// The following markers will use OpenAPI v3 schema to validate the value
-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
-
 	// Kind of workload to create: Deployment or StatefulSet. Defaults to Deployment and is immutable after creation.
 	// +kubebuilder:validation:Enum=Deployment;StatefulSet
 	// +kubebuilder:default=Deployment
@@ -900,7 +892,7 @@ type PocketIDInstanceStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:shortName=pidinstance;
+// +kubebuilder:resource:shortName=pidinstance
 
 // PocketIDInstance is the Schema for the pocketidinstances API.
 type PocketIDInstance struct {

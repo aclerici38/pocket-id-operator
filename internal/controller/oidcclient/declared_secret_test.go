@@ -21,6 +21,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
 
@@ -107,8 +108,7 @@ func declaredSecretReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 		t.Fatalf("add pocketid scheme: %v", err)
 	}
 	fc := fake.NewClientBuilder().WithScheme(s).WithObjects(objs...).WithStatusSubresource(objs...).Build()
-	r := &Reconciler{Client: fc, APIReader: fc, Scheme: s}
-	r.EnsureClient(fc)
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 	return r
 }
 

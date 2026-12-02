@@ -13,6 +13,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 func apiAccessScheme(t *testing.T) *runtime.Scheme {
@@ -58,7 +59,7 @@ func TestResolveAPIAccess_MapsKeysToIDs(t *testing.T) {
 		ClientPermissions:    []string{"sync:orders"},
 	}})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}}
 
 	got, err := r.resolveAPIAccess(context.Background(), oidcClient, pid.APIResponseDto{})
 	if err != nil {
@@ -87,7 +88,7 @@ func TestResolveAPIAccess_ErrorsWhenAPINotReady(t *testing.T) {
 		APIRef: pocketidinternalv1alpha1.NamespacedAPIReference{Name: "orders"},
 	}})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}}
 	if _, err := r.resolveAPIAccess(context.Background(), oidcClient, pid.APIResponseDto{}); err == nil {
 		t.Fatal("expected error when API not ready")
 	}
@@ -101,7 +102,7 @@ func TestResolveAPIAccess_ErrorsOnUnknownPermissionKey(t *testing.T) {
 		ClientPermissions: []string{"missing:scope"},
 	}})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}}
 	if _, err := r.resolveAPIAccess(context.Background(), oidcClient, pid.APIResponseDto{}); err == nil {
 		t.Fatal("expected error for unknown permission key")
 	}
@@ -116,7 +117,7 @@ func TestResolveAPIAccess_ExplicitAccessWithoutPermissions(t *testing.T) {
 		DelegatedAccess: &yes,
 	}})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}}
 
 	got, err := r.resolveAPIAccess(context.Background(), oidcClient, pid.APIResponseDto{})
 	if err != nil {
@@ -138,7 +139,7 @@ func TestResolveAPIAccess_OmitsEntryGrantingNothing(t *testing.T) {
 		APIRef: pocketidinternalv1alpha1.NamespacedAPIReference{Name: "orders"},
 	}})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}}
 
 	got, err := r.resolveAPIAccess(context.Background(), oidcClient, pid.APIResponseDto{})
 	if err != nil {
@@ -215,7 +216,7 @@ func TestReconcileAPIAccess(t *testing.T) {
 					w.WriteHeader(http.StatusNoContent)
 				},
 			})
-			r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api, oidcClient).WithStatusSubresource(oidcClient).Build()}
+			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api, oidcClient).WithStatusSubresource(oidcClient).Build()}}
 
 			if err := r.ReconcileAPIAccess(context.Background(), oidcClient, apiClient); err != nil {
 				t.Fatalf("ReconcileAPIAccess: %v", err)
@@ -250,7 +251,7 @@ func TestResolveAPITokenParams_MergesEntriesForOneAPI(t *testing.T) {
 		},
 	})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}}
 
 	params, err := r.resolveAPITokenParams(context.Background(), oidcClient)
 	if err != nil {
@@ -282,7 +283,7 @@ func TestResolveAPITokenParams_SortsByReferencedName(t *testing.T) {
 	})
 	oidcClient.Status.BuiltInAPIResource = "https://id.example.com/api"
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(orders, billing).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(orders, billing).Build()}}
 
 	params, err := r.resolveAPITokenParams(context.Background(), oidcClient)
 	if err != nil {
@@ -306,7 +307,7 @@ func TestResolveAPITokenParams_FallsBackToSpecResource(t *testing.T) {
 		ClientAccess: &yes,
 	}})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(api).Build()}}
 
 	params, err := r.resolveAPITokenParams(context.Background(), oidcClient)
 	if err != nil {
@@ -332,7 +333,7 @@ func TestResolveAPITokenParams_ErrorsOnSameNameInTwoNamespaces(t *testing.T) {
 		{APIRef: pocketidinternalv1alpha1.NamespacedAPIReference{Name: "orders", Namespace: "shared"}},
 	})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(local, shared).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).WithObjects(local, shared).Build()}}
 	// Both would claim resource_orders.
 	if _, err := r.resolveAPITokenParams(context.Background(), oidcClient); err == nil {
 		t.Fatal("expected error when two APIs collide on the same secret key")
@@ -345,7 +346,7 @@ func TestResolveAPITokenParams_ErrorsWhenAPIMissing(t *testing.T) {
 		APIRef: pocketidinternalv1alpha1.NamespacedAPIReference{Name: "orders"},
 	}})
 
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(s).Build()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(s).Build()}}
 	if _, err := r.resolveAPITokenParams(context.Background(), oidcClient); err == nil {
 		t.Fatal("expected error when the referenced API does not exist")
 	}

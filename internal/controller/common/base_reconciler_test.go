@@ -294,10 +294,8 @@ func TestValidateInstanceReady_GatesOnVersion(t *testing.T) {
 			instance.Status.Version = tc.version
 			instance.Status.Conditions = []metav1.Condition{{Type: "Ready", Status: metav1.ConditionTrue}}
 
-			result := reconciler.ValidateInstanceReady(context.Background(), group, instance)
-
-			if result.ShouldRequeue != (tc.wantReason != "") {
-				t.Errorf("ShouldRequeue = %v, want %v", result.ShouldRequeue, tc.wantReason != "")
+			if ready := reconciler.ValidateInstanceReady(context.Background(), group, instance); ready != (tc.wantReason == "") {
+				t.Errorf("ValidateInstanceReady = %v, want %v", ready, tc.wantReason == "")
 			}
 			if tc.wantReason == "" {
 				return

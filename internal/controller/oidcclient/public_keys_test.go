@@ -14,6 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 const (
@@ -70,7 +71,7 @@ func TestFederatedIdentities_PublicKeys(t *testing.T) {
 			Data:       map[string][]byte{"jwk": []byte(keyB), "private": []byte(privateKey)},
 		},
 	).Build()
-	r := &Reconciler{APIReader: reader}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{APIReader: reader}}
 
 	for _, tc := range []struct {
 		name    string

@@ -38,7 +38,7 @@ var (
 	// ResourceOperations counts meaningful CRUD events at the Pocket-ID resource level.
 	// Labels:
 	//
-	//	kind      - "PocketIDUser", "PocketIDUserGroup", "PocketIDOIDCClient"
+	//	kind      - the resource kind, e.g. "PocketIDUser"
 	//	operation - "created", "adopted", "deleted"
 	ResourceOperations = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
@@ -52,7 +52,7 @@ var (
 	// Value is 1 when the Ready condition is True, 0 otherwise.
 	// Labels:
 	//
-	//	kind      - "PocketIDUser", "PocketIDUserGroup", "PocketIDOIDCClient", "PocketIDInstance"
+	//	kind      - the resource kind, e.g. "PocketIDUser"
 	//	namespace - Kubernetes namespace of the resource
 	//	name      - Kubernetes name of the resource
 	ResourceReady = prometheus.NewGaugeVec(
@@ -82,7 +82,7 @@ var (
 	// resource that should exist). The operator will recreate the resource.
 	// Labels:
 	//
-	//	kind - "PocketIDUser", "PocketIDUserGroup", "PocketIDOIDCClient", "APIKey"
+	//	kind - the resource kind, e.g. "PocketIDUser", or "APIKey"
 	ExternalDeletions = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "pocketid_operator_external_deletions_total",
@@ -97,7 +97,7 @@ var (
 	//
 	//	namespace       - Kubernetes namespace of the PocketIDInstance
 	//	name            - Kubernetes name of the PocketIDInstance
-	//	version         - Pocket-ID version string (e.g. "v2.14.0"), empty if not yet fetched
+	//	version         - Pocket-ID version string (e.g. "v3.0.0"), empty if not yet fetched
 	//	deployment_type - "Deployment" or "StatefulSet"
 	//	app_url         - value of spec.appUrl, empty if not set
 	InstanceInfo = prometheus.NewGaugeVec(

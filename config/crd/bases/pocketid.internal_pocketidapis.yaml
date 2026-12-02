@@ -140,7 +140,7 @@ spec:
                 x-kubernetes-list-type: map
               resource:
                 description: Resource is the audience identifier for tokens issued
-                  against this API typically a URI). It is the permanent identifier
+                  against this API (typically a URI). It is the permanent identifier
                   used to adopt an existing API and is immutable once set.
                 maxLength: 255
                 minLength: 1

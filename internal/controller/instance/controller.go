@@ -85,6 +85,10 @@ const (
 	envTrustProxy         = "TRUST_PROXY"
 
 	appName = "pocket-id"
+	// appPort is the port Pocket-ID serves on, plaintext or TLS.
+	appPort = 1411
+	// defaultMetricsPort is Pocket-ID's Prometheus port when spec.metrics.port is unset.
+	defaultMetricsPort = 9464
 
 	defaultMountPath = "/app/data"
 
@@ -154,8 +158,6 @@ func (r *Reconciler) apiClientFor(ctx context.Context, instance *pocketidinterna
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/finalizers,verbs=update
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core,resources=services,verbs=get;list;watch;create;update;patch;delete
@@ -229,11 +231,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if err := r.reconcileVersion(apiCtx, instance); err != nil {
 		log.Error(err, "Could not fetch PocketID version from API")
 		// Still record info gauge with whatever version is currently known (may be empty).
-		deploymentType := instance.Spec.DeploymentType
-		if deploymentType == "" {
-			deploymentType = "Deployment"
-		}
-		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, deploymentType, instance.Spec.AppURL)
+		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Spec.DeploymentType, instance.Spec.AppURL)
 		return common.ApplyResync(ctrl.Result{}), nil
 	}
 
@@ -300,15 +298,13 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	return common.ApplyResync(ctrl.Result{}), nil
 }
 
-// Helpers
-
 // reconcileWorkload applies the Deployment or StatefulSet, and reports whether it's stopping every pod first.
 func (r *Reconciler) reconcileWorkload(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, apiKey string) (bool, error) {
 	// Hash the static API key so a changed key rolls the pods
 	secretHash := sha256.Sum256([]byte(apiKey))
 	pt := r.buildPodTemplate(instance, hex.EncodeToString(secretHash[:]))
 
-	podTemplate, err := podTemplateToApplyConfiguration(pt)
+	podTemplate, err := specToApplyConfig[corev1apply.PodTemplateSpecApplyConfiguration](pt)
 	if err != nil {
 		return false, fmt.Errorf("convert pod template: %w", err)
 	}
@@ -368,10 +364,6 @@ func selectorLabels(instance *pocketidinternalv1alpha1.PocketIDInstance) map[str
 	return map[string]string{"app.kubernetes.io/name": appName, "app.kubernetes.io/instance": instance.Name}
 }
 
-func podTemplateToApplyConfiguration(pt corev1.PodTemplateSpec) (*corev1apply.PodTemplateSpecApplyConfiguration, error) {
-	return specToApplyConfig[corev1apply.PodTemplateSpecApplyConfiguration](pt)
-}
-
 // specToApplyConfig converts a typed API object into its server-side-apply
 // configuration by round-tripping through JSON. The two share field json tags, so
 // this lets us build a merged spec as a regular typed struct and then hand it to
@@ -391,10 +383,7 @@ func specToApplyConfig[T any](spec any) (*T, error) {
 // resolveImage returns the pocket-id image to run: spec.image when set, otherwise the
 // default for this operator release.
 func resolveImage(instance *pocketidinternalv1alpha1.PocketIDInstance) string {
-	if instance.Spec.Image != "" {
-		return instance.Spec.Image
-	}
-	return DefaultPocketIDImage
+	return cmp.Or(instance.Spec.Image, DefaultPocketIDImage)
 }
 
 func (r *Reconciler) buildPodTemplate(instance *pocketidinternalv1alpha1.PocketIDInstance, staticAPIKeyHash string) corev1.PodTemplateSpec {
@@ -421,61 +410,22 @@ func (r *Reconciler) buildPodTemplate(instance *pocketidinternalv1alpha1.PocketI
 		probeScheme = corev1.URISchemeHTTPS
 	}
 
-	readinessProbe := instance.Spec.ReadinessProbe
-	if readinessProbe == nil {
-		readinessProbe = &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path:   "/healthz",
-					Port:   intstr.FromInt(1411),
-					Scheme: probeScheme,
-				},
-			},
-			InitialDelaySeconds: 10,
-			PeriodSeconds:       10,
-			TimeoutSeconds:      5,
-			SuccessThreshold:    1,
-			FailureThreshold:    3,
-		}
+	healthz := func(probe corev1.Probe) *corev1.Probe {
+		probe.HTTPGet = &corev1.HTTPGetAction{Path: "/healthz", Port: intstr.FromInt32(appPort), Scheme: probeScheme}
+		return &probe
 	}
-
-	livenessProbe := instance.Spec.LivenessProbe
-	if livenessProbe == nil {
-		livenessProbe = &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path:   "/healthz",
-					Port:   intstr.FromInt(1411),
-					Scheme: probeScheme,
-				},
-			},
-			InitialDelaySeconds: 30,
-			PeriodSeconds:       30,
-			TimeoutSeconds:      10,
-			SuccessThreshold:    1,
-			FailureThreshold:    5,
-		}
-	}
-
+	readinessProbe := cmp.Or(instance.Spec.ReadinessProbe, healthz(corev1.Probe{
+		InitialDelaySeconds: 10, PeriodSeconds: 10, TimeoutSeconds: 5, SuccessThreshold: 1, FailureThreshold: 3,
+	}))
+	livenessProbe := cmp.Or(instance.Spec.LivenessProbe, healthz(corev1.Probe{
+		InitialDelaySeconds: 30, PeriodSeconds: 30, TimeoutSeconds: 10, SuccessThreshold: 1, FailureThreshold: 5,
+	}))
 	// Liveness and readiness probes wait until this passes. Pocket-ID only starts
 	// serving once the database is ready, so a slow first-start database upgrade
 	// needs this headroom: 60 failures x 5s = 5 minutes.
-	startupProbe := instance.Spec.StartupProbe
-	if startupProbe == nil {
-		startupProbe = &corev1.Probe{
-			ProbeHandler: corev1.ProbeHandler{
-				HTTPGet: &corev1.HTTPGetAction{
-					Path:   "/healthz",
-					Port:   intstr.FromInt(1411),
-					Scheme: probeScheme,
-				},
-			},
-			PeriodSeconds:    5,
-			TimeoutSeconds:   5,
-			SuccessThreshold: 1,
-			FailureThreshold: 60,
-		}
-	}
+	startupProbe := cmp.Or(instance.Spec.StartupProbe, healthz(corev1.Probe{
+		PeriodSeconds: 5, TimeoutSeconds: 5, SuccessThreshold: 1, FailureThreshold: 60,
+	}))
 
 	mountPath := instance.Spec.Persistence.Path
 	if mountPath == "" {
@@ -708,7 +658,7 @@ func (r *Reconciler) reconcileDeployment(ctx context.Context, instance *pocketid
 	strategy := appsv1apply.DeploymentStrategy().WithType(appsv1.RecreateDeploymentStrategyType)
 	if haEnabled(instance) && instance.Spec.UpdateStrategy != string(appsv1.RecreateDeploymentStrategyType) {
 		strategy.WithType(appsv1.RollingUpdateDeploymentStrategyType).
-			WithRollingUpdate(appsv1apply.RollingUpdateDeployment().WithMaxSurge(intstr.FromInt(1)).WithMaxUnavailable(intstr.FromInt(0)))
+			WithRollingUpdate(appsv1apply.RollingUpdateDeployment().WithMaxSurge(intstr.FromInt32(1)).WithMaxUnavailable(intstr.FromInt32(0)))
 	}
 
 	deployment := appsv1apply.Deployment(instance.Name, instance.Namespace).
@@ -803,8 +753,8 @@ func buildServiceSpec(instance *pocketidinternalv1alpha1.PocketIDInstance) corev
 
 	httpPort := corev1.ServicePort{
 		Name:       "http",
-		Port:       1411,
-		TargetPort: intstr.FromInt(1411),
+		Port:       appPort,
+		TargetPort: intstr.FromInt32(appPort),
 		Protocol:   corev1.ProtocolTCP,
 	}
 	// The port keeps its "http" name so references to it stay stable; appProtocol is
@@ -816,10 +766,7 @@ func buildServiceSpec(instance *pocketidinternalv1alpha1.PocketIDInstance) corev
 	setServicePort(&spec.Ports, httpPort)
 
 	if instance.Spec.Metrics != nil && instance.Spec.Metrics.Enabled {
-		metricsPort := int32(9464)
-		if instance.Spec.Metrics.Port != 0 {
-			metricsPort = instance.Spec.Metrics.Port
-		}
+		metricsPort := cmp.Or(instance.Spec.Metrics.Port, defaultMetricsPort)
 		setServicePort(&spec.Ports, corev1.ServicePort{
 			Name:       "metrics",
 			Port:       metricsPort,
@@ -946,7 +893,7 @@ func buildHTTPRouteSpec(instance *pocketidinternalv1alpha1.PocketIDInstance) gat
 		}
 	}
 
-	port := gatewayv1.PortNumber(1411)
+	port := gatewayv1.PortNumber(appPort)
 	defaultRule := gatewayv1.HTTPRouteRule{
 		BackendRefs: []gatewayv1.HTTPBackendRef{{
 			BackendRef: gatewayv1.BackendRef{
@@ -1061,11 +1008,6 @@ func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidint
 		)
 	}
 
-	deploymentType := instance.Spec.DeploymentType
-	if deploymentType == "" {
-		deploymentType = "Deployment"
-	}
-
 	if instance.Status.Version != version {
 		base := instance.DeepCopy()
 		instance.Status.Version = version
@@ -1074,7 +1016,7 @@ func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidint
 		}
 	}
 
-	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, version, deploymentType, instance.Spec.AppURL)
+	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, version, instance.Spec.DeploymentType, instance.Spec.AppURL)
 
 	r.haltIfUnsupportedVersion(log, instance, version)
 

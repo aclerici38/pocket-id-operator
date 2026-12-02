@@ -23,7 +23,6 @@ import (
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -46,10 +45,7 @@ const (
 
 // Reconciler reconciles a PocketIDCustomScope object
 type Reconciler struct {
-	client.Client
 	common.BaseReconciler
-	APIReader client.Reader
-	Scheme    *runtime.Scheme
 }
 
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidcustomscopes,verbs=get;list;watch;create;update;patch;delete
@@ -60,7 +56,6 @@ type Reconciler struct {
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	r.EnsureClient(r.Client)
 
 	scope := &pocketidinternalv1alpha1.PocketIDCustomScope{}
 	if err := r.Get(ctx, req.NamespacedName, scope); err != nil {
@@ -88,8 +83,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if validationResult := r.ValidateInstanceReady(ctx, scope, instance); validationResult.ShouldRequeue {
-		return ctrl.Result{RequeueAfter: validationResult.RequeueAfter}, validationResult.Error
+	if !r.ValidateInstanceReady(ctx, scope, instance) {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	apiClient, result, err := r.GetAPIClientOrRequeue(ctx, scope, instance)
@@ -139,13 +134,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 // which is unique.
 func (r *Reconciler) createOrAdoptScope(ctx context.Context, scope *pocketidinternalv1alpha1.PocketIDCustomScope, apiClient *pocketid.Client) error {
 	key := scope.Spec.Key
-	result, err := common.CreateOrAdopt(ctx, common.CreateOrAdoptConfig[*pid.CustomScopeDto]{
-		ResourceKind: "custom scope",
-		ResourceID:   key,
-		Create: func() (*pid.CustomScopeDto, error) {
+	created, _, err := common.CreateOrAdopt(ctx, "PocketIDCustomScope", key,
+		func() (*pid.CustomScopeDto, error) {
 			return pid.Decode[*pid.CustomScopeDto](apiClient.CreateCustomOIDCScope(ctx, scopeInput(scope)))
 		},
-		FindExisting: func() (*pid.CustomScopeDto, error) {
+		func() (*pid.CustomScopeDto, error) {
 			for candidate, err := range pid.All[pid.CustomScopeDto](func(page int) (*http.Response, error) {
 				return apiClient.ListCustomOIDCScopes(ctx, &pid.ListCustomOIDCScopesParams{Search: &key, PaginationPage: &page})
 			}) {
@@ -158,20 +151,13 @@ func (r *Reconciler) createOrAdoptScope(ctx context.Context, scope *pocketidinte
 			}
 			return nil, nil
 		},
-		IsNil: func(s *pid.CustomScopeDto) bool { return s == nil },
-	})
+	)
 	if err != nil {
 		return err
 	}
 
-	operation := "adopted"
-	if result.IsNewlyCreated {
-		operation = "created"
-	}
-	metrics.ResourceOperations.WithLabelValues("PocketIDCustomScope", operation).Inc()
-
 	base := scope.DeepCopy()
-	scope.Status.ScopeID = result.Resource.ID
+	scope.Status.ScopeID = created.ID
 	return common.PatchStatus(ctx, r.Client, scope, base)
 }
 
@@ -205,7 +191,6 @@ func (r *Reconciler) isScopeReferencedByPolicy(ctx context.Context, scope *pocke
 }
 
 func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinternalv1alpha1.PocketIDCustomScope) (ctrl.Result, error) {
-	r.EnsureClient(r.Client)
 	referenced, err := r.isScopeReferencedByPolicy(ctx, scope)
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDClaimMappingPolicy references")

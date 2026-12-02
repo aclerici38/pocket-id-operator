@@ -398,7 +398,7 @@ func TestReconcileDelete_DeletesCIMDClient(t *testing.T) {
 	})
 
 	r := newPushStateOIDCReconciler(scheme, instance, apiKeySecret, resource)
-	r.BaseReconciler.APIReader = r.Client
+	r.APIReader = r.Client
 
 	if _, err := r.ReconcileDelete(ctx, resource); err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)

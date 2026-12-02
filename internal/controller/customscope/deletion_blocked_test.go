@@ -60,7 +60,7 @@ func TestReconcileDelete_BlockedScopeBecomesReady(t *testing.T) {
 		}).
 		Build()
 
-	r := &Reconciler{Client: c, APIReader: c, Scheme: scheme}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: c, APIReader: c}}
 	result, err := r.ReconcileDelete(context.Background(), scope)
 	if err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)

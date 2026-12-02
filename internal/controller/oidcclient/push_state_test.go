@@ -20,6 +20,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 const (
@@ -50,8 +51,7 @@ func newPushStateOIDCReconciler(scheme *runtime.Scheme, objs ...client.Object) *
 			return keys
 		}).
 		Build()
-	r := &Reconciler{Client: fc, Scheme: scheme}
-	r.EnsureClient(fc)
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	return r
 }
 
@@ -742,7 +742,7 @@ func TestAggregateAllowedUserGroupIDs_OutputIsSorted(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, mkGroup("group-c", "gid-c"), mkGroup("group-a", "gid-a"), mkGroup("group-b", "gid-b"), oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil)
 	if err != nil {
