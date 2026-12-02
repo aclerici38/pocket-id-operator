@@ -15,7 +15,6 @@ on:
       - "docs/**"
       - "LICENSE"
       - ".gitignore"
-  workflow_call:
   workflow_dispatch:
 
 concurrency:
@@ -34,26 +33,21 @@ jobs:
   regenerate:
     name: Regenerate
     runs-on: ubuntu-latest
+    env:
+      # Only same-repo PR branches get the regenerated files pushed back; main,
+      # fork PRs and manual runs only verify.
+      PUSH_FIX: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - name: Generate GitHub App token
         id: app-token
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: env.PUSH_FIX == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_KEY }}
           permission-contents: write
 
-      - name: Checkout code from same repo
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.head_ref || github.ref }}
-          token: ${{ steps.app-token.outputs.token }}
-          persist-credentials: false
-
-      - name: Checkout code from fork
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -72,12 +66,12 @@ jobs:
           mise run regen
 
       - name: Commit changes
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: env.PUSH_FIX == 'true'
         env:
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          BRANCH: ${{ github.head_ref }}
         run: |
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "200541989+${APP_SLUG}[bot]@users.noreply.github.com"
@@ -90,14 +84,10 @@ jobs:
           fi
 
       - name: Check for uncommitted changes
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-        id: check-diff
+        if: env.PUSH_FIX != 'true'
         run: |
           if [ -n "$(git status --porcelain)" ]; then
-            echo "has_diff=true" >> "$GITHUB_OUTPUT"
+            git status --porcelain
             echo "::error::Generated files are out of date. Please run 'mise run regen' and commit the changes."
+            exit 1
           fi
-
-      - name: Fail if diff exists
-        if: steps.check-diff.outputs.has_diff == 'true'
-        run: exit 1
