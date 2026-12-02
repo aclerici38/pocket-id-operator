@@ -294,12 +294,13 @@ var _ = Describe("Bidirectional UserGroup and OIDCClient Assignment", Ordered, f
 			})
 
 			By("verifying the group reports a reconcile error")
-			waitForConditionReason("pocketidusergroup", biRecoveryGroup, userNS, "Ready", "ReconcileError")
+			waitForConditionReason("pocketidusergroup", biRecoveryGroup, userNS, "Ready", "WaitingForOIDCClients")
 
 			By("creating the missing OIDC client")
 			createOIDCClientAndWaitReady(OIDCClientOptions{
-				Name:         biRecoveryClient,
-				CallbackURLs: []string{"https://bi-recovery.example.com/callback"},
+				Name:              biRecoveryClient,
+				AllowedUserGroups: []string{biRecoveryGroup},
+				CallbackURLs:      []string{"https://bi-recovery.example.com/callback"},
 			})
 
 			By("verifying the group becomes Ready")
