@@ -163,7 +163,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if !r.ValidateInstanceReady(ctx, oidcClient, instance) {
+	if !r.ValidateInstanceReady(ctx, oidcClient, instance, &oidcClient.Status.InstanceUID) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -1057,9 +1057,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 	}
 	if referencedByUserGroup {
 		logf.FromContext(ctx).Info("OIDC client is referenced by PocketIDUserGroup, blocking deletion", "oidcClient", oidcClient.Name)
-		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
-		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDUserGroup")
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		return r.ReconcileReferencedDelete(ctx, oidcClient, oidcClient.Spec.InstanceSelector, &oidcClient.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDUserGroup")
 	}
 
 	// SCIM service providers are cascade-deleted by pocket-id when the
@@ -1068,7 +1066,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 		ctx,
 		oidcClient,
 		oidcClient.Status.ClientID,
-		oidcClient.Spec.InstanceSelector,
+		oidcClient.Spec.InstanceSelector, &oidcClient.Status.InstanceUID,
 		[]string{oidcClientFinalizer, legacyUserGroupRefFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			// Deleting the client the instance authenticates with would lock the operator out of it.

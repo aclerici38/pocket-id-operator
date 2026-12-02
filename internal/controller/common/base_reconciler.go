@@ -63,7 +63,7 @@ func (r *BaseReconciler) SetReadyCondition(ctx context.Context, obj ConditionedR
 
 // ValidateInstanceReady reports whether the instance is ready for obj to reconcile against,
 // setting obj's Ready condition to say what it waits for when it isn't.
-func (r *BaseReconciler) ValidateInstanceReady(ctx context.Context, obj ConditionedResource, instance *pocketidv1alpha1.PocketIDInstance) bool {
+func (r *BaseReconciler) ValidateInstanceReady(ctx context.Context, obj ConditionedResource, instance *pocketidv1alpha1.PocketIDInstance, uid *string) bool {
 	if !meta.IsStatusConditionTrue(instance.Status.Conditions, "Ready") {
 		_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, "InstanceNotReady",
 			fmt.Sprintf("Waiting for PocketID instance '%s/%s' to be ready", instance.Namespace, instance.Name))
@@ -73,7 +73,28 @@ func (r *BaseReconciler) ValidateInstanceReady(ctx context.Context, obj Conditio
 		_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, reason, message)
 		return false
 	}
-	return true
+	return r.ValidateInstanceBinding(ctx, obj, instance, uid)
+}
+
+// ValidateInstanceBinding pins a resource before its first remote write, including legacy
+// resources which already have a remote ID but predate instance tracking.
+func (r *BaseReconciler) ValidateInstanceBinding(ctx context.Context, obj ConditionedResource, instance *pocketidv1alpha1.PocketIDInstance, uid *string) bool {
+	selected := string(instance.UID)
+	if *uid == selected {
+		return true
+	}
+	if *uid != "" {
+		_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, "InstanceBindingMismatch", fmt.Sprintf("Selected instance %s has UID %s; restore the binding to UID %s", client.ObjectKeyFromObject(instance), selected, *uid))
+		return false
+	}
+	base := obj.DeepCopyObject().(client.Object)
+	*uid = selected
+	// The binding must be durable before sending any request against this instance.
+	if err := r.Status().Patch(ctx, obj, client.MergeFromWithOptions(base, client.MergeFromWithOptimisticLock{})); err != nil {
+		logf.FromContext(ctx).Error(err, "Could not bind resource to instance")
+		return false
+	}
+	return *uid == selected
 }
 
 // GetAPIClientOrRequeue creates an API client for the instance, or returns a requeue result if not ready.
@@ -120,6 +141,22 @@ func RemoveFinalizers(ctx context.Context, c client.Client, obj client.Object, f
 	return c.Update(ctx, obj)
 }
 
+// ReconcileReferencedDelete keeps a referenced resource available to dependents
+// while deletion is blocked, provided its existing binding still matches.
+func (r *BaseReconciler) ReconcileReferencedDelete(ctx context.Context, obj ConditionedResource, selector *metav1.LabelSelector, uid *string, message string) (ctrl.Result, error) {
+	result := ctrl.Result{RequeueAfter: Requeue}
+	if *uid != "" {
+		instance, err := SelectInstance(ctx, r.Client, selector)
+		if err != nil {
+			return result, r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, "InstanceSelectionError", err.Error())
+		}
+		if !r.ValidateInstanceBinding(ctx, obj, instance, uid) {
+			return result, nil
+		}
+	}
+	return result, r.SetReadyCondition(ctx, obj, metav1.ConditionTrue, "DeletionBlocked", message)
+}
+
 // ReconcileDeleteWithPocketID provides a common deletion pattern for PocketID-backed resources
 // statusID: the ID of the resource in PocketID (from status field)
 // instanceSelector: the label selector for finding the PocketIDInstance
@@ -127,9 +164,10 @@ func RemoveFinalizers(ctx context.Context, c client.Client, obj client.Object, f
 // deleteFunc: the function to call to delete the resource from PocketID
 func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 	ctx context.Context,
-	obj client.Object,
+	obj ConditionedResource,
 	statusID string,
 	instanceSelector *metav1.LabelSelector,
+	instanceUID *string,
 	finalizers []string,
 	deleteFunc DeleteFromPocketIDFunc,
 ) (ctrl.Result, error) {
@@ -160,6 +198,9 @@ func (r *BaseReconciler) ReconcileDeleteWithPocketID(
 		return ctrl.Result{}, err
 	}
 
+	if !r.ValidateInstanceBinding(ctx, obj, instance, instanceUID) {
+		return ctrl.Result{RequeueAfter: Requeue}, nil
+	}
 	if reason, _, blocked := InstanceVersionBlocked(instance); blocked {
 		logger.Info("Instance version unknown or unsupported, delaying delete", "statusID", statusID, "reason", reason)
 		return ctrl.Result{RequeueAfter: Requeue}, nil

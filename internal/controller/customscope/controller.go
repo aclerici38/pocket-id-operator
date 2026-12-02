@@ -83,7 +83,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if !r.ValidateInstanceReady(ctx, scope, instance) {
+	if !r.ValidateInstanceReady(ctx, scope, instance, &scope.Status.InstanceUID) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -198,16 +198,14 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinterna
 	}
 	if referenced {
 		logf.FromContext(ctx).Info("Custom scope is referenced by PocketIDClaimMappingPolicy, blocking deletion", "scope", scope.Name)
-		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
-		_ = r.SetReadyCondition(ctx, scope, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDClaimMappingPolicy")
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		return r.ReconcileReferencedDelete(ctx, scope, scope.Spec.InstanceSelector, &scope.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDClaimMappingPolicy")
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(
 		ctx,
 		scope,
 		scope.Status.ScopeID,
-		scope.Spec.InstanceSelector,
+		scope.Spec.InstanceSelector, &scope.Status.InstanceUID,
 		[]string{CustomScopeFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
 			if err := pid.Check(apiClient.DeleteCustomOIDCScope(ctx, id)); err != nil {

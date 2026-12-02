@@ -133,6 +133,7 @@ PocketIDUserStatus defines the observed state of PocketIDUser.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `instanceUID` | string |  |  | InstanceUID identifies the PocketIDInstance that owns the remote identity. |
 | `userID` | string |  |  | UserID is the ID assigned by Pocket-ID. |
 | `userInfoSecretName` | string |  |  | UserInfoSecretName is the name of the Secret storing user profile fields. The operator writes to "<name>-user-data". |
 | `isAdmin` | boolean |  |  | IsAdmin reflects whether the user is an admin in Pocket-ID. |

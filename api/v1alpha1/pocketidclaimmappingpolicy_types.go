@@ -86,6 +86,10 @@ type PocketIDClaimMappingPolicySpec struct {
 
 // PocketIDClaimMappingPolicyStatus defines the observed state of PocketIDClaimMappingPolicy.
 type PocketIDClaimMappingPolicyStatus struct {
+	// InstanceUID identifies the PocketIDInstance that owns the remote identity.
+	// +optional
+	InstanceUID string `json:"instanceUID,omitempty"`
+
 	// PolicyID is the ID assigned by Pocket-ID.
 	// +optional
 	PolicyID string `json:"policyID,omitempty"`
