@@ -595,7 +595,13 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 		}
 		exists = key.ID != ""
 		if exists {
-			status.ExpiresAt = key.ExpiresAt.Format(time.RFC3339)
+			// Save the recovered ID before any renewal, so status keeps the expiry of the token in the Secret.
+			status = pocketidinternalv1alpha1.APIKeyStatus{Name: spec.Name, ID: key.ID, ExpiresAt: key.ExpiresAt.Format(time.RFC3339), SecretName: secretName}
+			base := user.DeepCopy()
+			mergeAPIKeyStatus(user, status)
+			if err := common.PatchStatus(ctx, r.Client, user, base); err != nil {
+				return err
+			}
 		}
 	}
 	var issued pid.APIKeyResponseDto
@@ -652,26 +658,32 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 		}
 	}
 
-	lastUsedAt := ""
-	if key.LastUsedAt != nil {
-		lastUsedAt = key.LastUsedAt.Format(time.RFC3339)
+	saveStatus := func() error {
+		lastUsedAt := ""
+		if key.LastUsedAt != nil {
+			lastUsedAt = key.LastUsedAt.Format(time.RFC3339)
+		}
+		base := user.DeepCopy()
+		mergeAPIKeyStatus(user, pocketidinternalv1alpha1.APIKeyStatus{
+			Name:       spec.Name,
+			ID:         key.ID,
+			CreatedAt:  key.CreatedAt.Format(time.RFC3339),
+			ExpiresAt:  key.ExpiresAt.Format(time.RFC3339),
+			LastUsedAt: lastUsedAt,
+			SecretName: secretName,
+		})
+		return common.PatchStatus(ctx, r.Client, user, base)
 	}
-	base := user.DeepCopy()
-	mergeAPIKeyStatus(user, pocketidinternalv1alpha1.APIKeyStatus{
-		Name:       spec.Name,
-		ID:         key.ID,
-		CreatedAt:  key.CreatedAt.Format(time.RFC3339),
-		ExpiresAt:  key.ExpiresAt.Format(time.RFC3339),
-		LastUsedAt: lastUsedAt,
-		SecretName: secretName,
-	})
-	if err := common.PatchStatus(ctx, r.Client, user, base); err != nil {
-		return err
+	// Clear the recovery marker only after status holds the ID.
+	if key.Description == issuanceMarker(user, spec.Name) {
+		if err := saveStatus(); err != nil {
+			return err
+		}
 	}
-	// Clear the recovery marker only after both the token and the remote ID are durable.
+
 	if key.Name != spec.Name || key.Description != spec.Description || !scopesEqual(key.Scopes, spec.Scopes) {
 		log.Info("Updating API key", "name", spec.Name)
-		err := pid.Check(session.UpdateAPIKey(ctx, key.ID, pid.APIKeyUpdateDto{
+		updated, err := pid.Decode[pid.APIKeyDto](session.UpdateAPIKey(ctx, key.ID, pid.APIKeyUpdateDto{
 			Name:        spec.Name,
 			Description: pocketid.NullIfEmpty(spec.Description),
 			Scopes:      spec.Scopes,
@@ -679,10 +691,11 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 		if err != nil {
 			return fmt.Errorf("update API key: %w", err)
 		}
+		key = updated
 		recordOp("updated")
 	}
 
-	return nil
+	return saveStatus()
 }
 
 // apiKeyExpiry returns the spec's expiry, or the default when it sets none.
