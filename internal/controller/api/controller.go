@@ -247,40 +247,9 @@ func (r *Reconciler) updateAPIStatus(ctx context.Context, api *pocketidinternalv
 	return common.PatchStatus(ctx, r.Client, api, base)
 }
 
-func (r *Reconciler) isAPIReferencedByOIDCClient(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI) (bool, error) {
-	apiKey := fmt.Sprintf("%s/%s", api.Namespace, api.Name)
-	return common.IsReferencedByList(
-		ctx,
-		r.Client,
-		common.OIDCClientAPIAccessIndexKey,
-		apiKey,
-		&pocketidinternalv1alpha1.PocketIDOIDCClientList{},
-		func(item client.Object) bool {
-			oidcClient := item.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-			return oidcClientReferencesAPI(oidcClient, api.Namespace, api.Name)
-		},
-	)
-}
-
-// oidcClientReferencesAPI reports whether the OIDC client grants access to the given API.
-func oidcClientReferencesAPI(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiNamespace, apiName string) bool {
-	for _, grant := range oidcClient.Spec.APIAccess {
-		if grant.APIRef.Name == "" {
-			continue
-		}
-		namespace := grant.APIRef.Namespace
-		if namespace == "" {
-			namespace = oidcClient.Namespace
-		}
-		if grant.APIRef.Name == apiName && namespace == apiNamespace {
-			return true
-		}
-	}
-	return false
-}
-
 func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI) (ctrl.Result, error) {
-	referencedByOIDCClient, err := r.isAPIReferencedByOIDCClient(ctx, api)
+	referencedByOIDCClient, err := common.IsReferenced(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{},
+		common.OIDCClientAPIAccessIndexKey, client.ObjectKeyFromObject(api).String())
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDOIDCClient references")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil

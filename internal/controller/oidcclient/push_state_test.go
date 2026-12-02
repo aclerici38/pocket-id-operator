@@ -14,13 +14,13 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
 const (
@@ -29,27 +29,11 @@ const (
 )
 
 // newPushStateOIDCReconciler creates a Reconciler with a fake K8s client including
-// the UserGroup index required by aggregateAllowedUserGroupIDs.
+// the field indexes aggregateAllowedUserGroupIDs looks user groups up by.
 func newPushStateOIDCReconciler(scheme *runtime.Scheme, objs ...client.Object) *Reconciler {
-	fc := fake.NewClientBuilder().
-		WithScheme(scheme).
+	fc := commontest.NewClientBuilder(scheme).
 		WithObjects(objs...).
 		WithStatusSubresource(objs...).
-		WithIndex(&pocketidinternalv1alpha1.PocketIDUserGroup{}, "pocketidusergroup.allowedOIDCClient", func(raw client.Object) []string {
-			ug := raw.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-			var keys []string
-			for _, ref := range ug.Spec.AllowedOIDCClients {
-				if ref.Name == "" {
-					continue
-				}
-				ns := ref.Namespace
-				if ns == "" {
-					ns = ug.Namespace
-				}
-				keys = append(keys, ns+"/"+ref.Name)
-			}
-			return keys
-		}).
 		Build()
 	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	return r

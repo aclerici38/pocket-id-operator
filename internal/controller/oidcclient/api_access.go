@@ -137,13 +137,8 @@ func (r *Reconciler) resolveAPIAccess(ctx context.Context, oidcClient *pocketidi
 			if grant.APIRef.Name == "" {
 				return nil, fmt.Errorf("apiAccess entry has an empty apiRef.name")
 			}
-			namespace := grant.APIRef.Namespace
-			if namespace == "" {
-				namespace = oidcClient.Namespace
-			}
-
 			api := &pocketidinternalv1alpha1.PocketIDAPI{}
-			if err := r.Get(ctx, client.ObjectKey{Namespace: namespace, Name: grant.APIRef.Name}, api); err != nil {
+			if err := r.Get(ctx, common.RefKey(grant.APIRef.Namespace, grant.APIRef.Name, oidcClient.Namespace), api); err != nil {
 				return nil, fmt.Errorf("get API %s: %w", grant.APIRef.Name, err)
 			}
 			if !meta.IsStatusConditionTrue(api.Status.Conditions, "Ready") {

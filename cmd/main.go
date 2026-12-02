@@ -17,6 +17,7 @@ limitations under the License.
 package main
 
 import (
+	"context"
 	"flag"
 	"os"
 	"time"
@@ -152,6 +153,10 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := common.AddIndexes(context.Background(), mgr.GetFieldIndexer()); err != nil {
+		setupLog.Error(err, "unable to add field indexes")
+		os.Exit(1)
+	}
 	base := common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()}
 	for _, c := range []struct {
 		kind       string

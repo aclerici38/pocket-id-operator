@@ -139,6 +139,7 @@ var _ = BeforeSuite(func() {
 	}).SetupWithManager(k8sManager)
 	Expect(err).NotTo(HaveOccurred())
 
+	Expect(common.AddIndexes(ctx, k8sManager.GetFieldIndexer())).To(Succeed())
 	base := common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()}
 	for _, r := range []interface{ SetupWithManager(ctrl.Manager) error }{
 		&user.Reconciler{BaseReconciler: base},

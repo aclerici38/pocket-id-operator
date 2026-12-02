@@ -8,11 +8,11 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
 const testNamespace = "default"
@@ -33,8 +33,7 @@ func TestReconcileDelete_RemoveFinalizerWhenNoInstance(t *testing.T) {
 		},
 	}
 
-	fakeClient := fake.NewClientBuilder().
-		WithScheme(scheme).
+	fakeClient := commontest.NewClientBuilder(scheme).
 		WithObjects(group).
 		Build()
 
@@ -82,8 +81,7 @@ func TestReconcileDelete_KeepFinalizerWhenAPIClientNotReady(t *testing.T) {
 		},
 	}
 
-	fakeClient := fake.NewClientBuilder().
-		WithScheme(scheme).
+	fakeClient := commontest.NewClientBuilder(scheme).
 		WithObjects(instance, group).
 		Build()
 
@@ -101,59 +99,6 @@ func TestReconcileDelete_KeepFinalizerWhenAPIClientNotReady(t *testing.T) {
 	found := slices.Contains(updated.Finalizers, UserGroupFinalizer)
 	if !found {
 		t.Error("expected UserGroupFinalizer to be kept")
-	}
-}
-
-func TestOIDCClientAllowsGroup_ExternalRefsNeverMatch(t *testing.T) {
-	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-		ObjectMeta: metav1.ObjectMeta{Name: "client-a", Namespace: testNamespace},
-		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-				{GroupName: "developers"},
-				{GroupID: "gid-dev"},
-			},
-		},
-	}
-	if oidcClientAllowsGroup(oidcClient, testNamespace, "developers") {
-		t.Error("expected groupName not to match a CR of the same name")
-	}
-	if oidcClientAllowsGroup(oidcClient, testNamespace, "gid-dev") {
-		t.Error("expected groupID not to match a CR of the same name")
-	}
-}
-
-func TestOIDCClientAllowsGroup_MixedRefsMatchOnlyTheCRRef(t *testing.T) {
-	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-		ObjectMeta: metav1.ObjectMeta{Name: "client-a", Namespace: testNamespace},
-		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-				{GroupName: "developers"},
-				{Name: "local-admins"},
-			},
-		},
-	}
-	if !oidcClientAllowsGroup(oidcClient, testNamespace, "local-admins") {
-		t.Error("expected the CR ref to match")
-	}
-	if oidcClientAllowsGroup(oidcClient, testNamespace, "developers") {
-		t.Error("expected the external ref not to match")
-	}
-}
-
-func TestOIDCClientAllowsGroup_CRRefRespectsNamespace(t *testing.T) {
-	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-		ObjectMeta: metav1.ObjectMeta{Name: "client-a", Namespace: testNamespace},
-		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-				{Name: "admins", Namespace: "other"},
-			},
-		},
-	}
-	if !oidcClientAllowsGroup(oidcClient, "other", "admins") {
-		t.Error("expected a match in the referenced namespace")
-	}
-	if oidcClientAllowsGroup(oidcClient, testNamespace, "admins") {
-		t.Error("expected no match in the client's own namespace")
 	}
 }
 

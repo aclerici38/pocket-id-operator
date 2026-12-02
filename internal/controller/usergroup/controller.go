@@ -329,39 +329,9 @@ func (r *Reconciler) updateUserGroupStatus(ctx context.Context, userGroup *pocke
 	return nil
 }
 
-func (r *Reconciler) isUserGroupReferencedByOIDCClient(ctx context.Context, group *pocketidinternalv1alpha1.PocketIDUserGroup) (bool, error) {
-	groupKey := fmt.Sprintf("%s/%s", group.Namespace, group.Name)
-	return common.IsReferencedByList(
-		ctx,
-		r.Client,
-		common.OIDCClientAllowedGroupIndexKey,
-		groupKey,
-		&pocketidinternalv1alpha1.PocketIDOIDCClientList{},
-		func(item client.Object) bool {
-			oidcClient := item.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-			return oidcClientAllowsGroup(oidcClient, group.Namespace, group.Name)
-		},
-	)
-}
-
-func oidcClientAllowsGroup(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, groupNamespace, groupName string) bool {
-	for _, ref := range oidcClient.Spec.AllowedUserGroups {
-		if ref.Name == "" {
-			continue
-		}
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = oidcClient.Namespace
-		}
-		if ref.Name == groupName && namespace == groupNamespace {
-			return true
-		}
-	}
-	return false
-}
-
 func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidinternalv1alpha1.PocketIDUserGroup) (ctrl.Result, error) {
-	referencedByOIDCClient, err := r.isUserGroupReferencedByOIDCClient(ctx, userGroup)
+	referencedByOIDCClient, err := common.IsReferenced(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{},
+		common.OIDCClientAllowedGroupIndexKey, client.ObjectKeyFromObject(userGroup).String())
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDOIDCClient references")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
@@ -394,133 +364,24 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 	return result, err
 }
 
-func (r *Reconciler) requestsForUser(ctx context.Context, obj client.Object) []reconcile.Request {
-	user, ok := obj.(*pocketidinternalv1alpha1.PocketIDUser)
-	if !ok {
-		return nil
-	}
-
-	userGroups := &pocketidinternalv1alpha1.PocketIDUserGroupList{}
-	if err := r.List(ctx, userGroups, client.MatchingFields{
-		common.UserGroupUserRefIndexKey: client.ObjectKeyFromObject(user).String(),
-	}); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list user groups for user", "user", client.ObjectKeyFromObject(user))
-		return nil
-	}
-
-	requests := make([]reconcile.Request, 0, len(userGroups.Items))
-	for i := range userGroups.Items {
-		requests = append(requests, reconcile.Request{
-			NamespacedName: client.ObjectKeyFromObject(&userGroups.Items[i]),
-		})
-	}
-
-	return requests
-}
-
+// requestsForOIDCClient enqueues the user groups the OIDC client allows, and those that allow it.
 func (r *Reconciler) requestsForOIDCClient(ctx context.Context, obj client.Object) []reconcile.Request {
-	oidcClient, ok := obj.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-	if !ok {
-		return nil
-	}
-
-	seen := make(map[client.ObjectKey]struct{})
-	var requests []reconcile.Request
-
-	// Forward: UserGroups referenced in this OIDCClient's spec.allowedUserGroups
+	oidcClient := obj.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+	requests := common.ReferrerRequests(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{},
+		common.UserGroupAllowedOIDCClientIndexKey, client.ObjectKeyFromObject(oidcClient).String())
 	for _, ref := range oidcClient.Spec.AllowedUserGroups {
-		if ref.Name == "" {
-			continue
-		}
-		namespace := ref.Namespace
-		if namespace == "" {
-			namespace = oidcClient.Namespace
-		}
-		key := client.ObjectKey{Namespace: namespace, Name: ref.Name}
-		if _, ok := seen[key]; !ok {
-			seen[key] = struct{}{}
-			requests = append(requests, reconcile.Request{NamespacedName: key})
+		if ref.Name != "" {
+			requests = append(requests, reconcile.Request{NamespacedName: common.RefKey(ref.Namespace, ref.Name, oidcClient.Namespace)})
 		}
 	}
-
-	// Reverse: UserGroups whose spec.allowedOIDCClients references this OIDCClient
-	clientKey := client.ObjectKeyFromObject(oidcClient).String()
-	userGroups := &pocketidinternalv1alpha1.PocketIDUserGroupList{}
-	if err := r.List(ctx, userGroups, client.MatchingFields{
-		common.UserGroupAllowedOIDCClientIndexKey: clientKey,
-	}); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list user groups for OIDC client", "oidcClient", clientKey)
-		return requests
-	}
-	for i := range userGroups.Items {
-		key := client.ObjectKeyFromObject(&userGroups.Items[i])
-		if _, ok := seen[key]; !ok {
-			seen[key] = struct{}{}
-			requests = append(requests, reconcile.Request{NamespacedName: key})
-		}
-	}
-
 	return requests
 }
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
-	ctx := context.Background()
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &pocketidinternalv1alpha1.PocketIDUserGroup{}, common.UserGroupUserRefIndexKey, func(raw client.Object) []string {
-		userGroup, ok := raw.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-		if !ok {
-			return nil
-		}
-
-		if userGroup.Spec.Users == nil || len(userGroup.Spec.Users.UserRefs) == 0 {
-			return nil
-		}
-
-		keys := make([]string, 0, len(userGroup.Spec.Users.UserRefs))
-		for _, ref := range userGroup.Spec.Users.UserRefs {
-			if ref.Name == "" {
-				continue
-			}
-			namespace := ref.Namespace
-			if namespace == "" {
-				namespace = userGroup.Namespace
-			}
-			keys = append(keys, fmt.Sprintf("%s/%s", namespace, ref.Name))
-		}
-		return keys
-	}); err != nil {
-		return err
-	}
-
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &pocketidinternalv1alpha1.PocketIDUserGroup{}, common.UserGroupAllowedOIDCClientIndexKey, func(raw client.Object) []string {
-		userGroup, ok := raw.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-		if !ok {
-			return nil
-		}
-
-		if len(userGroup.Spec.AllowedOIDCClients) == 0 {
-			return nil
-		}
-
-		keys := make([]string, 0, len(userGroup.Spec.AllowedOIDCClients))
-		for _, ref := range userGroup.Spec.AllowedOIDCClients {
-			if ref.Name == "" {
-				continue
-			}
-			namespace := ref.Namespace
-			if namespace == "" {
-				namespace = userGroup.Namespace
-			}
-			keys = append(keys, fmt.Sprintf("%s/%s", namespace, ref.Name))
-		}
-		return keys
-	}); err != nil {
-		return err
-	}
-
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDUserGroup{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		Watches(&pocketidinternalv1alpha1.PocketIDUser{}, handler.EnqueueRequestsFromMapFunc(r.requestsForUser),
+		Watches(&pocketidinternalv1alpha1.PocketIDUser{}, common.EnqueueReferrers(r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{}, common.UserGroupUserRefIndexKey),
 			builder.WithPredicates(userPredicate())).
 		Watches(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, handler.EnqueueRequestsFromMapFunc(r.requestsForOIDCClient),
 			builder.WithPredicates(oidcClientPredicate())).

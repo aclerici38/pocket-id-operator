@@ -264,23 +264,9 @@ func policyInput(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDC
 	}, nil
 }
 
-func (r *Reconciler) isPolicyReferencedByOIDCClient(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) (bool, error) {
-	key := client.ObjectKeyFromObject(policy)
-	return common.IsReferencedByList(
-		ctx,
-		r.Client,
-		common.OIDCClientClaimMappingPolicyIndexKey,
-		key.String(),
-		&pocketidinternalv1alpha1.PocketIDOIDCClientList{},
-		func(item client.Object) bool {
-			ref, ok := helpers.ClaimMappingPolicyRef(item.(*pocketidinternalv1alpha1.PocketIDOIDCClient))
-			return ok && ref == key
-		},
-	)
-}
-
 func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) (ctrl.Result, error) {
-	referenced, err := r.isPolicyReferencedByOIDCClient(ctx, policy)
+	referenced, err := common.IsReferenced(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{},
+		common.OIDCClientClaimMappingPolicyIndexKey, client.ObjectKeyFromObject(policy).String())
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDOIDCClient references")
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
@@ -335,12 +321,6 @@ func (r *Reconciler) requestsForDefaultPeers(ctx context.Context, obj client.Obj
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
-	if err := mgr.GetFieldIndexer().IndexField(context.Background(), &pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}, common.ClaimMappingPolicyScopeIndexKey, func(raw client.Object) []string {
-		return helpers.ClaimMappingPolicyScopes(raw.(*pocketidinternalv1alpha1.PocketIDClaimMappingPolicy))
-	}); err != nil {
-		return err
-	}
-
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDClaimMappingPolicy{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(
