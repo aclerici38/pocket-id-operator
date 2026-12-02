@@ -25,6 +25,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/metrics"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
@@ -188,7 +189,7 @@ func TestClientSecretPresent(t *testing.T) {
 }
 
 // retentionFakeClient builds the cluster the retention tests reconcile against.
-func retentionFakeClient(t *testing.T, objs ...client.Object) (client.WithWatch, *runtime.Scheme) {
+func retentionFakeClient(t *testing.T, objs ...client.Object) client.WithWatch {
 	t.Helper()
 	s := runtime.NewScheme()
 	if err := corev1.AddToScheme(s); err != nil {
@@ -197,14 +198,14 @@ func retentionFakeClient(t *testing.T, objs ...client.Object) (client.WithWatch,
 	if err := pocketidinternalv1alpha1.AddToScheme(s); err != nil {
 		t.Fatalf("add pocketid scheme: %v", err)
 	}
-	return fake.NewClientBuilder().WithScheme(s).WithObjects(objs...).WithStatusSubresource(objs...).Build(), s
+	return fake.NewClientBuilder().WithScheme(s).WithObjects(objs...).WithStatusSubresource(objs...).Build()
 }
 
 // retentionReconciler builds a reconciler whose client status the retention step can patch.
 func retentionReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 	t.Helper()
-	fc, s := retentionFakeClient(t, objs...)
-	return &Reconciler{Client: fc, APIReader: fc, Scheme: s}
+	fc := retentionFakeClient(t, objs...)
+	return &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 }
 
 func retentionClient(overlap *metav1.Duration) *pocketidinternalv1alpha1.PocketIDOIDCClient {
@@ -740,7 +741,7 @@ func TestReconcileSecret_ConfirmsDriftPastAStaleCache(t *testing.T) {
 	r := retentionReconciler(t, oidcClient, instance, credentialsSecret())
 	fresh := credentialsSecret()
 	fresh.Data["client_secret"] = []byte("rotated-secret")
-	r.APIReader, _ = retentionFakeClient(t, fresh)
+	r.APIReader = retentionFakeClient(t, fresh)
 
 	creates := 0
 	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
@@ -893,7 +894,7 @@ func TestReconcileSecret_DiscardsAMintTheSecretWriteRejected(t *testing.T) {
 	oidcClient := retentionClient(nil)
 	oidcClient.Annotations = map[string]string{regenerateClientSecretAnnotation: "true"}
 	instance := retentionInstance()
-	fc, s := retentionFakeClient(t, oidcClient, instance, credentialsSecret())
+	fc := retentionFakeClient(t, oidcClient, instance, credentialsSecret())
 	rejecting := interceptor.NewClient(fc, interceptor.Funcs{
 		Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
 			if _, ok := obj.(*corev1.Secret); ok {
@@ -902,7 +903,7 @@ func TestReconcileSecret_DiscardsAMintTheSecretWriteRejected(t *testing.T) {
 			return c.Update(ctx, obj, opts...)
 		},
 	})
-	r := &Reconciler{Client: rejecting, APIReader: rejecting, Scheme: s}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: rejecting, APIReader: rejecting}}
 
 	prefix := pocketid.SecretPrefix(storedSecretValue)
 	var deleted []string

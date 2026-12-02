@@ -69,7 +69,7 @@ func TestUserPatch(t *testing.T) {
 func TestBuildUserInputLeavesEmailUnset(t *testing.T) {
 	fc := fake.NewClientBuilder().WithScheme(userTestScheme()).Build()
 	user := &pocketidinternalv1alpha1.PocketIDUser{ObjectMeta: metav1.ObjectMeta{Name: "alice", Namespace: "default"}}
-	input, err := (&Reconciler{Client: fc, APIReader: fc}).buildUserInput(context.Background(), user)
+	input, err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}).buildUserInput(context.Background(), user)
 	if err != nil {
 		t.Fatalf("buildUserInput: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestPushUserState(t *testing.T) {
 			fc := fake.NewClientBuilder().WithScheme(userTestScheme()).Build()
 			f := &fakeUsers{users: tt.users}
 
-			got, err := (&Reconciler{Client: fc, APIReader: fc}).pushUserState(context.Background(), user, f.client(t))
+			got, err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}).pushUserState(context.Background(), user, f.client(t))
 			if tt.wantErr != nil {
 				if !tt.wantErr(err) {
 					t.Fatalf("error = %v", err)
@@ -179,7 +179,7 @@ func TestReconcile_UserDeletedExternally(t *testing.T) {
 	f := &fakeUsers{}
 	objs := append(externalInstance(t, f.handler()), user)
 	fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(objs...).WithStatusSubresource(objs...).Build()
-	r := &Reconciler{Client: fc, BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}, APIReader: fc, Scheme: userTestScheme()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 
 	result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(user)})
 	if err != nil || result.RequeueAfter != common.RequeueImmediate {
@@ -206,7 +206,7 @@ func TestUpdateUserStatus(t *testing.T) {
 		},
 	}
 	fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(user).WithStatusSubresource(user).Build()
-	r := &Reconciler{Client: fc, APIReader: fc, Scheme: userTestScheme()}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 
 	pUser := pid.UserDto{
 		ID: "uid", Username: "alice", FirstName: "Alice", Email: "alice@example.com", DisplayName: "Alice",

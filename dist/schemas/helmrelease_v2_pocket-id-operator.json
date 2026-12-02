@@ -2224,7 +2224,7 @@
                                 ]
                               },
                               "loginNotificationMode": {
-                                "description": "When users receive a sign-in notification email. Requires Pocket-ID v2.19.0 or newer.\nSets EMAIL_LOGIN_NOTIFICATION_MODE. See https://pocket-id.org/docs/configuration/environment-variables.",
+                                "description": "When users receive a sign-in notification email.\nSets EMAIL_LOGIN_NOTIFICATION_MODE. See https://pocket-id.org/docs/configuration/environment-variables.",
                                 "enum": [
                                   "disabled",
                                   "always",
@@ -2251,7 +2251,7 @@
                                 ]
                               },
                               "verificationMode": {
-                                "description": "Email verification mode. Requires Pocket-ID v2.19.0 or newer.\nWith required, non-admin users (including operator-managed ones) must verify their email before using Pocket-ID.\nSets EMAIL_VERIFICATION. See https://pocket-id.org/docs/configuration/environment-variables.",
+                                "description": "Email verification mode.\nWith required, non-admin users (including operator-managed ones) must verify their email before using Pocket-ID.\nSets EMAIL_VERIFICATION. See https://pocket-id.org/docs/configuration/environment-variables.",
                                 "enum": [
                                   "disabled",
                                   "optional",
@@ -8429,7 +8429,7 @@
                             "x-kubernetes-list-type": "map"
                           },
                           "resource": {
-                            "description": "Resource is the audience identifier for tokens issued against this API typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.",
+                            "description": "Resource is the audience identifier for tokens issued against this API (typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.",
                             "maxLength": 255,
                             "minLength": 1,
                             "type": "string"

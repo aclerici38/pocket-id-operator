@@ -26,8 +26,7 @@ func secretCleanupReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 		t.Fatalf("add pocketid scheme: %v", err)
 	}
 	fc := fake.NewClientBuilder().WithScheme(s).WithObjects(objs...).Build()
-	r := &Reconciler{Client: fc, APIReader: fc, Scheme: s}
-	r.EnsureClient(fc)
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 	return r
 }
 

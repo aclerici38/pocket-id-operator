@@ -189,7 +189,7 @@ func TestReconcile(t *testing.T) {
 			f := &fakeGroups{groups: tt.groups}
 			objs := append(externalInstance(t, f.handler()), group)
 			fc := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(objs...).WithStatusSubresource(objs...).Build()
-			r := &Reconciler{Client: fc, BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}, APIReader: fc}
+			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 
 			result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(group)})
 			resynced := tt.wantResult == (ctrl.Result{}) && result.RequeueAfter > 0
@@ -227,7 +227,7 @@ func TestUpdateUserGroupStatus(t *testing.T) {
 		CustomClaims:       []pid.CustomClaimDto{{Key: "z", Value: "1"}, {Key: "a", Value: "2"}},
 		AllowedOIDCClients: []pid.OIDCClientMetaDataDto{{ID: "client-b"}, {ID: "client-a"}},
 	}
-	if err := (&Reconciler{Client: fc}).updateUserGroupStatus(ctx, group, current); err != nil {
+	if err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}).updateUserGroupStatus(ctx, group, current); err != nil {
 		t.Fatalf("updateUserGroupStatus: %v", err)
 	}
 

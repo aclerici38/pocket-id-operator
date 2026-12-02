@@ -35,6 +35,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/oidcclient"
 )
@@ -1041,8 +1042,7 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
 
 			reconciler := &PocketIDOIDCClientReconciler{
-				Client: k8sClient,
-				Scheme: k8sClient.Scheme(),
+				BaseReconciler: common.BaseReconciler{Client: k8sClient},
 			}
 			current := pid.OIDCClientWithAllowedUserGroupsDto{
 				ID:                "client-id",
@@ -1072,8 +1072,7 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, resource) })
 
 			reconciler := &PocketIDOIDCClientReconciler{
-				Client: k8sClient,
-				Scheme: k8sClient.Scheme(),
+				BaseReconciler: common.BaseReconciler{Client: k8sClient},
 			}
 			// Pocket-ID leaves PKCESupported set once a client has used PKCE, even
 			// after PKCE is enabled, so this must not be surfaced as "can enable".

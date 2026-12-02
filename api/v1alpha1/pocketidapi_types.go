@@ -20,9 +20,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
-// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
 // APIPermission defines a single scoped permission offered by an API.
 type APIPermission struct {
 	// Key is the permission identifier requested as a token scope, e.g. "read:orders".
@@ -62,7 +59,7 @@ type PocketIDAPISpec struct {
 	// +optional
 	Name string `json:"name,omitempty"`
 
-	// Resource is the audience identifier for tokens issued against this API typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.
+	// Resource is the audience identifier for tokens issued against this API (typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=255
 	Resource string `json:"resource"`
@@ -135,7 +132,7 @@ type PocketIDAPIStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:shortName=pidapi;
+// +kubebuilder:resource:shortName=pidapi
 
 // PocketIDAPI is the Schema for the pocketidapis API
 type PocketIDAPI struct {

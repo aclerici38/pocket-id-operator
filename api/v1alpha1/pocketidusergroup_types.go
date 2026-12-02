@@ -20,9 +20,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
-// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
 // CustomClaim defines a custom claim key/value pair for a user or user group.
 type CustomClaim struct {
 	// Key is the claim key.
@@ -101,12 +98,6 @@ type PocketIDUserGroupSpec struct {
 
 // PocketIDUserGroupStatus defines the observed state of PocketIDUserGroup.
 type PocketIDUserGroupStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "mise run generate" to regenerate code after modifying this file
-
-	// For Kubernetes API conventions, see:
-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
-
 	// GroupID is the ID assigned by Pocket-ID.
 	// +optional
 	GroupID string `json:"groupID,omitempty"`
@@ -148,7 +139,7 @@ type PocketIDUserGroupStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:shortName=usergroup;
+// +kubebuilder:resource:shortName=usergroup
 
 // PocketIDUserGroup is the Schema for the pocketidusergroups API.
 type PocketIDUserGroup struct {

@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 // An OIDC client whose deletion is blocked still exists in Pocket-ID, so it must
@@ -53,7 +54,7 @@ func TestReconcileDelete_BlockedOIDCClientBecomesReady(t *testing.T) {
 		WithStatusSubresource(oidcClient).
 		Build()
 
-	r := &Reconciler{Client: c, APIReader: c, Scheme: scheme}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: c, APIReader: c}}
 	result, err := r.ReconcileDelete(context.Background(), oidcClient)
 	if err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)

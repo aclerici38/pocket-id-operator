@@ -17,6 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
@@ -223,16 +224,15 @@ func TestCreateOrAdoptUser(t *testing.T) {
 		createStatus int
 		wantID       string
 		wantCalls    []string
-		wantToken    bool
 	}{
 		// Creating would be rejected as a duplicate primary key.
 		{name: "adopts the user carrying the declared ID", declaredID: declaredUserID,
 			users:  []map[string]any{pocketIDUser(declaredUserID, "renamed-alice", "")},
 			wantID: declaredUserID, wantCalls: []string{"get " + declaredUserID}},
 		{name: "creates with the declared ID when absent", declaredID: declaredUserID,
-			wantID: declaredUserID, wantCalls: []string{"get " + declaredUserID, "create", "token " + declaredUserID}, wantToken: true},
+			wantID: declaredUserID, wantCalls: []string{"get " + declaredUserID, "create"}},
 		{name: "creates without an ID lookup when none is declared",
-			wantID: "generated-id", wantCalls: []string{"create", "token generated-id"}, wantToken: true},
+			wantID: "generated-id", wantCalls: []string{"create"}},
 		{name: "adopts by username when the create conflicts", createStatus: http.StatusConflict,
 			users:  []map[string]any{pocketIDUser("existing-id", "alice", "alice@example.com")},
 			wantID: "existing-id", wantCalls: []string{"create", "list alice"}},
@@ -247,11 +247,9 @@ func TestCreateOrAdoptUser(t *testing.T) {
 				},
 			}
 			fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(user).WithStatusSubresource(user).Build()
-			r := &Reconciler{Client: fc, APIReader: fc}
+			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 			f := &fakeUsers{users: tt.users, createStatus: tt.createStatus}
-			instance := &pocketidinternalv1alpha1.PocketIDInstance{ObjectMeta: metav1.ObjectMeta{Name: "instance", Namespace: "default"}}
-
-			requeue, err := r.createOrAdoptUser(context.Background(), user, f.client(t), instance)
+			requeue, err := r.createOrAdoptUser(context.Background(), user, f.client(t))
 			if err != nil || !requeue {
 				t.Fatalf("createOrAdoptUser = %v, %v; want a requeue", requeue, err)
 			}
@@ -269,13 +267,34 @@ func TestCreateOrAdoptUser(t *testing.T) {
 			if latest.Status.UserID != tt.wantID {
 				t.Errorf("status.userID = %q, want %q", latest.Status.UserID, tt.wantID)
 			}
-			if got := latest.Status.OneTimeLoginToken != ""; got != tt.wantToken {
-				t.Errorf("one-time login token set = %v, want %v", got, tt.wantToken)
-			}
-			// The TTL is in seconds.
-			if tt.wantToken && f.tokenTTL != float64(DefaultLoginTokenExpiryMin*60) {
-				t.Errorf("token ttl = %v, want %d", f.tokenTTL, DefaultLoginTokenExpiryMin*60)
-			}
 		})
+	}
+}
+
+// A user gets one one-time login token, which lasts the login token TTL.
+func TestCreateOneTimeToken(t *testing.T) {
+	user := &pocketidinternalv1alpha1.PocketIDUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "alice", Namespace: "default"},
+		Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "alice-id"},
+	}
+	fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(user).WithStatusSubresource(user).Build()
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
+	f := &fakeUsers{}
+	instance := &pocketidinternalv1alpha1.PocketIDInstance{ObjectMeta: metav1.ObjectMeta{Name: "instance", Namespace: "default"}}
+
+	for range 2 {
+		if err := r.createOneTimeToken(context.Background(), user, f.client(t), instance); err != nil {
+			t.Fatalf("createOneTimeToken: %v", err)
+		}
+	}
+	if !slices.Equal(f.calls, []string{"token alice-id"}) {
+		t.Errorf("calls = %v, want one token request", f.calls)
+	}
+	if user.Status.OneTimeLoginToken == "" {
+		t.Error("one-time login token not set")
+	}
+	// The TTL is in seconds.
+	if f.tokenTTL != float64(DefaultLoginTokenExpiryMin*60) {
+		t.Errorf("token ttl = %v, want %d", f.tokenTTL, DefaultLoginTokenExpiryMin*60)
 	}
 }

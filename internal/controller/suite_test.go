@@ -63,6 +63,8 @@ var (
 	k8sClient client.Client
 )
 
+const defaultNamespace = "default"
+
 func TestControllers(t *testing.T) {
 	RegisterFailHandler(Fail)
 
@@ -137,53 +139,17 @@ var _ = BeforeSuite(func() {
 	}).SetupWithManager(k8sManager)
 	Expect(err).NotTo(HaveOccurred())
 
-	err = (&user.Reconciler{
-		Client:         k8sManager.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
-		APIReader:      k8sManager.GetAPIReader(),
-		Scheme:         k8sManager.GetScheme(),
-	}).SetupWithManager(k8sManager)
-	Expect(err).NotTo(HaveOccurred())
-
-	err = (&oidcclient.Reconciler{
-		Client:         k8sManager.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
-		APIReader:      k8sManager.GetAPIReader(),
-		Scheme:         k8sManager.GetScheme(),
-	}).SetupWithManager(k8sManager)
-	Expect(err).NotTo(HaveOccurred())
-
-	err = (&usergroup.Reconciler{
-		Client:         k8sManager.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
-		APIReader:      k8sManager.GetAPIReader(),
-		Scheme:         k8sManager.GetScheme(),
-	}).SetupWithManager(k8sManager)
-	Expect(err).NotTo(HaveOccurred())
-
-	err = (&pocketidapi.Reconciler{
-		Client:         k8sManager.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
-		APIReader:      k8sManager.GetAPIReader(),
-		Scheme:         k8sManager.GetScheme(),
-	}).SetupWithManager(k8sManager)
-	Expect(err).NotTo(HaveOccurred())
-
-	err = (&customscope.Reconciler{
-		Client:         k8sManager.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
-		APIReader:      k8sManager.GetAPIReader(),
-		Scheme:         k8sManager.GetScheme(),
-	}).SetupWithManager(k8sManager)
-	Expect(err).NotTo(HaveOccurred())
-
-	err = (&claimmappingpolicy.Reconciler{
-		Client:         k8sManager.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()},
-		APIReader:      k8sManager.GetAPIReader(),
-		Scheme:         k8sManager.GetScheme(),
-	}).SetupWithManager(k8sManager)
-	Expect(err).NotTo(HaveOccurred())
+	base := common.BaseReconciler{Client: k8sManager.GetClient(), APIReader: k8sManager.GetAPIReader()}
+	for _, r := range []interface{ SetupWithManager(ctrl.Manager) error }{
+		&user.Reconciler{BaseReconciler: base},
+		&oidcclient.Reconciler{BaseReconciler: base},
+		&usergroup.Reconciler{BaseReconciler: base},
+		&pocketidapi.Reconciler{BaseReconciler: base},
+		&customscope.Reconciler{BaseReconciler: base},
+		&claimmappingpolicy.Reconciler{BaseReconciler: base},
+	} {
+		Expect(r.SetupWithManager(k8sManager)).To(Succeed())
+	}
 
 	go func() {
 		defer GinkgoRecover()

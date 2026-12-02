@@ -17,7 +17,7 @@ PocketIDAPISpec defines the desired state of PocketIDAPI
 | --- | --- | --- | --- | --- |
 | `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
 | `name` | string |  |  | Name of the API to create in Pocket ID. If omitted, defaults to metadata.name of the API resource.<br />_MaxLength: 255_<br />_MinLength: 2_ |
-| `resource` | string | yes |  | Resource is the audience identifier for tokens issued against this API typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.<br />_MaxLength: 255_<br />_MinLength: 1_ |
+| `resource` | string | yes |  | Resource is the audience identifier for tokens issued against this API (typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.<br />_MaxLength: 255_<br />_MinLength: 1_ |
 | [`permissions`](#pocketidapispecpermissions) | []object |  |  | Permissions are the scoped permissions offered by this API.<br />_MaxItems: 100_ |
 | `cimdAccess` | boolean |  |  | CIMDAccess grants every client registered through an OAuth Client ID Metadata Document access to this API.<br />See the documentation for a more in-depth breakdown of the configuration https://pocket-id-operator.pages.dev/guides/pocketidapi/#granting-metadata-document-clients |
 

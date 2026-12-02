@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"k8s.io/apimachinery/pkg/api/meta"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
@@ -21,12 +20,6 @@ import (
 // exist. It is a spec error rather than a transient failure, so callers can surface
 // it distinctly instead of as a generic reconcile error.
 var ErrUserGroupNotFound = stderrors.New("user group not found in Pocket-ID")
-
-// IsResourceReady checks if a resource has the Ready condition set to True
-func IsResourceReady(conditions []metav1.Condition) bool {
-	readyCondition := meta.FindStatusCondition(conditions, "Ready")
-	return readyCondition != nil && readyCondition.Status == metav1.ConditionTrue
-}
 
 // ResolveUserReferences resolves PocketIDUser references to user IDs
 func ResolveUserReferences(
@@ -52,7 +45,7 @@ func ResolveUserReferences(
 			return nil, fmt.Errorf("get user %s: %w", ref.Name, err)
 		}
 
-		if !IsResourceReady(user.Status.Conditions) {
+		if !meta.IsStatusConditionTrue(user.Status.Conditions, "Ready") {
 			return nil, fmt.Errorf("user %s is not ready (Ready condition not True)", ref.Name)
 		}
 
@@ -90,7 +83,7 @@ func ResolveOIDCClientReferences(
 			return nil, fmt.Errorf("get OIDC client %s: %w", ref.Name, err)
 		}
 
-		if !IsResourceReady(oidcClient.Status.Conditions) {
+		if !meta.IsStatusConditionTrue(oidcClient.Status.Conditions, "Ready") {
 			return nil, fmt.Errorf("OIDC client %s is not ready (Ready condition not True)", ref.Name)
 		}
 
@@ -158,7 +151,7 @@ func userGroupCRGroupID(
 		return "", fmt.Errorf("get user group %s: %w", ref.Name, err)
 	}
 
-	if !IsResourceReady(group.Status.Conditions) {
+	if !meta.IsStatusConditionTrue(group.Status.Conditions, "Ready") {
 		return "", fmt.Errorf("user group %s is not ready (Ready condition not True)", ref.Name)
 	}
 
@@ -249,7 +242,7 @@ func ResolveClaimMappingPolicyID(ctx context.Context, c client.Client, lookup *p
 	if err := c.Get(ctx, key, policy); err != nil {
 		return "", fmt.Errorf("get claim mapping policy %s: %w", key.Name, err)
 	}
-	if !IsResourceReady(policy.Status.Conditions) || policy.Status.PolicyID == "" {
+	if !meta.IsStatusConditionTrue(policy.Status.Conditions, "Ready") || policy.Status.PolicyID == "" {
 		return "", fmt.Errorf("claim mapping policy %s is not ready", key.Name)
 	}
 	return policy.Status.PolicyID, nil

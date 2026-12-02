@@ -23,7 +23,6 @@ import (
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -49,10 +48,7 @@ const (
 
 // Reconciler reconciles a PocketIDAPI object
 type Reconciler struct {
-	client.Client
 	common.BaseReconciler
-	APIReader client.Reader
-	Scheme    *runtime.Scheme
 }
 
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis,verbs=get;list;watch;create;update;patch;delete
@@ -63,7 +59,6 @@ type Reconciler struct {
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	r.EnsureClient(r.Client)
 
 	api := &pocketidinternalv1alpha1.PocketIDAPI{}
 	if err := r.Get(ctx, req.NamespacedName, api); err != nil {
@@ -91,8 +86,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if validationResult := r.ValidateInstanceReady(ctx, api, instance); validationResult.ShouldRequeue {
-		return ctrl.Result{RequeueAfter: validationResult.RequeueAfter}, validationResult.Error
+	if !r.ValidateInstanceReady(ctx, api, instance) {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	apiClient, result, err := r.GetAPIClientOrRequeue(ctx, api, instance)
@@ -179,31 +174,16 @@ func (r *Reconciler) createOrAdoptAPI(ctx context.Context, api *pocketidinternal
 		return true, r.setAPIID(ctx, api, existing.ID)
 	}
 
-	result, err := common.CreateOrAdopt(ctx, common.CreateOrAdoptConfig[*pid.APIResponseDto]{
-		ResourceKind: "API",
-		ResourceID:   resource,
-		Create: func() (*pid.APIResponseDto, error) {
+	created, _, err := common.CreateOrAdopt(ctx, "PocketIDAPI", resource,
+		func() (*pid.APIResponseDto, error) {
 			return pid.Decode[*pid.APIResponseDto](apiClient.CreateAPI(ctx, pid.APICreateDto{Name: name, Resource: resource}))
 		},
-		FindExisting: func() (*pid.APIResponseDto, error) {
-			return r.FindExistingAPI(ctx, apiClient, resource)
-		},
-		IsNil: func(a *pid.APIResponseDto) bool { return a == nil },
-	})
+		func() (*pid.APIResponseDto, error) { return r.FindExistingAPI(ctx, apiClient, resource) },
+	)
 	if err != nil {
 		return false, err
 	}
-	if result.Resource == nil {
-		return true, nil
-	}
-
-	operation := "adopted"
-	if result.IsNewlyCreated {
-		operation = "created"
-	}
-	metrics.ResourceOperations.WithLabelValues("PocketIDAPI", operation).Inc()
-
-	return true, r.setAPIID(ctx, api, result.Resource.ID)
+	return true, r.setAPIID(ctx, api, created.ID)
 }
 
 // pushAPIState writes the spec's name, permissions and CIMD access, and returns the API as it
@@ -300,7 +280,6 @@ func oidcClientReferencesAPI(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCCl
 }
 
 func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI) (ctrl.Result, error) {
-	r.EnsureClient(r.Client)
 	referencedByOIDCClient, err := r.isAPIReferencedByOIDCClient(ctx, api)
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDOIDCClient references")

@@ -80,26 +80,6 @@ func newScheme(t *testing.T) *runtime.Scheme {
 	return scheme
 }
 
-// --- IsResourceReady ---
-
-func TestIsResourceReady_True(t *testing.T) {
-	if !IsResourceReady(readyConditions()) {
-		t.Error("expected ready=true for ConditionTrue")
-	}
-}
-
-func TestIsResourceReady_False(t *testing.T) {
-	if IsResourceReady(notReadyConditions()) {
-		t.Error("expected ready=false for ConditionFalse")
-	}
-}
-
-func TestIsResourceReady_NoConditions(t *testing.T) {
-	if IsResourceReady(nil) {
-		t.Error("expected ready=false with no conditions")
-	}
-}
-
 // --- ResolveOIDCClientReferences ---
 
 func TestResolveOIDCClientReferences_Ready(t *testing.T) {

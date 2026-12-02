@@ -1,6 +1,7 @@
 package instance
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path"
@@ -133,10 +134,7 @@ func buildMetricsEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []core
 	if instance.Spec.Metrics == nil || !instance.Spec.Metrics.Enabled {
 		return nil
 	}
-	metricsPort := int32(9464)
-	if instance.Spec.Metrics.Port != 0 {
-		metricsPort = instance.Spec.Metrics.Port
-	}
+	metricsPort := cmp.Or(instance.Spec.Metrics.Port, defaultMetricsPort)
 	return []corev1.EnvVar{
 		{Name: "OTEL_METRICS_EXPORTER", Value: "prometheus"},
 		{Name: "OTEL_EXPORTER_PROMETHEUS_HOST", Value: "0.0.0.0"},

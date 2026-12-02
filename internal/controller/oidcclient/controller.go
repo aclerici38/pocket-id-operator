@@ -31,9 +31,9 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -93,10 +93,7 @@ var errSecretConflict = stderrors.New("credentials Secret conflict")
 
 // Reconciler reconciles a PocketIDOIDCClient object
 type Reconciler struct {
-	client.Client
 	common.BaseReconciler
-	APIReader client.Reader
-	Scheme    *runtime.Scheme
 
 	// DefaultAutoGenerateLogos is the default for logo.autoGenerate when not set per-client (from AUTOGENERATE_LOGOS env var).
 	DefaultAutoGenerateLogos bool
@@ -126,7 +123,6 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusergroups,verbs=get;list;watch
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidclaimmappingpolicies,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch;create;update;patch;delete
@@ -136,7 +132,6 @@ type Reconciler struct {
 // move the current state of the cluster closer to the desired state.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	r.EnsureClient(r.Client)
 
 	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
 	if err := r.Get(ctx, req.NamespacedName, oidcClient); err != nil {
@@ -168,8 +163,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if validationResult := r.ValidateInstanceReady(ctx, oidcClient, instance); validationResult.ShouldRequeue {
-		return ctrl.Result{RequeueAfter: validationResult.RequeueAfter}, validationResult.Error
+	if !r.ValidateInstanceReady(ctx, oidcClient, instance) {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	apiClient, result, err := r.GetAPIClientOrRequeue(ctx, oidcClient, instance)
@@ -431,54 +426,40 @@ func (r *Reconciler) createOrAdoptOIDCClient(ctx context.Context, oidcClient *po
 		return true, nil
 	}
 
-	result, err := common.CreateOrAdopt(ctx, common.CreateOrAdoptConfig[*pid.OIDCClientCreatedDto]{
-		ResourceKind: "OIDC client",
-		ResourceID:   resourceID,
-		Create: func() (*pid.OIDCClientCreatedDto, error) {
+	resource, created, err := common.CreateOrAdopt(ctx, "PocketIDOIDCClient", resourceID,
+		func() (*pid.OIDCClientCreatedDto, error) {
 			return pid.Decode[*pid.OIDCClientCreatedDto](apiClient.CreateOIDCClient(ctx,
 				oidcClientCreate(oidcClient, oidcClientPatch(oidcClient, len(groupIDs) > 0, identities))))
 		},
 		// Only the ID of an adopted client is used.
-		FindExisting: func() (*pid.OIDCClientCreatedDto, error) {
+		func() (*pid.OIDCClientCreatedDto, error) {
 			id, err := r.findExistingOIDCClient(ctx, apiClient, oidcClient.Spec.ClientID, name)
 			if id == "" {
 				return nil, err
 			}
 			return &pid.OIDCClientCreatedDto{ID: id}, nil
 		},
-		IsNil: func(c *pid.OIDCClientCreatedDto) bool {
-			return c == nil
-		},
-	})
+	)
 	if err != nil {
 		return false, err
 	}
 
-	if result.Resource == nil {
-		return true, nil
-	}
-
-	operation := "adopted"
-	if result.IsNewlyCreated {
-		operation = "created"
-		// A brand-new client has no externally-managed secret to protect, so the initial
-		// mint is allowed even when storeClientSecret is false. A declared secret is pushed
-		// by SyncDeclaredClientSecret instead, so one must never be minted for it.
-		if !hasDeclaredClientSecret(oidcClient) {
-			if r.pendingInitialMint == nil {
-				r.pendingInitialMint = make(map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto)
-			}
-			// The generated secret is only adopted when its value came back with it.
-			initial := result.Resource.CreatedSecret
-			if initial != nil && initial.Secret == "" {
-				initial = nil
-			}
-			r.pendingInitialMint[client.ObjectKeyFromObject(oidcClient)] = initial
+	// A brand-new client has no externally-managed secret to protect, so the initial
+	// mint is allowed even when storeClientSecret is false. A declared secret is pushed
+	// by SyncDeclaredClientSecret instead, so one must never be minted for it.
+	if created && !hasDeclaredClientSecret(oidcClient) {
+		if r.pendingInitialMint == nil {
+			r.pendingInitialMint = make(map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto)
 		}
+		// The generated secret is only adopted when its value came back with it.
+		initial := resource.CreatedSecret
+		if initial != nil && initial.Secret == "" {
+			initial = nil
+		}
+		r.pendingInitialMint[client.ObjectKeyFromObject(oidcClient)] = initial
 	}
-	metrics.ResourceOperations.WithLabelValues("PocketIDOIDCClient", operation).Inc()
 
-	if err := r.setClientID(ctx, oidcClient, result.Resource.ID); err != nil {
+	if err := r.setClientID(ctx, oidcClient, resource.ID); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -659,8 +640,8 @@ func oidcClientName(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) str
 	return oidcClient.Name
 }
 
-// oidcClientPatch is every client field the operator manages. Logos are pushed separately by
-// reconcileLogos, and disabled and the claim mapping policy are left to Pocket-ID.
+// oidcClientPatch is every client field the operator manages but the claim mapping policy, which
+// pushOIDCClientState resolves, and logos, which reconcileLogos pushes. Disabled is left to Pocket-ID.
 func oidcClientPatch(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, groupRestricted bool, identities []pid.OIDCClientFederatedIdentityInputDto) pid.PatchOIDCClientJSONRequestBody {
 	spec := oidcClient.Spec
 	return pid.PatchOIDCClientJSONRequestBody{
@@ -939,7 +920,7 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 			return r.clearSCIMProviderID(ctx, oidcClient)
 		}
 		// Clean up stale providers only on first reconcile.
-		if !helpers.IsResourceReady(oidcClient.Status.Conditions) {
+		if !meta.IsStatusConditionTrue(oidcClient.Status.Conditions, "Ready") {
 			existing, err := getSCIMProvider(ctx, apiClient, oidcClient.Status.ClientID)
 			if err != nil {
 				return err
@@ -1099,7 +1080,6 @@ func userGroupAllowsOIDCClient(group *pocketidinternalv1alpha1.PocketIDUserGroup
 }
 
 func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (ctrl.Result, error) {
-	r.EnsureClient(r.Client)
 	referencedByUserGroup, err := r.isOIDCClientReferencedByUserGroup(ctx, oidcClient)
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDUserGroup references")
@@ -1238,7 +1218,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 			}
 		}
 
-		if err := controllerutil.SetControllerReference(oidcClient, secret, r.Scheme); err != nil {
+		if err := controllerutil.SetControllerReference(oidcClient, secret, r.Scheme()); err != nil {
 			return fmt.Errorf("failed to set owner reference: %w", err)
 		}
 

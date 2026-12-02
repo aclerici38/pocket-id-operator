@@ -132,8 +132,7 @@ func newAPIKeyReconciler(user *pocketidinternalv1alpha1.PocketIDUser, objs ...cl
 	_ = corev1.AddToScheme(scheme)
 
 	fc := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(objs, user)...).WithStatusSubresource(user).Build()
-	r := &Reconciler{Client: fc, APIReader: fc, Scheme: scheme}
-	r.EnsureClient(fc)
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 	return r, fc
 }
 

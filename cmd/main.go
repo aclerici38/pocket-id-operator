@@ -98,10 +98,8 @@ func main() {
 
 	cfg := ctrl.GetConfigOrDie()
 
-	// Metrics endpoint is enabled in 'config/default/kustomization.yaml'. The Metrics options configure the server.
-	// More info:
-	// - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.22.4/pkg/metrics/server
-	// - https://book.kubebuilder.io/reference/metrics.html
+	// Metrics endpoint is enabled in 'config/default/kustomization.yaml'.
+	// More info: https://book.kubebuilder.io/reference/metrics.html
 	metricsServerOptions := metricsserver.Options{
 		BindAddress:   metricsAddr,
 		SecureServing: false,
@@ -154,71 +152,33 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := (&instance.Reconciler{
-		Client:     mgr.GetClient(),
-		APIReader:  mgr.GetAPIReader(),
-		Scheme:     mgr.GetScheme(),
-		GatewayAPI: gatewayAPI,
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "PocketIDInstance")
-		os.Exit(1)
-	}
-	if err := (&user.Reconciler{
-		Client:         mgr.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()},
-		APIReader:      mgr.GetAPIReader(),
-		Scheme:         mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "PocketIDUser")
-		os.Exit(1)
-	}
-	if err := (&oidcclient.Reconciler{
-		Client:                   mgr.GetClient(),
-		BaseReconciler:           common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()},
-		APIReader:                mgr.GetAPIReader(),
-		Scheme:                   mgr.GetScheme(),
-		DefaultAutoGenerateLogos: os.Getenv("AUTOGENERATE_LOGOS") != "false",
-		DefaultLogoTemplate:      os.Getenv("DEFAULT_LOGO_URL"),
-		DefaultDarkLogoTemplate:  os.Getenv("DEFAULT_DARK_LOGO_URL"),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "PocketIDOIDCClient")
-		os.Exit(1)
-	}
-	if err := (&usergroup.Reconciler{
-		Client:         mgr.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()},
-		APIReader:      mgr.GetAPIReader(),
-		Scheme:         mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "PocketIDUserGroup")
-		os.Exit(1)
-	}
-	if err := (&pocketidapi.Reconciler{
-		Client:         mgr.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()},
-		APIReader:      mgr.GetAPIReader(),
-		Scheme:         mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "PocketIDAPI")
-		os.Exit(1)
-	}
-	if err := (&customscope.Reconciler{
-		Client:         mgr.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()},
-		APIReader:      mgr.GetAPIReader(),
-		Scheme:         mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "PocketIDCustomScope")
-		os.Exit(1)
-	}
-	if err := (&claimmappingpolicy.Reconciler{
-		Client:         mgr.GetClient(),
-		BaseReconciler: common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()},
-		APIReader:      mgr.GetAPIReader(),
-		Scheme:         mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create controller", "controller", "PocketIDClaimMappingPolicy")
-		os.Exit(1)
+	base := common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()}
+	for _, c := range []struct {
+		kind       string
+		reconciler interface{ SetupWithManager(ctrl.Manager) error }
+	}{
+		{"PocketIDInstance", &instance.Reconciler{
+			Client:     mgr.GetClient(),
+			APIReader:  mgr.GetAPIReader(),
+			Scheme:     mgr.GetScheme(),
+			GatewayAPI: gatewayAPI,
+		}},
+		{"PocketIDUser", &user.Reconciler{BaseReconciler: base}},
+		{"PocketIDOIDCClient", &oidcclient.Reconciler{
+			BaseReconciler:           base,
+			DefaultAutoGenerateLogos: os.Getenv("AUTOGENERATE_LOGOS") != "false",
+			DefaultLogoTemplate:      os.Getenv("DEFAULT_LOGO_URL"),
+			DefaultDarkLogoTemplate:  os.Getenv("DEFAULT_DARK_LOGO_URL"),
+		}},
+		{"PocketIDUserGroup", &usergroup.Reconciler{BaseReconciler: base}},
+		{"PocketIDAPI", &pocketidapi.Reconciler{BaseReconciler: base}},
+		{"PocketIDCustomScope", &customscope.Reconciler{BaseReconciler: base}},
+		{"PocketIDClaimMappingPolicy", &claimmappingpolicy.Reconciler{BaseReconciler: base}},
+	} {
+		if err := c.reconciler.SetupWithManager(mgr); err != nil {
+			setupLog.Error(err, "unable to create controller", "controller", c.kind)
+			os.Exit(1)
+		}
 	}
 	// +kubebuilder:scaffold:builder
 

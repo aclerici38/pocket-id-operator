@@ -19,6 +19,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
@@ -136,8 +137,7 @@ func newReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 		WithObjects(objs...).
 		WithStatusSubresource(objs...).
 		Build()
-	r := &Reconciler{Client: fc}
-	r.EnsureClient(fc)
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	return r
 }
 

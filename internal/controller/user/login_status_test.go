@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
 func TestCleanupOneTimeToken_ExpiredClears(t *testing.T) {
@@ -38,7 +39,7 @@ func TestCleanupOneTimeToken_ExpiredClears(t *testing.T) {
 		WithObjects(user).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 	if _, err := reconciler.cleanupOneTimeToken(context.Background(), user); err != nil {
 		t.Fatalf("cleanupOneTimeToken returned error: %v", err)
 	}
@@ -77,7 +78,7 @@ func TestCleanupOneTimeToken_FutureRequeues(t *testing.T) {
 		WithObjects(user).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 	result, err := reconciler.cleanupOneTimeToken(context.Background(), user)
 	if err != nil {
 		t.Fatalf("cleanupOneTimeToken returned error: %v", err)
@@ -119,7 +120,7 @@ func TestCleanupOneTimeToken_InvalidTimestampClears(t *testing.T) {
 		WithObjects(user).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 	if _, err := reconciler.cleanupOneTimeToken(context.Background(), user); err != nil {
 		t.Fatalf("cleanupOneTimeToken returned error: %v", err)
 	}
@@ -161,7 +162,7 @@ func TestSetOneTimeLoginStatus_SetsTokenURLAndExpiry(t *testing.T) {
 		WithObjects(user).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 	now := time.Now().UTC()
 	if err := reconciler.SetOneTimeLoginStatus(context.Background(), user, instance, "token123"); err != nil {
 		t.Fatalf("SetOneTimeLoginStatus returned error: %v", err)

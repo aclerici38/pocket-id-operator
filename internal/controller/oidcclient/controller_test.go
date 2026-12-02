@@ -483,7 +483,7 @@ func TestReconcileSecret_UserAnnotationLifecycleNeverAltersManaged(t *testing.T)
 		WithStatusSubresource(oidcClient, instance).
 		Build()
 
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 
 	// spoofManaged returns a user annotation set that always tries to hijack the managed keys.
 	spoofManaged := func(userAnnotations map[string]string) map[string]string {
@@ -653,8 +653,7 @@ func TestReconcileSecret_DeleteWhenDisabled(t *testing.T) {
 		Build()
 
 	reconciler := &Reconciler{
-		Client: fakeClient,
-		Scheme: scheme,
+		BaseReconciler: common.BaseReconciler{Client: fakeClient},
 	}
 
 	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, "")
@@ -705,8 +704,7 @@ func TestReconcileSecret_NoErrorWhenDisablingNonExistent(t *testing.T) {
 		Build()
 
 	reconciler := &Reconciler{
-		Client: fakeClient,
-		Scheme: scheme,
+		BaseReconciler: common.BaseReconciler{Client: fakeClient},
 	}
 
 	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, "")
@@ -733,7 +731,7 @@ func tokenParamSecret(t *testing.T, oidcClient *pocketidinternalv1alpha1.PocketI
 
 	objects := append([]client.Object{oidcClient, instance}, apis...)
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
@@ -920,9 +918,7 @@ func TestReconcileSecret_CreateForPublicClient(t *testing.T) {
 		Build()
 
 	reconciler := &Reconciler{
-		Client:    fakeClient,
-		APIReader: fakeClient,
-		Scheme:    scheme,
+		BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient},
 	}
 
 	err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, "")
@@ -1035,9 +1031,7 @@ func TestReconcileSecret_StoreClientSecretDisabled(t *testing.T) {
 				Build()
 
 			reconciler := &Reconciler{
-				Client:    fakeClient,
-				APIReader: fakeClient,
-				Scheme:    scheme,
+				BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient},
 			}
 
 			key := client.ObjectKeyFromObject(oidcClient)
@@ -1124,7 +1118,7 @@ func TestReconcileSecret_StoreClientSecretDisabledClearsRotationGauges(t *testin
 	}
 
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(oidcClient, instance).Build()
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
@@ -1330,7 +1324,7 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 				WithStatusSubresource(stored).
 				Build()
 
-			reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+			reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 
 			// The in-scope instance carries the (possibly stale) cached aggregate.
 			cached := instanceWith(tc.cachedAgg)
@@ -1459,7 +1453,7 @@ func TestReconcileSecret_ScheduledRotation(t *testing.T) {
 
 	apiClient := rotationSecretClient(t)
 
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -1553,7 +1547,7 @@ func TestReconcileSecret_WindowDrivenRotation(t *testing.T) {
 
 	apiClient := rotationSecretClient(t)
 
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -1635,7 +1629,7 @@ func TestReconcileSecret_ManualRotation(t *testing.T) {
 
 	apiClient := rotationSecretClient(t)
 
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -1715,7 +1709,7 @@ func TestReconcileSecret_InitialCreationIsNotScheduled(t *testing.T) {
 
 	apiClient := rotationSecretClient(t)
 
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -1802,7 +1796,7 @@ func TestReconcileSecret_NotDuePreservesAnnotations(t *testing.T) {
 
 	// nil apiClient: the not-due path must never call the rotation endpoint. If it tries, the
 	// regenerate branch errors on the nil client and the test fails.
-	reconciler := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, nil, observedSecretFor("old-secret"), ""); err != nil {
 		t.Fatalf("ReconcileSecret returned error: %v", err)
 	}
@@ -1937,7 +1931,7 @@ func TestRotationDue(t *testing.T) {
 			}
 			fakeClient := builder.Build()
 
-			r := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 			eval, err := r.rotationDue(ctx, oidcClient, instance, secret)
 			if tc.wantErr {
 				if err == nil {
@@ -2099,7 +2093,7 @@ func TestSecretRegenDecision(t *testing.T) {
 			}
 			fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
 
-			r := &Reconciler{Client: fakeClient, APIReader: fakeClient, Scheme: scheme}
+			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 			decision, err := r.secretRegenDecision(ctx, oidcClient, instance, secretName)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -2165,7 +2159,7 @@ func TestReconcileSecret_InstanceStatusWriteFailureRequeues(t *testing.T) {
 
 	apiClient := rotationSecretClient(t)
 
-	reconciler := &Reconciler{Client: failing, APIReader: failing, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: failing, APIReader: failing}}
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, nil, ""); err == nil {
 		t.Fatal("expected ReconcileSecret to return an error when the instance status write fails")
 	}
@@ -2233,7 +2227,7 @@ func TestReconcileSecret_SelfHealsAfterLostInstanceWrite(t *testing.T) {
 	var regenCalls int
 	apiClient := clientSecretClient(t, "rotated-secret", &regenCalls)
 
-	reconciler := &Reconciler{Client: healing, APIReader: healing, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: healing, APIReader: healing}}
 
 	// Pass 1: rotation fires, secret + annotations are durable, but the aggregate write is lost.
 	if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observedSecretFor("old-secret"), ""); err == nil {
@@ -2324,7 +2318,7 @@ func TestAggregateAllowedUserGroupIDs_DirectOnly(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, group, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil)
 	if err != nil {
@@ -2352,7 +2346,7 @@ func TestAggregateAllowedUserGroupIDs_ReverseOnly(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, group, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil)
 	if err != nil {
@@ -2394,7 +2388,7 @@ func TestAggregateAllowedUserGroupIDs_Union(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, groupA, groupB, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil)
 	if err != nil {
@@ -2429,7 +2423,7 @@ func TestAggregateAllowedUserGroupIDs_KeepsNotReadyGroupID(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, group, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil)
 	if err != nil {
@@ -2450,7 +2444,7 @@ func TestAggregateAllowedUserGroupIDs_NilWhenNoRefs(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil)
 	if err != nil {
@@ -2500,7 +2494,7 @@ func TestAggregateAllowedUserGroupIDs_ExternalGroupNeedsNoCR(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	lookup := groupLookup(t, pid.UserGroupMinimalDto{ID: "gid-dev", Name: "developers"})
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, lookup)
@@ -2532,7 +2526,7 @@ func TestAggregateAllowedUserGroupIDs_UnionsCRAndExternalRefs(t *testing.T) {
 	}
 
 	fc := newAggregationFakeClient(scheme, group, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	lookup := groupLookup(t, pid.UserGroupMinimalDto{ID: "gid-dev", Name: "developers"})
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, lookup)
@@ -2569,7 +2563,7 @@ func TestAggregateAllowedUserGroupIDs_MissingGroupKeepsSentinelThroughWrapping(t
 	}
 
 	fc := newAggregationFakeClient(scheme, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 
 	_, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, groupLookup(t))
 	if err == nil {
@@ -2603,7 +2597,7 @@ func TestAggregateAllowedUserGroupIDs_DedupesSameGroupNamedThreeWays(t *testing.
 	}
 
 	fc := newAggregationFakeClient(scheme, group, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	lookup := groupLookup(t, pid.UserGroupMinimalDto{ID: "gid-dev", Name: "developers"})
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, lookup)
@@ -2638,7 +2632,7 @@ func TestAggregateAllowedUserGroupIDs_UnionsExternalAndReverseRefs(t *testing.T)
 	}
 
 	fc := newAggregationFakeClient(scheme, reverse, oidcClient)
-	reconciler := &Reconciler{Client: fc, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	lookup := groupLookup(t, pid.UserGroupMinimalDto{ID: "gid-dev", Name: "developers"})
 
 	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, lookup)
@@ -2709,7 +2703,7 @@ func TestReconcileDelete_RemoveFinalizerWithoutDeleting(t *testing.T) {
 				WithObjects(append(objects, resource)...).
 				Build()
 
-			reconciler := &Reconciler{Client: fakeClient, Scheme: scheme, BaseReconciler: common.BaseReconciler{APIReader: fakeClient}}
+			reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 			_, err := reconciler.ReconcileDelete(ctx, resource)
 			if err != nil {
 				t.Fatalf("ReconcileDelete returned error: %v", err)
@@ -2758,7 +2752,7 @@ func TestReconcileDelete_KeepFinalizerWhenAPIClientNotReady(t *testing.T) {
 		WithObjects(instance, resource).
 		Build()
 
-	reconciler := &Reconciler{Client: fakeClient, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient}}
 	_, err := reconciler.ReconcileDelete(ctx, resource)
 	if err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)
@@ -2839,8 +2833,7 @@ func newSCIMReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 		t.Fatal(err)
 	}
 	fc := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).WithStatusSubresource(objs...).Build()
-	r := &Reconciler{Client: fc, Scheme: scheme}
-	r.EnsureClient(fc)
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
 	return r
 }
 
@@ -3244,11 +3237,13 @@ func TestInstanceWatch(t *testing.T) {
 			Spec:       pocketidinternalv1alpha1.PocketIDOIDCClientSpec{InstanceSelector: selector},
 		}
 	}
-	r := &Reconciler{Client: fake.NewClientBuilder().WithScheme(apiAccessScheme(t)).WithObjects(
-		oidcClient("default", nil),
-		oidcClient("matching", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}),
-		oidcClient("other", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "dev"}}),
-	).Build()}
+	r := &Reconciler{
+		BaseReconciler: common.BaseReconciler{Client: fake.NewClientBuilder().WithScheme(apiAccessScheme(t)).WithObjects(
+			oidcClient("default", nil),
+			oidcClient("matching", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "prod"}}),
+			oidcClient("other", &metav1.LabelSelector{MatchLabels: map[string]string{"env": "dev"}}),
+		).Build()},
+	}
 
 	var got []string
 	for _, req := range r.requestsForInstance(context.Background(), inst("https://a")) {

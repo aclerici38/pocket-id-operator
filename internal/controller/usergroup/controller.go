@@ -23,8 +23,8 @@ import (
 	"slices"
 	"time"
 
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -51,10 +51,7 @@ const (
 
 // Reconciler reconciles a PocketIDUserGroup object
 type Reconciler struct {
-	client.Client
 	common.BaseReconciler
-	APIReader client.Reader
-	Scheme    *runtime.Scheme
 }
 
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusergroups,verbs=get;list;watch;create;update;patch;delete
@@ -63,11 +60,9 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
-	r.EnsureClient(r.Client)
 
 	userGroup := &pocketidinternalv1alpha1.PocketIDUserGroup{}
 	if err := r.Get(ctx, req.NamespacedName, userGroup); err != nil {
@@ -97,8 +92,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 
 	// Validate instance is ready using base reconciler
-	if validationResult := r.ValidateInstanceReady(ctx, userGroup, instance); validationResult.ShouldRequeue {
-		return ctrl.Result{RequeueAfter: validationResult.RequeueAfter}, validationResult.Error
+	if !r.ValidateInstanceReady(ctx, userGroup, instance) {
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	apiClient, result, err := r.GetAPIClientOrRequeue(ctx, userGroup, instance)
@@ -184,38 +179,17 @@ func userGroupNames(userGroup *pocketidinternalv1alpha1.PocketIDUserGroup) (name
 func (r *Reconciler) createOrAdoptUserGroup(ctx context.Context, userGroup *pocketidinternalv1alpha1.PocketIDUserGroup, apiClient *pocketid.Client) (bool, error) {
 	name, friendlyName := userGroupNames(userGroup)
 
-	result, err := common.CreateOrAdopt(ctx, common.CreateOrAdoptConfig[*pid.UserGroupMinimalDto]{
-		ResourceKind: "user group",
-		ResourceID:   name,
-		Create: func() (*pid.UserGroupMinimalDto, error) {
+	created, _, err := common.CreateOrAdopt(ctx, "PocketIDUserGroup", name,
+		func() (*pid.UserGroupMinimalDto, error) {
 			// Only the ID is used, which the minimal form carries.
 			return pid.Decode[*pid.UserGroupMinimalDto](apiClient.CreateUserGroup(ctx, pid.UserGroupCreateDto{Name: name, FriendlyName: friendlyName}))
 		},
-		FindExisting: func() (*pid.UserGroupMinimalDto, error) {
-			return r.FindExistingUserGroup(ctx, apiClient, name)
-		},
-		IsNil: func(g *pid.UserGroupMinimalDto) bool {
-			return g == nil
-		},
-	})
+		func() (*pid.UserGroupMinimalDto, error) { return r.FindExistingUserGroup(ctx, apiClient, name) },
+	)
 	if err != nil {
 		return false, err
 	}
-
-	if result.Resource == nil {
-		return true, nil
-	}
-
-	operation := "adopted"
-	if result.IsNewlyCreated {
-		operation = "created"
-	}
-	metrics.ResourceOperations.WithLabelValues("PocketIDUserGroup", operation).Inc()
-
-	if err := r.setGroupID(ctx, userGroup, result.Resource.ID); err != nil {
-		return false, err
-	}
-	return true, nil
+	return true, r.setGroupID(ctx, userGroup, created.ID)
 }
 
 // pushUserGroupState writes the spec's names, custom claims and, when spec.users is set, the
@@ -387,7 +361,6 @@ func oidcClientAllowsGroup(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClie
 }
 
 func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidinternalv1alpha1.PocketIDUserGroup) (ctrl.Result, error) {
-	r.EnsureClient(r.Client)
 	referencedByOIDCClient, err := r.isUserGroupReferencedByOIDCClient(ctx, userGroup)
 	if err != nil {
 		logf.FromContext(ctx).Error(err, "Failed to check PocketIDOIDCClient references")
@@ -562,7 +535,7 @@ func userPredicate() predicate.Predicate {
 		oldUser, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDUser)
 		newUser, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDUser)
 		return okOld && okNew && (oldUser.Status.UserID != newUser.Status.UserID ||
-			helpers.IsResourceReady(oldUser.Status.Conditions) != helpers.IsResourceReady(newUser.Status.Conditions))
+			meta.IsStatusConditionTrue(oldUser.Status.Conditions, "Ready") != meta.IsStatusConditionTrue(newUser.Status.Conditions, "Ready"))
 	}}
 }
 
@@ -574,7 +547,7 @@ func oidcClientPredicate() predicate.Predicate {
 		oldClient, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
 		newClient, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
 		return okOld && okNew && (oldClient.Status.ClientID != newClient.Status.ClientID ||
-			helpers.IsResourceReady(oldClient.Status.Conditions) != helpers.IsResourceReady(newClient.Status.Conditions) ||
+			meta.IsStatusConditionTrue(oldClient.Status.Conditions, "Ready") != meta.IsStatusConditionTrue(newClient.Status.Conditions, "Ready") ||
 			!slices.Equal(oldClient.Status.AllowedUserGroupIDs, newClient.Status.AllowedUserGroupIDs))
 	}}
 }

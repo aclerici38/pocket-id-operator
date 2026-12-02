@@ -46,7 +46,7 @@ func TestReconcileDelete_RemovesFinalizersWhenUnreferenced(t *testing.T) {
 		WithObjects(user, instance).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 	if _, err := reconciler.ReconcileDelete(context.Background(), user); err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestReconcileDelete_SkipsPocketIDDeletionByDefault(t *testing.T) {
 		WithStatusSubresource(user).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 
 	// ReconcileDelete should succeed without calling Pocket-ID API
 	// (no instance exists, but it should skip deletion anyway due to missing annotation)
@@ -132,7 +132,7 @@ func TestReconcileDelete_SkipsPocketIDDeletionWithWrongAnnotationValue(t *testin
 		WithStatusSubresource(user).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 
 	// ReconcileDelete should succeed without calling Pocket-ID API
 	result, err := reconciler.ReconcileDelete(context.Background(), user)
@@ -181,7 +181,7 @@ func TestReconcileDelete_AttemptsPocketIDDeletionWithAnnotation(t *testing.T) {
 		WithStatusSubresource(user).
 		Build()
 
-	reconciler := &Reconciler{Client: client, APIReader: client, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: client, APIReader: client}}
 
 	// ReconcileDelete should proceed with deletion attempt
 	// Since no instance exists, it will log and continue with finalizer removal
@@ -263,7 +263,7 @@ func TestReconcileDelete_UserAlreadyDeletedInPocketID(t *testing.T) {
 		WithObjects(user, instance, secret).
 		Build()
 
-	reconciler := &Reconciler{Client: k8s, APIReader: k8s, Scheme: scheme}
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: k8s, APIReader: k8s}}
 	if _, err := reconciler.ReconcileDelete(context.Background(), user); err != nil {
 		t.Fatalf("ReconcileDelete returned error: %v", err)
 	}

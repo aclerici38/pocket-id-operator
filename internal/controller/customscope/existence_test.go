@@ -15,6 +15,7 @@ import (
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
@@ -73,7 +74,7 @@ func TestCreateOrAdoptScope(t *testing.T) {
 			}
 			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(scope).WithStatusSubresource(scope).Build()
 
-			if err := (&Reconciler{Client: c}).createOrAdoptScope(context.Background(), scope, scopeServer(t, tc.existing...)); err != nil {
+			if err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: c}}).createOrAdoptScope(context.Background(), scope, scopeServer(t, tc.existing...)); err != nil {
 				t.Fatalf("createOrAdoptScope: %v", err)
 			}
 
