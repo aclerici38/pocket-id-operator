@@ -430,7 +430,7 @@ func TestReconcileAPIKeys_RemovedKey(t *testing.T) {
 					APIKeys: []pocketidinternalv1alpha1.APIKeyStatus{tt.status},
 				},
 			}
-			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "removed-key", Namespace: "default", Labels: tt.labels}}
+			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "removed-key", Namespace: "default", OwnerReferences: []metav1.OwnerReference{{UID: user.UID, Controller: new(true)}}, Labels: tt.labels}}
 			r, fc := newAPIKeyReconciler(user, secret)
 			apiClient, keys := newFakeKeys(t, tt.writeStatus, pid.APIKeyDto{ID: "key-1", Name: "removed"})
 

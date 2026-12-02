@@ -626,8 +626,9 @@ func TestReconcileSecret_DeleteWhenDisabled(t *testing.T) {
 
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-disabled-secret-oidc-credentials",
-			Namespace: testNamespace,
+			Name:            "test-disabled-secret-oidc-credentials",
+			OwnerReferences: []metav1.OwnerReference{{UID: oidcClient.UID, Controller: new(true)}},
+			Namespace:       testNamespace,
 			// The operator stamps this label on every secret it creates; a
 			// secret it manages must be deleted when the secret is disabled.
 			Labels: map[string]string{common.ManagedByLabelKey: common.ManagedByLabelValue},
