@@ -37,27 +37,6 @@ func userInfoOutputSecretName(userName string) string {
 	return fmt.Sprintf("%s-user-data", userName)
 }
 
-func apiKeySecretName(user, key string) string { return user + "-" + key + "-key" }
-
-// Confirm a missing token live before renewing: a stale cache miss must not invalidate a working token.
-func (r *Reconciler) apiKeyTokenPresent(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, name string) (bool, error) {
-	key := client.ObjectKey{Namespace: user.Namespace, Name: apiKeySecretName(user.Name, name)}
-	secret := &corev1.Secret{}
-	err := r.Get(ctx, key, secret)
-	if client.IgnoreNotFound(err) != nil {
-		return false, err
-	}
-	if err != nil || len(secret.Data[APIKeySecretKey]) == 0 {
-		if err := r.APIReader.Get(ctx, key, secret); err != nil {
-			return false, client.IgnoreNotFound(err)
-		}
-	}
-	if !metav1.IsControlledBy(secret, user) {
-		return false, fmt.Errorf("API key Secret %s belongs to another owner", key)
-	}
-	return len(secret.Data[APIKeySecretKey]) > 0, nil
-}
-
 func ensureAPIKeySecret(ctx context.Context, c client.Client, scheme *runtime.Scheme, user *pocketidinternalv1alpha1.PocketIDUser, secretName, token string) error {
 	ownerRef, err := common.ControllerOwnerReference(user, scheme)
 	if err != nil {
@@ -105,4 +84,25 @@ func ensureUserInfoSecret(ctx context.Context, c client.Client, scheme *runtime.
 		})
 
 	return common.Apply(ctx, c, secret)
+}
+
+func apiKeySecretName(user, key string) string { return user + "-" + key + "-key" }
+
+// Confirm a missing token live before renewing: a stale cache miss must not invalidate a working token.
+func (r *Reconciler) apiKeyTokenPresent(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, name string) (bool, error) {
+	key := client.ObjectKey{Namespace: user.Namespace, Name: apiKeySecretName(user.Name, name)}
+	secret := &corev1.Secret{}
+	err := r.Get(ctx, key, secret)
+	if client.IgnoreNotFound(err) != nil {
+		return false, err
+	}
+	if err != nil || len(secret.Data[APIKeySecretKey]) == 0 {
+		if err := r.APIReader.Get(ctx, key, secret); err != nil {
+			return false, client.IgnoreNotFound(err)
+		}
+	}
+	if !metav1.IsControlledBy(secret, user) {
+		return false, fmt.Errorf("API key Secret %s belongs to another owner", key)
+	}
+	return len(secret.Data[APIKeySecretKey]) > 0, nil
 }
