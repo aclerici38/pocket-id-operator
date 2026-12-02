@@ -41,9 +41,7 @@ on:
         default: false
 
 permissions:
-  actions: write
   contents: read
-  packages: read
 
 env:
   # renovate: datasource=docker depName=ghcr.io/pocket-id/pocket-id versioning=docker

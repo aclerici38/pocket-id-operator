@@ -28,6 +28,8 @@ env:
   MISE_TASK_RUN_AUTO_INSTALL: "false"
   BUMP_SUBJECT: "chore(release): ${{ inputs.version }} [skip ci]"
 
+permissions: {}
+
 # Serialize releases: two runs bumping a branch at once would race on the push.
 concurrency:
   group: release
@@ -181,9 +183,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.needs_build == 'true' }}
     permissions:
-      actions: write
       attestations: write
-      contents: read
+      contents: write
       id-token: write
       packages: write
     uses: $/.github/workflows/build-push-image.yaml
@@ -404,7 +405,6 @@ jobs:
           && needs.changelog.result == 'success'
           && !inputs.prerelease }}
     permissions:
-      actions: write
       contents: read
       id-token: write
       packages: write

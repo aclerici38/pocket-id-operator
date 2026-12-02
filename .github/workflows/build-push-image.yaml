@@ -70,7 +70,6 @@ jobs:
   build-amd64:
     name: Build and push amd64 image
     permissions:
-      actions: write
       contents: read
       packages: write
     runs-on: ubuntu-latest
@@ -214,7 +213,8 @@ jobs:
     name: Attest image
     permissions:
       attestations: write
-      contents: read
+      # The dependency snapshot upload needs write
+      contents: write
       id-token: write
       packages: write
     if: inputs.attest

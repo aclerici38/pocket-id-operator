@@ -23,9 +23,7 @@ on:
         type: string
 
 permissions:
-  actions: write
   contents: read
-  packages: read
 
 env:
   # install_args installs this job's tool subset; don't let `mise run`
