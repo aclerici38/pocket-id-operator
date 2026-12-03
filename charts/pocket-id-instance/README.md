@@ -99,11 +99,13 @@ the CRD).
 Each `PocketIDUser`, `PocketIDUserGroup`, and `PocketIDOIDCClient` binds to an
 instance via `spec.instanceSelector`. This chart wires that up automatically: it
 labels the `PocketIDInstance` with `pocketid.internal/instance: <instance.name>`
-and stamps a matching `instanceSelector` onto every child resource.
+and `pocketid.internal/namespace: <release namespace>`, and stamps a matching
+`instanceSelector` onto every child resource.
 
-That means you can deploy this chart multiple times with different
-`instance.name` values and each release's users/groups/clients stay bound to
-their own instance without manually managing the label selectors. Notes:
+That means you can deploy this chart multiple times, with different
+`instance.name` values or in different namespaces, and each release's
+users/groups/clients stay bound to their own instance without manually managing
+the label selectors. Notes:
 
 - A resource that sets its own `spec.instanceSelector` is left untouched. To
   bind on a different label, add it via `instance.labels` and set the matching

@@ -138,11 +138,12 @@ jobs:
           kubectl wait --for=create deployment/pocket-id -n "$NS" --timeout=2m
           kubectl rollout status deployment/pocket-id -n "$NS" --timeout=5m
           kubectl wait --for=condition=Ready pocketidinstance/pocket-id -n "$NS" --timeout=5m
-          # The released operator left these Ready; give the upgraded one time to reconcile them first.
-          sleep 10
-          kubectl wait --for=condition=Ready pocketiduser/test-user-1 -n "$NS" --timeout=2m
-          kubectl wait --for=condition=Ready pocketiduser/test-user-2 -n "$NS" --timeout=2m
-          kubectl wait --for=condition=Ready pocketidusergroup/test-group -n "$NS" --timeout=2m
+          # The released operator left these Ready, so first wait for the upgraded one to reconcile their current spec.
+          for r in pocketiduser/test-user-1 pocketiduser/test-user-2 pocketidusergroup/test-group; do
+            gen=$(kubectl get "$r" -n "$NS" -o jsonpath='{.metadata.generation}')
+            kubectl wait "$r" -n "$NS" --for=jsonpath="{.status.conditions[?(@.type=='Ready')].observedGeneration}=$gen" --timeout=2m
+            kubectl wait "$r" -n "$NS" --for=condition=Ready --timeout=2m
+          done
 
       - name: Debug on failure
         if: failure()
