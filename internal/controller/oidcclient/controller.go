@@ -1157,7 +1157,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	secretLabels := r.GetSecretLabels(oidcClient)
 	secretAnnotations := r.GetSecretAnnotations(oidcClient)
 
-	// Create or patch the secret
+	// Create or update the secret
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      secretName,
@@ -1165,7 +1165,9 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 		},
 	}
 
-	_, err := controllerutil.CreateOrPatch(ctx, r.Client, secret, func() error {
+	// Not CreateOrPatch: Update's resourceVersion check rejects a write based on a stale cached
+	// Secret, so a pass that minted from stale state discards its mint below rather than storing a second one.
+	_, err := controllerutil.CreateOrUpdate(ctx, r.Client, secret, func() error {
 		if secret.Labels == nil {
 			secret.Labels = make(map[string]string, len(secretLabels))
 		}

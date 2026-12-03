@@ -906,12 +906,12 @@ func TestReconcileSecret_DiscardsAMintTheSecretWriteDidNotStore(t *testing.T) {
 			instance := retentionInstance()
 			fc := retentionFakeClient(t, oidcClient, instance, credentialsSecret())
 			failing := interceptor.NewClient(fc, interceptor.Funcs{
-				Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+				Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
 					if _, ok := obj.(*corev1.Secret); !ok {
-						return c.Patch(ctx, obj, patch, opts...)
+						return c.Update(ctx, obj, opts...)
 					}
 					if tc.landed {
-						if err := c.Patch(ctx, obj, patch, opts...); err != nil {
+						if err := c.Update(ctx, obj, opts...); err != nil {
 							return err
 						}
 					}
