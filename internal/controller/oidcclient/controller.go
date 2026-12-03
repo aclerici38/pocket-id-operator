@@ -258,7 +258,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	if oidcClient.Spec.SCIM != nil {
+	if oidcClient.Spec.SCIM != nil && !oidcClient.Spec.SCIM.Disabled {
 		if err := syncSCIM(ctx, apiClient, oidcClient.Status.SCIMProviderID); err != nil {
 			log.Error(err, "Failed to sync SCIM service provider")
 			_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionFalse, "SCIMSyncError", err.Error())
@@ -953,9 +953,10 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 		OIDCClientID:   oidcClient.Status.ClientID,
 		Token:          nullable.NewNullableWithValue(token),
 		SkipCertVerify: &oidcClient.Spec.SCIM.SkipCertVerify,
+		Disabled:       &oidcClient.Spec.SCIM.Disabled,
 	}
 	patch := pid.PatchSCIMServiceProviderJSONRequestBody{
-		Endpoint: &body.Endpoint, OIDCClientID: &body.OIDCClientID, Token: body.Token, SkipCertVerify: body.SkipCertVerify,
+		Endpoint: &body.Endpoint, OIDCClientID: &body.OIDCClientID, Token: body.Token, SkipCertVerify: body.SkipCertVerify, Disabled: body.Disabled,
 	}
 
 	if id := oidcClient.Status.SCIMProviderID; id != "" {

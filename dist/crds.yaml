@@ -5191,6 +5191,10 @@ spec:
                   The operator syncs users and groups to the endpoint every reconcile,
                   and the client is only Ready once the sync succeeds.
                 properties:
+                  disabled:
+                    description: Disabled keeps the SCIM service provider configured
+                      but stops Pocket ID from syncing to it.
+                    type: boolean
                   endpoint:
                     description: Endpoint is the URL of the external SCIM service
                       provider.

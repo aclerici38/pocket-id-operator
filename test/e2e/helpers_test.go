@@ -504,6 +504,7 @@ type SCIMConfig struct {
 	Endpoint       string
 	TokenSecretRef *SecretKeyRef
 	SkipCertVerify bool
+	Disabled       bool
 }
 
 // SecretKeyRef references a key in a Kubernetes Secret.
@@ -640,6 +641,9 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 		fmt.Fprintf(&spec, "    endpoint: %s\n", opts.SCIM.Endpoint)
 		if opts.SCIM.SkipCertVerify {
 			spec.WriteString("    skipCertVerify: true\n")
+		}
+		if opts.SCIM.Disabled {
+			spec.WriteString("    disabled: true\n")
 		}
 		if opts.SCIM.TokenSecretRef != nil {
 			spec.WriteString("    tokenSecretRef:\n")
