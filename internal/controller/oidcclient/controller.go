@@ -942,13 +942,17 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 
 	// Always send the token: the spec owns it, and upstream rejects an endpoint change that omits a stored one.
 	body := pid.SCIMServiceProviderCreateDTO{
-		Endpoint:     oidcClient.Spec.SCIM.Endpoint,
-		OIDCClientID: oidcClient.Status.ClientID,
-		Token:        nullable.NewNullableWithValue(token),
+		Endpoint:       oidcClient.Spec.SCIM.Endpoint,
+		OIDCClientID:   oidcClient.Status.ClientID,
+		Token:          nullable.NewNullableWithValue(token),
+		SkipCertVerify: &oidcClient.Spec.SCIM.SkipCertVerify,
+	}
+	patch := pid.PatchSCIMServiceProviderJSONRequestBody{
+		Endpoint: &body.Endpoint, OIDCClientID: &body.OIDCClientID, Token: body.Token, SkipCertVerify: body.SkipCertVerify,
 	}
 
 	if id := oidcClient.Status.SCIMProviderID; id != "" {
-		err := pid.Check(apiClient.UpdateSCIMServiceProvider(ctx, id, body))
+		err := pid.Check(apiClient.PatchSCIMServiceProvider(ctx, id, patch))
 		if err == nil {
 			return nil
 		}
@@ -964,7 +968,7 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 	}
 	if current != nil {
 		log.Info("Adopting existing SCIM service provider", "scimProviderID", current.ID)
-		if err := pid.Check(apiClient.UpdateSCIMServiceProvider(ctx, current.ID, body)); err != nil {
+		if err := pid.Check(apiClient.PatchSCIMServiceProvider(ctx, current.ID, patch)); err != nil {
 			return fmt.Errorf("update adopted SCIM service provider: %w", err)
 		}
 		return r.setSCIMProviderID(ctx, oidcClient, current.ID)

@@ -209,7 +209,7 @@ func TestReconcile_SCIMSyncGatesReady(t *testing.T) {
 			oidcClient.Status.SCIMProviderID = "scim-1"
 			var synced []string
 			r, _, _ := reconcileFixture(t, oidcClient, map[string]http.HandlerFunc{
-				"PUT /api/admin/scim/service-provider/{id}": func(w http.ResponseWriter, r *http.Request) {
+				"PATCH /api/admin/scim/service-provider/{id}": func(w http.ResponseWriter, r *http.Request) {
 					writeJSON(w, map[string]string{"id": r.PathValue("id")})
 				},
 				"POST /api/admin/scim/service-provider/{id}/sync": func(w http.ResponseWriter, r *http.Request) {

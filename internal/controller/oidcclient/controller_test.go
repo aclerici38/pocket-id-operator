@@ -2775,7 +2775,7 @@ func (f *fakeSCIMAPI) serve(t *testing.T) *pocketid.Client {
 			f.created = &body
 			writeStatus(w, http.StatusCreated, pid.SCIMServiceProviderDTO{ID: "new-scim-id", Endpoint: body.Endpoint})
 		},
-		"PUT /api/admin/scim/service-provider/{id}": func(w http.ResponseWriter, r *http.Request) {
+		"PATCH /api/admin/scim/service-provider/{id}": func(w http.ResponseWriter, r *http.Request) {
 			if f.existingProvider == nil || f.existingProvider.ID != r.PathValue("id") {
 				writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found"})
 				return
@@ -2960,7 +2960,7 @@ func TestReconcileSCIM_WithSpec_NoTrackedID_ExistingInPocketID_Adopts(t *testing
 
 // A tracked provider is PUT by ID every reconcile without being looked up, and with no
 // tokenSecretRef the token is cleared.
-func TestReconcileSCIM_WithSpec_WithTrackedID_PutsByID(t *testing.T) {
+func TestReconcileSCIM_WithSpec_WithTrackedID_PatchesByID(t *testing.T) {
 	oidcClient := oidcClientWithSCIM(&pocketidinternalv1alpha1.SCIMSpec{Endpoint: "https://scim.example.com/v2"}, "tracked-scim-id")
 	r := newSCIMReconciler(t, oidcClient)
 	api := &fakeSCIMAPI{existingProvider: &pid.SCIMServiceProviderDTO{ID: "tracked-scim-id", Endpoint: "https://scim.example.com/v2"}}
@@ -2970,7 +2970,7 @@ func TestReconcileSCIM_WithSpec_WithTrackedID_PutsByID(t *testing.T) {
 	}
 	body, ok := api.updated["tracked-scim-id"]
 	if !ok || len(api.updated) != 1 || api.created != nil {
-		t.Fatalf("expected only a PUT of tracked-scim-id, updated %v, created %v", api.updated, api.created)
+		t.Fatalf("expected only a PATCH of tracked-scim-id, updated %v, created %v", api.updated, api.created)
 	}
 	if token, err := body.Token.Get(); body.Endpoint != "https://scim.example.com/v2" || err != nil || token != "" {
 		t.Errorf("expected the spec endpoint and an empty token, got %+v", body)
@@ -3015,7 +3015,7 @@ func TestReconcileSCIM_TrackedIDGone_Recreates(t *testing.T) {
 }
 
 func TestReconcileSCIM_StaleStatusID_UsesCurrentID(t *testing.T) {
-	// The PUT to the stale status.SCIMProviderID 404s and the client's provider has a different
+	// The PATCH to the stale status.SCIMProviderID 404s and the client's provider has a different
 	// ID, as after deleting and re-adding SCIM in the UI. It must be adopted, not duplicated.
 	ctx := context.Background()
 	oidcClient := oidcClientWithSCIM(&pocketidinternalv1alpha1.SCIMSpec{

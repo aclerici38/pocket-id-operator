@@ -327,6 +327,10 @@ type SCIMSpec struct {
 	// If omitted, no Authorization header is sent.
 	// +optional
 	TokenSecretRef *corev1.SecretKeySelector `json:"tokenSecretRef,omitempty"`
+
+	// SkipCertVerify skips TLS certificate verification for the SCIM endpoint.
+	// +optional
+	SkipCertVerify bool `json:"skipCertVerify,omitempty"`
 }
 
 // PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient

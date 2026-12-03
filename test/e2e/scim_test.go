@@ -55,19 +55,21 @@ var _ = Describe("SCIM Service Provider", Ordered, func() {
 		})
 
 		It("should update the SCIM service provider when the endpoint changes", func() {
-			By("updating the OIDC client with a new SCIM endpoint")
+			By("updating the OIDC client with a new SCIM endpoint and skipCertVerify")
 			applyYAML(buildOIDCClientYAML(OIDCClientOptions{
 				Name: clientName,
 				SCIM: &SCIMConfig{
-					Endpoint: scimURL("/v2-updated"),
+					Endpoint:       scimURL("/v2-updated"),
+					SkipCertVerify: true,
 				},
 			}))
 
 			By("waiting for the change to propagate")
 			oidcClientID := getField("pocketidoidcclient", clientName, userNS, ".status.clientID")
 			Eventually(func(g Gomega) {
-				endpoint := getSCIMProviderEndpoint(oidcClientID)
-				g.Expect(endpoint).To(Equal(scimURL("/v2-updated")))
+				provider := getSCIMProvider(oidcClientID)
+				g.Expect(provider.Endpoint).To(Equal(scimURL("/v2-updated")))
+				g.Expect(provider.SkipCertVerify).To(BeTrue())
 			}).Should(Succeed())
 
 			By("verifying the OIDC client is still ready")
@@ -400,9 +402,10 @@ spec:
 
 // scimProvider is the part of Pocket-ID's SCIM provider the tests read.
 type scimProvider struct {
-	Endpoint     string `json:"endpoint"`
-	HasToken     bool   `json:"hasToken"`
-	LastSyncedAt string `json:"lastSyncedAt"`
+	Endpoint       string `json:"endpoint"`
+	HasToken       bool   `json:"hasToken"`
+	SkipCertVerify bool   `json:"skipCertVerify"`
+	LastSyncedAt   string `json:"lastSyncedAt"`
 }
 
 // getSCIMProvider returns the client's SCIM provider, or the zero value when Pocket-ID has
