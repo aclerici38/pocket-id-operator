@@ -454,6 +454,7 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 		conditions  []metav1.Condition
 		cacheMiss   bool
 		unchecked   bool
+		disabled    bool
 		wantSession bool
 	}{
 		{name: "without keys", conditions: ready(metav1.ConditionFalse, 1), unchecked: true},
@@ -464,13 +465,14 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 		{name: "not when the last reconcile failed", spec: spec, status: tracked, conditions: ready(metav1.ConditionFalse, 2), wantSession: true},
 		{name: "not when a key was never created", spec: spec, conditions: ready(metav1.ConditionTrue, 2), wantSession: true},
 		{name: "not when every key was removed from the spec", status: tracked, conditions: ready(metav1.ConditionTrue, 2), wantSession: true},
+		{name: "while the user is disabled", spec: spec, conditions: ready(metav1.ConditionFalse, 1), unchecked: true, disabled: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			user := &pocketidinternalv1alpha1.PocketIDUser{
 				ObjectMeta: metav1.ObjectMeta{Name: "user", Namespace: "default", Generation: 2},
-				Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: tt.spec},
+				Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: tt.spec, Disabled: tt.disabled},
 				Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "user-1", APIKeys: tt.status, Conditions: tt.conditions},
 			}
 			r, _ := newAPIKeyReconciler(user, storedKeySecret(user))
