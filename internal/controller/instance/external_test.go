@@ -137,7 +137,9 @@ func TestReconcileExternal_Unreachable(t *testing.T) {
 	srv.Start()
 
 	instance := newExternalInstance(srv.URL)
+	instance.Status.Version = "2.13.0" // unsupported when last reached
 	r := newReconcilerFor(t, instance, apiKeySecret())
+	r.Exit = func(int) { t.Error("halted on the stored version of an unreachable instance") }
 
 	if _, err := r.reconcileExternal(ctx, instance); err != nil {
 		t.Fatalf("reconcileExternal should not return an error on unreachable instance: %v", err)

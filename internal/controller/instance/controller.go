@@ -292,12 +292,12 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, ready == metav1.ConditionTrue)
 	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, "External", instance.Spec.External.URL)
 
-	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
-
 	// Nothing the operator watches changes when an external instance recovers, so poll for it.
 	if ready != metav1.ConditionTrue {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
+	// Only a version observed just now halts: a stored one may be stale.
+	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
 	return r.finishBuiltInAPI(ctx, instance, r.reconcileBuiltInAPI(apiCtx, instance))
 }
 
