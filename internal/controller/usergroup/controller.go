@@ -138,7 +138,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// The relationship to OIDC clients is written exclusively by the OIDC client controller, to
 	// avoid concurrent writes to the shared join table causing DB deadlocks, so it is only checked.
 	if _, err := helpers.ResolveOIDCClientReferences(ctx, r.Client, userGroup.Spec.AllowedOIDCClients, userGroup.Namespace); err != nil {
-		_ = r.SetReadyCondition(ctx, userGroup, metav1.ConditionFalse, "ReconcileError", "resolve allowed OIDC client references: "+err.Error())
+		_ = r.SetReadyCondition(ctx, userGroup, metav1.ConditionFalse, helpers.ReasonWaitingForOIDCClients, "resolve allowed OIDC client references: "+err.Error())
 		// The OIDC client watch requeues the group once the client resolves.
 		return common.ApplyResync(ctrl.Result{}), nil
 	}

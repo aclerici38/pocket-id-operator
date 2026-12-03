@@ -201,6 +201,23 @@ func TestResolveUserGroupReferences_NotReady(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for not-ready user group")
 	}
+
+	// Waiting on clients is only usable at the generation it was observed for.
+	group.Generation = 2
+	group.Status.Conditions = []metav1.Condition{{
+		Type:               "Ready",
+		Status:             metav1.ConditionFalse,
+		Reason:             ReasonWaitingForOIDCClients,
+		ObservedGeneration: 1,
+		LastTransitionTime: metav1.Now(),
+	}}
+	fc = fake.NewClientBuilder().WithScheme(scheme).WithObjects(group).Build()
+
+	_, err = ResolveUserGroupReferences(ctx, fc, nil,
+		[]pocketidv1alpha1.NamespacedUserGroupReference{{Name: "group-b"}}, "default")
+	if err == nil {
+		t.Fatal("expected error for user group waiting on clients at a stale generation")
+	}
 }
 
 func TestResolveUserGroupReferences_NotFound(t *testing.T) {

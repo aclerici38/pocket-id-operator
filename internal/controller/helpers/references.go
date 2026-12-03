@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
@@ -20,6 +21,9 @@ import (
 // exist. It is a spec error rather than a transient failure, so callers can surface
 // it distinctly instead of as a generic reconcile error.
 var ErrUserGroupNotFound = stderrors.New("user group not found in Pocket-ID")
+
+// ReasonWaitingForOIDCClients means the group and its membership were reconciled, but a referenced client is not ready.
+const ReasonWaitingForOIDCClients = "WaitingForOIDCClients"
 
 // ResolveUserReferences resolves PocketIDUser references to user IDs
 func ResolveUserReferences(
@@ -129,8 +133,13 @@ func userGroupCRGroupID(
 		return "", fmt.Errorf("get user group %s: %w", ref.Name, err)
 	}
 
-	if !meta.IsStatusConditionTrue(group.Status.Conditions, "Ready") {
-		return "", fmt.Errorf("user group %s is not ready (Ready condition not True)", ref.Name)
+	// A group waiting only on its clients is usable at its current generation: the referencing
+	// client may itself be what the group is waiting for.
+	ready := meta.FindStatusCondition(group.Status.Conditions, "Ready")
+	usable := ready != nil && (ready.Status == metav1.ConditionTrue ||
+		ready.Reason == ReasonWaitingForOIDCClients && ready.ObservedGeneration == group.Generation)
+	if !usable {
+		return "", fmt.Errorf("user group %s is not ready", ref.Name)
 	}
 
 	if group.Status.GroupID == "" {
