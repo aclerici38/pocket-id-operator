@@ -147,6 +147,7 @@ spec:
     authenticatorAttachment: "cross-platform"
     attestation: "verified"
     fidoMdsUrl: "disabled"
+    fidoCmdsUrl: "disabled"
     allowedFrameAncestors: ["https://dashboard.example.com", "http://portal.example.com:8080"]
   smtp:
     host: "smtp.invalid"

@@ -481,6 +481,7 @@ WebAuthnConfig restricts which passkeys Pocket-ID accepts.
 | `authenticatorAttachment` | string |  |  | Accepted authenticator type.<br />Sets WEBAUTHN_AUTHENTICATOR_ATTACHMENT. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `attestation` | string |  |  | Passkey attestation requirement.<br />Sets WEBAUTHN_ATTESTATION. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `fidoMdsUrl` | string |  |  | FIDO metadata source for passkey attestation, or disabled.<br />Sets FIDO_MDS_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `fidoCmdsUrl` | string |  |  | FIDO metadata source for passkey names and icons, or disabled.<br />Sets FIDO_CMDS_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `allowedFrameAncestors` | string array |  |  | Origins that may embed Pocket-ID in an iframe and sign in with a passkey there.<br />Sets ALLOWED_FRAME_ANCESTORS. See https://pocket-id.org/docs/configuration/environment-variables. |
 
 ## `PocketIDInstance.spec.geoip`

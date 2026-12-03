@@ -405,6 +405,9 @@ func buildWebAuthnEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []cor
 	if wa.FidoMDSURL != "" {
 		env = append(env, corev1.EnvVar{Name: "FIDO_MDS_URL", Value: wa.FidoMDSURL})
 	}
+	if wa.FidoCMDSURL != "" {
+		env = append(env, corev1.EnvVar{Name: "FIDO_CMDS_URL", Value: wa.FidoCMDSURL})
+	}
 	if len(wa.AllowedFrameAncestors) > 0 {
 		env = append(env, corev1.EnvVar{Name: "ALLOWED_FRAME_ANCESTORS", Value: strings.Join(wa.AllowedFrameAncestors, ",")})
 	}
