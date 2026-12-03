@@ -427,6 +427,7 @@ func TestBuildEnvVars_SMTPMinimal(t *testing.T) {
 	}
 
 	env := buildEnvVars(inst)
+	requireEnv(t, env, "SMTP_ENABLED", "true")
 	requireEnvAbsent(t, env, "SMTP_USER")
 	requireEnvAbsent(t, env, "SMTP_PASSWORD")
 	requireEnvAbsent(t, env, "SMTP_SKIP_CERT_VERIFY")
