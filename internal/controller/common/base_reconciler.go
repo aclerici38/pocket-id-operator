@@ -251,6 +251,38 @@ func PatchStatus(ctx context.Context, c client.Client, obj, base client.Object) 
 	return c.Status().Patch(ctx, obj, client.RawPatch(types.MergePatchType, data))
 }
 
+// ErrAlreadyManaged marks a Pocket-ID resource that another custom resource of the same kind already manages.
+var ErrAlreadyManaged = stderrors.New("already managed by another resource")
+
+// CheckUnmanaged returns ErrAlreadyManaged when another object in list holds id in its status for the
+// instance selector selects, so two custom resources never manage, and delete, the same resource.
+// An object being deleted still holds its ID, since its deletion would remove the resource.
+// owner returns an item's status ID and instance selector.
+func CheckUnmanaged(ctx context.Context, c client.Client, list client.ObjectList, obj client.Object, selector *metav1.LabelSelector, id string, owner func(client.Object) (string, *metav1.LabelSelector)) error {
+	if err := c.List(ctx, list); err != nil {
+		return err
+	}
+	items, err := meta.ExtractList(list)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		other := item.(client.Object)
+		otherID, otherSelector := owner(other)
+		if client.ObjectKeyFromObject(other) == client.ObjectKeyFromObject(obj) || otherID != id {
+			continue
+		}
+		instance, err := SelectInstance(ctx, c, selector)
+		if err != nil {
+			return err
+		}
+		if SelectsInstance(ctx, c, otherSelector, instance) {
+			return fmt.Errorf("%w: %s holds %s", ErrAlreadyManaged, client.ObjectKeyFromObject(other), id)
+		}
+	}
+	return nil
+}
+
 // SelectsInstance reports whether selector selects instance.
 func SelectsInstance(ctx context.Context, c client.Client, selector *metav1.LabelSelector, instance *pocketidv1alpha1.PocketIDInstance) bool {
 	selected, err := SelectInstance(ctx, c, selector)

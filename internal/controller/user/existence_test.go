@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"net/http"
@@ -223,6 +224,7 @@ func TestCreateOrAdoptUser(t *testing.T) {
 		declaredID   string
 		users        []map[string]any
 		createStatus int
+		managed      bool
 		wantID       string
 		wantCalls    []string
 	}{
@@ -237,6 +239,9 @@ func TestCreateOrAdoptUser(t *testing.T) {
 		{name: "adopts by username when the create conflicts", createStatus: http.StatusConflict,
 			users:  []map[string]any{pocketIDUser("existing-id", "alice", "alice@example.com")},
 			wantID: "existing-id", wantCalls: []string{"create", "list alice"}},
+		{name: "refuses a user another resource manages", declaredID: declaredUserID, managed: true,
+			users:     []map[string]any{pocketIDUser(declaredUserID, "renamed-alice", "")},
+			wantCalls: []string{"get " + declaredUserID}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -247,11 +252,21 @@ func TestCreateOrAdoptUser(t *testing.T) {
 					Email:  pocketidinternalv1alpha1.StringValue{Value: "alice@example.com"},
 				},
 			}
-			fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(user).WithStatusSubresource(user).Build()
+			objs := []client.Object{user}
+			if tt.managed {
+				objs = append(objs, &pocketidinternalv1alpha1.PocketIDInstance{ObjectMeta: metav1.ObjectMeta{Name: "instance", Namespace: "default"}},
+					&pocketidinternalv1alpha1.PocketIDUser{ObjectMeta: metav1.ObjectMeta{Name: "bob", Namespace: "other"},
+						Status: pocketidinternalv1alpha1.PocketIDUserStatus{UserID: declaredUserID}})
+			}
+			fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(objs...).WithStatusSubresource(user).Build()
 			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 			f := &fakeUsers{users: tt.users, createStatus: tt.createStatus}
 			requeue, err := r.createOrAdoptUser(context.Background(), user, f.client(t))
-			if err != nil || !requeue {
+			if tt.managed {
+				if !errors.Is(err, common.ErrAlreadyManaged) {
+					t.Fatalf("createOrAdoptUser error = %v, want ErrAlreadyManaged", err)
+				}
+			} else if err != nil || !requeue {
 				t.Fatalf("createOrAdoptUser = %v, %v; want a requeue", requeue, err)
 			}
 			if !slices.Equal(f.calls, tt.wantCalls) {

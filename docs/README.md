@@ -6,7 +6,7 @@ See the guides, examples, and API reference for more in-depth documentation how 
 If installing Pocket-ID for the first time with this operator the procedure should be straightforward. The only difference in features are with the `PocketIDUser` custom resources, when a user is created through the operator a one-time passcode will be generated and stored in the status of the custom resource for 60 minutes.
 
 # Migrating from an existing setup
-This operator will only try to manage the resources present in k8s, not the Pocket-ID instance as a whole. In addition each resource created will adopt any existing resource in pocket-id if there's a match. This allows users, user groups, oidc clients, APIs, custom scopes, and claim mapping policies to be migrated to custom resources gradually (or not at all) with no data loss.
+This operator will only try to manage the resources present in k8s, not the Pocket-ID instance as a whole. In addition each resource created will adopt any existing resource in pocket-id if there's a match. This allows users, user groups, oidc clients, APIs, custom scopes, and claim mapping policies to be migrated to custom resources gradually (or not at all) with no data loss. A resource that another custom resource of the same kind already manages on the instance is not adopted again: the second custom resource reports `Ready=False` with reason `AlreadyManaged` until the first is deleted.
 
 *IMPORTANT*: Once the operator takes control of a resource its state will be continuously synced into pocket-id, so ensure any migrated custom resource contains the proper spec to prevent data loss.
 

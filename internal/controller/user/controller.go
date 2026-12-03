@@ -439,6 +439,13 @@ func (r *Reconciler) pushUserState(ctx context.Context, user *pocketidinternalv1
 
 // setUserID persists only the user ID to status.
 func (r *Reconciler) setUserID(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, id string) error {
+	if err := common.CheckUnmanaged(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserList{}, user, user.Spec.InstanceSelector, id,
+		func(o client.Object) (string, *metav1.LabelSelector) {
+			other := o.(*pocketidinternalv1alpha1.PocketIDUser)
+			return other.Status.UserID, other.Spec.InstanceSelector
+		}); err != nil {
+		return err
+	}
 	base := user.DeepCopy()
 	user.Status.UserID = id
 	return common.PatchStatus(ctx, r.Client, user, base)
