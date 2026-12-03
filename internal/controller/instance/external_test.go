@@ -20,6 +20,7 @@ import (
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
 
 func externalTestScheme(t *testing.T) *runtime.Scheme {
@@ -216,5 +217,61 @@ func TestReconcileExternal_ObservedGeneration(t *testing.T) {
 	cond := readyCondition(t, r, instance)
 	if cond.ObservedGeneration != 7 {
 		t.Errorf("observedGeneration: got %d, want %d", cond.ObservedGeneration, 7)
+	}
+}
+
+func TestReconcile_ExternalBuiltInAPICondition(t *testing.T) {
+	ctx := context.Background()
+	reachable := true
+	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if !reachable {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch req.URL.Path {
+		case "/api/version/current":
+			_, _ = w.Write([]byte(`{"currentVersion":"2.14.0"}`))
+		case "/api/admin/apis/" + pocketid.BuiltInAPIID:
+			_, _ = w.Write([]byte(`{"permissions":[{"id":"p1","key":"users:read"}]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	srv.Start()
+
+	instance := newExternalInstance(srv.URL)
+	instance.Spec.BuiltInAPI = &pocketidinternalv1alpha1.BuiltInAPIConfig{CIMDPermissions: []string{"unknown-permission"}}
+	r := newReconcilerFor(t, instance, apiKeySecret())
+	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(instance)}
+
+	if _, err := r.Reconcile(ctx, req); err == nil {
+		t.Fatal("expected an error for an unknown permission key")
+	}
+	got := &pocketidinternalv1alpha1.PocketIDInstance{}
+	if err := r.Get(ctx, req.NamespacedName, got); err != nil {
+		t.Fatalf("get instance: %v", err)
+	}
+	if !meta.IsStatusConditionTrue(got.Status.Conditions, "Ready") {
+		t.Errorf("a built-in API failure must not affect Ready, got %+v", got.Status.Conditions)
+	}
+	if cond := meta.FindStatusCondition(got.Status.Conditions, builtInAPICondition); cond == nil || cond.Reason != "ApplyFailed" {
+		t.Fatalf("expected %s reason ApplyFailed, got %+v", builtInAPICondition, cond)
+	}
+
+	// Unsetting the setting clears the condition even while the instance can't be reached.
+	reachable = false
+	got.Spec.BuiltInAPI = nil
+	if err := r.Update(ctx, got); err != nil {
+		t.Fatalf("unset builtInAPI: %v", err)
+	}
+	if _, err := r.Reconcile(ctx, req); err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+	if err := r.Get(ctx, req.NamespacedName, got); err != nil {
+		t.Fatalf("get instance: %v", err)
+	}
+	if cond := meta.FindStatusCondition(got.Status.Conditions, builtInAPICondition); cond != nil {
+		t.Errorf("expected %s to be removed, got %+v", builtInAPICondition, cond)
 	}
 }

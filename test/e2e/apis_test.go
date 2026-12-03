@@ -885,6 +885,7 @@ var _ = Describe("Built-in Pocket ID API CIMD Access", Serial, Ordered, func() {
 	It("should let every CIMD client request the listed permissions", func() {
 		setBuiltInAPI(`{"cimdPermissions":["unknown-permission"]}`)
 		waitForConditionReason("pocketidinstance", instanceName, instanceNS, "BuiltInAPIReady", "ApplyFailed")
+		Expect(getField("pocketidinstance", instanceName, instanceNS, ".status.conditions[?(@.type=='Ready')].status")).To(Equal("True"))
 		setBuiltInAPI(`{"cimdPermissions":["users:read"]}`)
 		waitForCondition("pocketidinstance", instanceName, instanceNS, "BuiltInAPIReady", "True")
 		Eventually(func(g Gomega) {
