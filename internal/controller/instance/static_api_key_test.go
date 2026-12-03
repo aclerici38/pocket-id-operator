@@ -14,8 +14,9 @@ import (
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
-// Only a Secret the instance controls gets its managed-by label back; a user's is left alone.
-func TestEnsureStaticAPIKeySecret_UnlabelledSecret(t *testing.T) {
+// The static API key Secret is always the operator's: one the instance doesn't control is an
+// error, and on its own it restores a missing token and the managed-by label.
+func TestEnsureStaticAPIKeySecret_ExistingSecret(t *testing.T) {
 	instance := &pocketidinternalv1alpha1.PocketIDInstance{
 		ObjectMeta: metav1.ObjectMeta{Name: "inst", Namespace: "default", UID: "inst-uid"},
 	}
@@ -24,40 +25,46 @@ func TestEnsureStaticAPIKeySecret_UnlabelledSecret(t *testing.T) {
 			APIVersion: pocketidinternalv1alpha1.GroupVersion.String(), Kind: kind, Name: name, UID: uid, Controller: ptr.To(true),
 		}}
 	}
+	instanceOwned := ownedBy("PocketIDInstance", instance.Name, instance.UID)
 
 	for name, tc := range map[string]struct {
-		owners      []metav1.OwnerReference
-		wantLabeled bool
+		owners  []metav1.OwnerReference
+		token   string
+		wantErr bool
 	}{
-		"user-provided":               {},
-		"controlled by another owner": {owners: ownedBy("Other", "owner", "other-uid")},
-		"controlled by the instance":  {owners: ownedBy("PocketIDInstance", instance.Name, instance.UID), wantLabeled: true},
+		"user-provided":               {token: "user-token", wantErr: true},
+		"controlled by another owner": {token: "user-token", owners: ownedBy("Other", "owner", "other-uid"), wantErr: true},
+		"controlled by the instance":  {token: "kept-token", owners: instanceOwned},
+		"controlled without a token":  {owners: instanceOwned},
 	} {
 		t.Run(name, func(t *testing.T) {
 			secret := &corev1.Secret{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: common.StaticAPIKeySecretName(instance.Name), Namespace: instance.Namespace, OwnerReferences: tc.owners,
 				},
-				Data: map[string][]byte{"token": []byte("user-token")},
+				Data: map[string][]byte{"token": []byte(tc.token)},
 			}
 			r := volumeTestReconciler(t, secret)
 
 			token, err := r.ensureStaticAPIKeySecret(context.Background(), instance)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected an error for a Secret the instance doesn't control, got token %q", token)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("ensureStaticAPIKeySecret: %v", err)
 			}
-			if token != "user-token" {
-				t.Errorf("token: got %q, want %q", token, "user-token")
+			if token == "" || tc.token != "" && token != tc.token {
+				t.Errorf("token: got %q, want %q or a generated one", token, tc.token)
 			}
 			got := &corev1.Secret{}
 			if err := r.Get(context.Background(), client.ObjectKeyFromObject(secret), got); err != nil {
 				t.Fatalf("get secret: %v", err)
 			}
-			if common.IsManagedByOperator(got) != tc.wantLabeled {
-				t.Errorf("managed-by label: got %v, want %v", common.IsManagedByOperator(got), tc.wantLabeled)
-			}
-			if len(got.OwnerReferences) != len(tc.owners) {
-				t.Errorf("owner references changed: got %v, want %v", got.OwnerReferences, tc.owners)
+			if !common.IsManagedByOperator(got) || string(got.Data["token"]) != token {
+				t.Errorf("Secret not restored: labels %v, token %q, want managed-by and %q", got.Labels, got.Data["token"], token)
 			}
 		})
 	}
