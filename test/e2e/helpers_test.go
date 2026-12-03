@@ -502,6 +502,7 @@ type OIDCLogoConfig struct {
 type SCIMConfig struct {
 	Endpoint       string
 	TokenSecretRef *SecretKeyRef
+	SkipCertVerify bool
 }
 
 // SecretKeyRef references a key in a Kubernetes Secret.
@@ -632,6 +633,9 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 	if opts.SCIM != nil {
 		spec.WriteString("  scim:\n")
 		fmt.Fprintf(&spec, "    endpoint: %s\n", opts.SCIM.Endpoint)
+		if opts.SCIM.SkipCertVerify {
+			spec.WriteString("    skipCertVerify: true\n")
+		}
 		if opts.SCIM.TokenSecretRef != nil {
 			spec.WriteString("    tokenSecretRef:\n")
 			fmt.Fprintf(&spec, "      name: %s\n", opts.SCIM.TokenSecretRef.Name)

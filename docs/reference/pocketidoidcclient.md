@@ -226,6 +226,7 @@ SCIMSpec configures SCIM provisioning for the OIDC client. Pocket ID will push u
 | --- | --- | --- | --- | --- |
 | `endpoint` | string | yes |  | Endpoint is the URL of the external SCIM service provider. |
 | `tokenSecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | TokenSecretRef references a Kubernetes Secret key containing the bearer token used to authenticate with the SCIM endpoint.<br />If omitted, no Authorization header is sent. |
+| `skipCertVerify` | boolean |  |  | SkipCertVerify skips TLS certificate verification for the SCIM endpoint. |
 
 ## `PocketIDOIDCClient.spec.clientSecretRotation`
 
