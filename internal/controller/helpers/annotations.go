@@ -26,7 +26,7 @@ func RemoveAnnotation(ctx context.Context, c client.Client, obj client.Object, a
 	annotations := obj.GetAnnotations()
 	delete(annotations, annotationKey)
 	obj.SetAnnotations(annotations)
-	if err := common.PatchMetadata(ctx, c, obj, base); err != nil {
+	if err := common.MergePatch(ctx, c, obj, base); err != nil {
 		return false, err
 	}
 	return true, nil
