@@ -50,7 +50,7 @@ const (
 
 var _ = Describe("PocketIDInstance Controller", func() {
 	const (
-		timeout  = time.Second * 10
+		timeout  = time.Second * 20
 		interval = time.Millisecond * 250
 	)
 

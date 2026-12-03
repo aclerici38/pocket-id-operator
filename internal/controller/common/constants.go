@@ -7,7 +7,7 @@ import (
 
 const (
 	// Requeue is the standard requeue delay for consistent error handling across controllers
-	Requeue = 5 * time.Second
+	Requeue = 15 * time.Second
 
 	// RequeueImmediate is the delay used to re-reconcile as soon as practical after the
 	// controller itself changed state

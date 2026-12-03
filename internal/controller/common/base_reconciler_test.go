@@ -144,10 +144,10 @@ func TestRequeueAfterFor_HonorsRetryAfter(t *testing.T) {
 	throttled := &pocketid.APIError{
 		StatusCode: http.StatusTooManyRequests,
 		Code:       "rate_limited",
-		RetryAfter: 30 * Requeue,
+		RetryAfter: 10 * Requeue,
 	}
-	if got := RequeueAfterFor(throttled); got != 30*Requeue {
-		t.Errorf("RequeueAfterFor: got %v, want %v", got, 30*Requeue)
+	if got := RequeueAfterFor(throttled); got != 10*Requeue {
+		t.Errorf("RequeueAfterFor: got %v, want %v", got, 10*Requeue)
 	}
 
 	throttled.RetryAfter = 2 * MaxRateLimitRequeue
