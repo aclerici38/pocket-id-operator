@@ -1172,16 +1172,18 @@ func generateSecureToken(length int) (string, error) {
 }
 
 // ensureStaticAPIKeySecret creates the static API key secret if it doesn't exist, and restores
-// its token and, on a Secret the instance controls, the managed-by label that keeps it in the
-// cache. Returns the token.
+// its token and the managed-by label that keeps it in the cache. The Secret is always the
+// operator's, so one the instance doesn't control is an error. Returns the token.
 func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) (string, error) {
 	secretName := common.StaticAPIKeySecretName(instance.Name)
 
 	secret, err := common.GetStaticAPIKeySecret(ctx, r.Client, r.APIReader, instance)
 	if err == nil {
+		if !metav1.IsControlledBy(secret, instance) {
+			return "", fmt.Errorf("static API key Secret %q exists and is not controlled by this instance; delete it so the operator can create its own", secretName)
+		}
 		hasToken := len(secret.Data["token"]) > 0
-		// A Secret the instance doesn't control is the user's: use its token, never adopt it.
-		if hasToken && (common.IsManagedByOperator(secret) || !metav1.IsControlledBy(secret, instance)) {
+		if hasToken && common.IsManagedByOperator(secret) {
 			return string(secret.Data["token"]), nil
 		}
 		if !hasToken {
@@ -1195,9 +1197,6 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 			secret.Data["token"] = []byte(token)
 		}
 		secret.Labels = common.ManagedByLabels(secret.Labels)
-		if err := controllerutil.SetControllerReference(instance, secret, r.Scheme); err != nil {
-			return "", fmt.Errorf("failed to set controller reference: %w", err)
-		}
 		if err := r.Update(ctx, secret); err != nil {
 			return "", fmt.Errorf("failed to update static API key secret: %w", err)
 		}
