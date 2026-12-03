@@ -752,9 +752,9 @@ func (r *Reconciler) reconcileService(ctx context.Context, instance *pocketidint
 
 // reconcilePodDisruptionBudget keeps a node drain from stopping more than one of several replicas at once.
 func (r *Reconciler) reconcilePodDisruptionBudget(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
-	if ptr.Deref(instance.Spec.Replicas, 1) <= 1 {
+	if cfg := instance.Spec.PodDisruptionBudget; ptr.Deref(instance.Spec.Replicas, 1) <= 1 || cfg != nil && !ptr.Deref(cfg.Enabled, true) {
 		pdb := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: instance.Name, Namespace: instance.Namespace}}
-		return r.deleteIfManaged(ctx, pdb, "Deleting PodDisruptionBudget (single replica)", "pdb", instance.Name)
+		return r.deleteIfManaged(ctx, pdb, "Deleting PodDisruptionBudget (disabled or single replica)", "pdb", instance.Name)
 	}
 
 	ownerRef, err := common.ControllerOwnerReference(instance, r.Scheme)

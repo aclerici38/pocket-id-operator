@@ -94,6 +94,13 @@ spec:
 		Expect(getField("poddisruptionbudget", name, instanceNS, ".spec.maxUnavailable")).To(Equal("1"))
 	})
 
+	It("should delete the PodDisruptionBudget once it is disabled", func() {
+		Expect(patchObject("pocketidinstance", name, instanceNS, `{"spec":{"podDisruptionBudget":{"enabled":false}}}`)).To(Succeed())
+		Eventually(func() bool { return objectExists("poddisruptionbudget", name, instanceNS) }).Should(BeFalse())
+		Expect(patchObject("pocketidinstance", name, instanceNS, `{"spec":{"podDisruptionBudget":null}}`)).To(Succeed())
+		Eventually(func() bool { return objectExists("poddisruptionbudget", name, instanceNS) }).Should(BeTrue())
+	})
+
 	It("should roll the HA replicas", func() {
 		step(`{"annotations":{"e2e/rollout":"1"}}`, 2, false)
 	})

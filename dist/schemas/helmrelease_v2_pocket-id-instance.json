@@ -4625,6 +4625,24 @@
                           "null"
                         ]
                       },
+                      "podDisruptionBudget": {
+                        "additionalProperties": false,
+                        "description": "PodDisruptionBudget configures the PodDisruptionBudget the operator creates above 1 replica.",
+                        "properties": {
+                          "enabled": {
+                            "default": true,
+                            "description": "Creates a PodDisruptionBudget above 1 replica, so a node drain stops one pod at a time.",
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
                       "podSecurityContext": {
                         "additionalProperties": false,
                         "description": "Pod security context.",
