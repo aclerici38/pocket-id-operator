@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/tls"
-	"errors"
 	"fmt"
 	"sync"
 
@@ -38,7 +37,7 @@ func GetAPIClient(ctx context.Context, k8sClient client.Client, apiReader client
 	}
 
 	var opts []pocketid.ClientOption
-	if internalTLSConfig(instance) != nil {
+	if instance.Spec.External == nil && instance.Spec.TLS != nil {
 		opts = append(opts, internalTLS)
 	}
 	apiClient, err := pocketid.NewClient(baseURL, auth, opts...)
@@ -50,25 +49,14 @@ func GetAPIClient(ctx context.Context, k8sClient client.Client, apiReader client
 	return apiClient, nil
 }
 
-// internalTLSSettings reach a managed instance that terminates TLS itself.
-// Does NOT verify certificates intentionally.
-var internalTLSSettings = &tls.Config{
+// internalTLS reaches a managed instance that terminates TLS itself. It does NOT verify
+// certificates, intentionally: they name the public host, not the Service dialed. It is one
+// option for every such instance, so their clients share a transport and its connections
+// instead of handshaking on every reconcile.
+var internalTLS = pocketid.WithTLSConfig(&tls.Config{
 	InsecureSkipVerify: true,
 	MinVersion:         tls.VersionTLS12,
-}
-
-// internalTLS is one option for every such instance, so their clients share a transport and
-// its connections instead of handshaking on every reconcile.
-var internalTLS = pocketid.WithTLSConfig(internalTLSSettings)
-
-// internalTLSConfig returns the TLS settings for reaching a managed instance that
-// terminates TLS itself, and nil when there is nothing to configure.
-func internalTLSConfig(instance *pocketidinternalv1alpha1.PocketIDInstance) *tls.Config {
-	if instance.Spec.External != nil || instance.Spec.TLS == nil {
-		return nil
-	}
-	return internalTLSSettings
-}
+})
 
 // resolveAPIClientAuth returns the URL and credential for the instance: an external
 // instance's client credentials and their client ID, or else the API key from
@@ -117,9 +105,6 @@ func resolveAPIClientCredentials(ctx context.Context, cached, apiReader client.R
 
 // getExternalSecret reads a user-provided credential for an externally-adopted instance.
 func getExternalSecret(ctx context.Context, apiReader client.Reader, instance *pocketidinternalv1alpha1.PocketIDInstance, ref corev1.SecretKeySelector) (string, error) {
-	if apiReader == nil {
-		return "", fmt.Errorf("%w: apiReader is nil", ErrAPIClientNotReady)
-	}
 	secret := &corev1.Secret{}
 	if err := apiReader.Get(ctx, client.ObjectKey{Namespace: instance.Namespace, Name: ref.Name}, secret); err != nil {
 		return "", fmt.Errorf("%w: get external credentials secret %q: %w", ErrAPIClientNotReady, ref.Name, err)
@@ -148,23 +133,15 @@ func getAPIKeyForInstance(ctx context.Context, cached, apiReader client.Reader, 
 
 // GetStaticAPIKeySecret reads the instance's static API key Secret from the cache, and from
 // the API server only when the cache has no copy: just after the Secret was created, or once
-// its managed-by label is removed, which drops it from the cache. A nil cached skips the cache.
+// its managed-by label is removed, which drops it from the cache.
 func GetStaticAPIKeySecret(ctx context.Context, cached, apiReader client.Reader, instance *pocketidinternalv1alpha1.PocketIDInstance) (*corev1.Secret, error) {
 	key := client.ObjectKey{Namespace: instance.Namespace, Name: StaticAPIKeySecretName(instance.Name)}
 	secret := &corev1.Secret{}
-	if cached != nil {
-		err := cached.Get(ctx, key, secret)
-		if err == nil {
-			return secret, nil
-		}
-		if !apierrors.IsNotFound(err) {
-			return nil, err
-		}
+	err := cached.Get(ctx, key, secret)
+	if apierrors.IsNotFound(err) {
+		err = apiReader.Get(ctx, key, secret)
 	}
-	if apiReader == nil {
-		return nil, errors.New("apiReader is nil")
-	}
-	if err := apiReader.Get(ctx, key, secret); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	return secret, nil

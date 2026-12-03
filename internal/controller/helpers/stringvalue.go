@@ -13,14 +13,12 @@ import (
 // ResolveStringValue resolves a StringValue to its actual string representation
 // It handles three cases:
 // 1. Direct value from sv.Value
-// 2. Value from a secret reference in sv.ValueFrom (uses apiReader for fresh reads)
-// 3. Fallback to a specified secret name and key (uses apiReader for fresh reads)
+// 2. Value from a secret reference in sv.ValueFrom
+// 3. Fallback to a specified secret name and key
 //
-// The apiReader should be used for user-provided secrets to avoid cache delays.
-// If apiReader is nil, falls back to the cached client.
+// Secrets are read through apiReader: user-provided ones aren't in the label-filtered cache.
 func ResolveStringValue(
 	ctx context.Context,
-	c client.Client,
 	apiReader client.Reader,
 	namespace string,
 	sv pocketidv1alpha1.StringValue,
@@ -34,13 +32,13 @@ func ResolveStringValue(
 
 	// Case 2: Value from secret reference
 	if sv.ValueFrom != nil {
-		return getSecretValue(ctx, c, apiReader, namespace, sv.ValueFrom.Name, sv.ValueFrom.Key, false)
+		return getSecretValue(ctx, apiReader, namespace, sv.ValueFrom.Name, sv.ValueFrom.Key, false)
 	}
 
 	// Case 3: Fallback secret
 	// This is a convenience fallback, so missing keys should return empty string
 	if fallbackSecretName != "" && fallbackKey != "" {
-		return getSecretValue(ctx, c, apiReader, namespace, fallbackSecretName, fallbackKey, true)
+		return getSecretValue(ctx, apiReader, namespace, fallbackSecretName, fallbackKey, true)
 	}
 
 	// No value found
@@ -49,11 +47,11 @@ func ResolveStringValue(
 
 // ResolveSecretKeySelector reads the value of a SecretKeySelector from a Kubernetes Secret.
 // Returns an empty string if ref is nil.
-func ResolveSecretKeySelector(ctx context.Context, c client.Client, apiReader client.Reader, namespace string, ref *corev1.SecretKeySelector) (string, error) {
+func ResolveSecretKeySelector(ctx context.Context, apiReader client.Reader, namespace string, ref *corev1.SecretKeySelector) (string, error) {
 	if ref == nil {
 		return "", nil
 	}
-	return getSecretValue(ctx, c, apiReader, namespace, ref.Name, ref.Key, false)
+	return getSecretValue(ctx, apiReader, namespace, ref.Name, ref.Key, false)
 }
 
 // SecretMemo wraps a Reader so each Secret is fetched once and repeat Gets reuse that read.
@@ -82,25 +80,18 @@ func (m *secretMemo) Get(ctx context.Context, key client.ObjectKey, obj client.O
 	return nil
 }
 
-// getSecretValue retrieves a value from a secret, preferring apiReader for fresh reads
+// getSecretValue retrieves a value from a secret.
 // If optional is true, missing keys return an empty string rather than an error
 func getSecretValue(
 	ctx context.Context,
-	c client.Client,
 	apiReader client.Reader,
 	namespace string,
 	secretName string,
 	key string,
 	optional bool,
 ) (string, error) {
-	// Use APIReader for direct reads if available, otherwise use cached client
-	reader := apiReader
-	if reader == nil {
-		reader = c
-	}
-
 	secret := &corev1.Secret{}
-	if err := reader.Get(ctx, client.ObjectKey{Namespace: namespace, Name: secretName}, secret); err != nil {
+	if err := apiReader.Get(ctx, client.ObjectKey{Namespace: namespace, Name: secretName}, secret); err != nil {
 		return "", fmt.Errorf("get secret %s: %w", secretName, err)
 	}
 

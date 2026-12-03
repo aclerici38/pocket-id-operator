@@ -45,12 +45,8 @@ type Client struct {
 type ClientOption func(*http.Client)
 
 // WithTLSConfig makes the client use cfg for HTTPS connections. Clients built with the same
-// option share its transport, and so its connections. A nil cfg is a no-op, leaving Go's
-// default verification against the system trust store in place.
+// option share its transport, and so its connections.
 func WithTLSConfig(cfg *tls.Config) ClientOption {
-	if cfg == nil {
-		return func(*http.Client) {}
-	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = cfg
 	return func(hc *http.Client) { hc.Transport = transport }

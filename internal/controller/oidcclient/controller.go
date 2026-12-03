@@ -933,7 +933,7 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 		return nil
 	}
 
-	token, err := helpers.ResolveSecretKeySelector(ctx, r.Client, r.APIReader, oidcClient.Namespace, oidcClient.Spec.SCIM.TokenSecretRef)
+	token, err := helpers.ResolveSecretKeySelector(ctx, r.APIReader, oidcClient.Namespace, oidcClient.Spec.SCIM.TokenSecretRef)
 	if err != nil {
 		return fmt.Errorf("resolve SCIM token secret: %w", err)
 	}

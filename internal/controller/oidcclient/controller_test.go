@@ -2809,8 +2809,7 @@ func newSCIMReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 		t.Fatal(err)
 	}
 	fc := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).WithStatusSubresource(objs...).Build()
-	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
-	return r
+	return &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
 }
 
 func oidcClientWithSCIM(scimSpec *pocketidinternalv1alpha1.SCIMSpec, scimProviderID string) *pocketidinternalv1alpha1.PocketIDOIDCClient {
