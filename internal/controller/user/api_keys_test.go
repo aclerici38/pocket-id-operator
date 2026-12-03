@@ -69,7 +69,7 @@ func newFakeKeys(t *testing.T, writeStatus int, keys ...pid.APIKeyDto) (*pocketi
 		f.keys[key.ID] = key
 		return pid.APIKeyResponseDto{APIKey: key, Token: "new-token"}
 	}))
-	mux.HandleFunc("PUT /api/api-keys/{id}", f.write(http.StatusOK, func(body pid.APIKeyDto, id string) any {
+	mux.HandleFunc("PATCH /api/api-keys/{id}", f.write(http.StatusOK, func(body pid.APIKeyDto, id string) any {
 		key := f.keys[id]
 		key.Name, key.Description, key.Scopes = body.Name, body.Description, body.Scopes
 		f.keys[id] = key
@@ -164,7 +164,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 	}{
 		{
 			name:       "creates a key Pocket-ID doesn't have",
-			wantWrites: []string{"POST " + keysPath, "PUT /api/api-keys/key-new"},
+			wantWrites: []string{"POST " + keysPath, "PATCH /api/api-keys/key-new"},
 			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.ID = "key-new" }),
 			wantToken:  "new-token",
 		},
@@ -178,7 +178,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 		{
 			name:       "recreates a key deleted outside the operator",
 			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
-			wantWrites: []string{"POST " + keysPath, "PUT /api/api-keys/key-new"},
+			wantWrites: []string{"POST " + keysPath, "PATCH /api/api-keys/key-new"},
 			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.ID = "key-new" }),
 			wantToken:  "new-token",
 		},
@@ -200,7 +200,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 			spec:       func(s *pocketidinternalv1alpha1.APIKeySpec) { s.Scopes = []string{"account:read", "users:read"} },
 			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
 			stored:     []pid.APIKeyDto{stored},
-			wantWrites: []string{"PUT " + key1Path},
+			wantWrites: []string{"PATCH " + key1Path},
 			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.LastUsedAt = lastUsedAt }),
 		},
 		{
@@ -208,7 +208,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 			spec:       func(s *pocketidinternalv1alpha1.APIKeySpec) { s.Description = "changed" },
 			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
 			stored:     []pid.APIKeyDto{stored},
-			wantWrites: []string{"PUT " + key1Path},
+			wantWrites: []string{"PATCH " + key1Path},
 			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.LastUsedAt = lastUsedAt }),
 		},
 		{
@@ -217,7 +217,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 			status:      []pocketidinternalv1alpha1.APIKeyStatus{tracked},
 			stored:      []pid.APIKeyDto{stored},
 			writeStatus: http.StatusBadRequest,
-			wantWrites:  []string{"PUT " + key1Path},
+			wantWrites:  []string{"PATCH " + key1Path},
 			wantStatus:  []pocketidinternalv1alpha1.APIKeyStatus{tracked},
 			wantErr:     true,
 		},
@@ -310,7 +310,7 @@ func TestReconcileAPIKeys_RetriesTokenThatWasNotSaved(t *testing.T) {
 	}{
 		{
 			name:       "recovers a created key whose token was lost",
-			wantWrites: []string{"POST " + keysPath, "DELETE /api/api-keys/key-new", "POST " + keysPath, "PUT /api/api-keys/key-new"},
+			wantWrites: []string{"POST " + keysPath, "DELETE /api/api-keys/key-new", "POST " + keysPath, "PATCH /api/api-keys/key-new"},
 			wantToken:  "new-token",
 		},
 		{
@@ -384,11 +384,11 @@ func TestReconcileAPIKeys_RecoversSavedTokenAfterStatusFailure(t *testing.T) {
 		wantWrites []string
 		wantToken  string
 	}{
-		{name: "keeps the saved token", wantWrites: []string{"POST " + keysPath, "PUT /api/api-keys/key-new"}, wantToken: "new-token"},
+		{name: "keeps the saved token", wantWrites: []string{"POST " + keysPath, "PATCH /api/api-keys/key-new"}, wantToken: "new-token"},
 		{
 			name:       "retries a renewal whose token wasn't saved",
 			renew:      true,
-			wantWrites: []string{"POST " + keysPath, "POST /api/api-keys/key-new/renew", "POST /api/api-keys/key-new/renew", "PUT /api/api-keys/key-new"},
+			wantWrites: []string{"POST " + keysPath, "POST /api/api-keys/key-new/renew", "POST /api/api-keys/key-new/renew", "PATCH /api/api-keys/key-new"},
 			wantToken:  "renewed-token",
 		},
 	} {

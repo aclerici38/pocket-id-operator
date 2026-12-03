@@ -683,10 +683,10 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 
 	if key.Name != spec.Name || key.Description != spec.Description || !scopesEqual(key.Scopes, spec.Scopes) {
 		log.Info("Updating API key", "name", spec.Name)
-		updated, err := pid.Decode[pid.APIKeyDto](session.UpdateAPIKey(ctx, key.ID, pid.APIKeyUpdateDto{
-			Name:        spec.Name,
+		updated, err := pid.Decode[pid.APIKeyDto](session.PatchAPIKey(ctx, key.ID, pid.PatchAPIKeyJSONRequestBody{
+			Name:        &spec.Name,
 			Description: pocketid.NullIfEmpty(spec.Description),
-			Scopes:      spec.Scopes,
+			Scopes:      &spec.Scopes,
 		}))
 		if err != nil {
 			return fmt.Errorf("update API key: %w", err)

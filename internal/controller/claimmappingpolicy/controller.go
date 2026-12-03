@@ -122,7 +122,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
-	current, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](apiClient.UpdateOIDCClaimMappingPolicy(ctx, policy.Status.PolicyID, input))
+	current, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](apiClient.PatchOIDCClaimMappingPolicy(ctx, policy.Status.PolicyID,
+		pid.PatchOIDCClaimMappingPolicyJSONRequestBody{Name: &input.Name, IsDefault: input.IsDefault, ClaimMappings: input.ClaimMappings}))
 	if err != nil {
 		if pocketid.IsNotFoundError(err) {
 			log.Info("Claim mapping policy was deleted externally, will recreate", "policyID", policy.Status.PolicyID)
