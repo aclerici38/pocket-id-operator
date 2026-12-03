@@ -189,7 +189,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 	}
 	if referencedByUserGroup {
 		log.Info("User is referenced by PocketIDUserGroup, blocking deletion", "user", user.Name)
-		return r.ReconcileReferencedDelete(ctx, user, user.Spec.InstanceSelector, &user.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDUserGroup")
+		return r.ReconcileReferencedDelete(ctx, user, user.Spec.InstanceSelector, &user.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDUserGroup"), nil
 	}
 
 	// Only delete user from Pocket-ID if the annotation is set to "true"

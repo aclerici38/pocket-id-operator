@@ -1057,7 +1057,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 	}
 	if referencedByUserGroup {
 		logf.FromContext(ctx).Info("OIDC client is referenced by PocketIDUserGroup, blocking deletion", "oidcClient", oidcClient.Name)
-		return r.ReconcileReferencedDelete(ctx, oidcClient, oidcClient.Spec.InstanceSelector, &oidcClient.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDUserGroup")
+		return r.ReconcileReferencedDelete(ctx, oidcClient, oidcClient.Spec.InstanceSelector, &oidcClient.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDUserGroup"), nil
 	}
 
 	// SCIM service providers are cascade-deleted by pocket-id when the

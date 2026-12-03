@@ -273,7 +273,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidintern
 	}
 	if referenced {
 		logf.FromContext(ctx).Info("Claim mapping policy is referenced by PocketIDOIDCClient, blocking deletion", "policy", policy.Name)
-		return r.ReconcileReferencedDelete(ctx, policy, policy.Spec.InstanceSelector, &policy.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDOIDCClient")
+		return r.ReconcileReferencedDelete(ctx, policy, policy.Spec.InstanceSelector, &policy.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDOIDCClient"), nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(

@@ -332,7 +332,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 	}
 	if referencedByOIDCClient {
 		logf.FromContext(ctx).Info("User group is referenced by PocketIDOIDCClient, blocking deletion", "userGroup", userGroup.Name)
-		return r.ReconcileReferencedDelete(ctx, userGroup, userGroup.Spec.InstanceSelector, &userGroup.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDOIDCClient")
+		return r.ReconcileReferencedDelete(ctx, userGroup, userGroup.Spec.InstanceSelector, &userGroup.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDOIDCClient"), nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(

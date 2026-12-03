@@ -198,7 +198,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinterna
 	}
 	if referenced {
 		logf.FromContext(ctx).Info("Custom scope is referenced by PocketIDClaimMappingPolicy, blocking deletion", "scope", scope.Name)
-		return r.ReconcileReferencedDelete(ctx, scope, scope.Spec.InstanceSelector, &scope.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDClaimMappingPolicy")
+		return r.ReconcileReferencedDelete(ctx, scope, scope.Spec.InstanceSelector, &scope.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDClaimMappingPolicy"), nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(

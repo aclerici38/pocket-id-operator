@@ -256,7 +256,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv
 	}
 	if referencedByOIDCClient {
 		logf.FromContext(ctx).Info("API is referenced by PocketIDOIDCClient, blocking deletion", "api", api.Name)
-		return r.ReconcileReferencedDelete(ctx, api, api.Spec.InstanceSelector, &api.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDOIDCClient")
+		return r.ReconcileReferencedDelete(ctx, api, api.Spec.InstanceSelector, &api.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDOIDCClient"), nil
 	}
 
 	result, err := r.ReconcileDeleteWithPocketID(

@@ -143,18 +143,20 @@ func RemoveFinalizers(ctx context.Context, c client.Client, obj client.Object, f
 
 // ReconcileReferencedDelete keeps a referenced resource available to dependents
 // while deletion is blocked, provided its existing binding still matches.
-func (r *BaseReconciler) ReconcileReferencedDelete(ctx context.Context, obj ConditionedResource, selector *metav1.LabelSelector, uid *string, message string) (ctrl.Result, error) {
+func (r *BaseReconciler) ReconcileReferencedDelete(ctx context.Context, obj ConditionedResource, selector *metav1.LabelSelector, uid *string, message string) ctrl.Result {
 	result := ctrl.Result{RequeueAfter: Requeue}
 	if *uid != "" {
 		instance, err := SelectInstance(ctx, r.Client, selector)
 		if err != nil {
-			return result, r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, "InstanceSelectionError", err.Error())
+			_ = r.SetReadyCondition(ctx, obj, metav1.ConditionFalse, "InstanceSelectionError", err.Error())
+			return result
 		}
 		if !r.ValidateInstanceBinding(ctx, obj, instance, uid) {
-			return result, nil
+			return result
 		}
 	}
-	return result, r.SetReadyCondition(ctx, obj, metav1.ConditionTrue, "DeletionBlocked", message)
+	_ = r.SetReadyCondition(ctx, obj, metav1.ConditionTrue, "DeletionBlocked", message)
+	return result
 }
 
 // ReconcileDeleteWithPocketID provides a common deletion pattern for PocketID-backed resources
