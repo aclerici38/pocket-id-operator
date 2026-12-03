@@ -188,3 +188,21 @@ func TestReconcileVolume_DifferentExistingClaimPreservesUserPVC(t *testing.T) {
 		t.Fatal("expected user-owned default-named PVC to be preserved when a different existingClaim is set")
 	}
 }
+
+func TestReconcileVolume_KeepsLargerExistingSize(t *testing.T) {
+	inst := instanceForVolume(func(*pocketidinternalv1alpha1.PocketIDInstanceSpec) {})
+	pvc := dataPVC(true)
+	pvc.Spec.Resources.Requests[corev1.ResourceStorage] = resource.MustParse("5Gi")
+	r := volumeTestReconciler(t, inst, pvc)
+
+	if err := r.reconcileVolume(context.Background(), inst); err != nil {
+		t.Fatalf("reconcileVolume returned error: %v", err)
+	}
+	got := &corev1.PersistentVolumeClaim{}
+	if err := r.Get(context.Background(), client.ObjectKeyFromObject(pvc), got); err != nil {
+		t.Fatalf("get pvc: %v", err)
+	}
+	if size := got.Spec.Resources.Requests[corev1.ResourceStorage]; size.String() != "5Gi" {
+		t.Errorf("PVC size = %s, want the larger existing 5Gi", size.String())
+	}
+}

@@ -982,10 +982,20 @@ func (r *Reconciler) reconcilePVC(ctx context.Context, instance *pocketidinterna
 		return err
 	}
 
+	// A PVC can't shrink, so keep a size grown outside the spec rather than fail every apply.
+	existing := &corev1.PersistentVolumeClaim{}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(pvc), existing); client.IgnoreNotFound(err) != nil {
+		return err
+	}
+	cfg := v.cfg
+	if size := existing.Spec.Resources.Requests[corev1.ResourceStorage]; size.Cmp(cfg.Size) > 0 {
+		cfg.Size = size
+	}
+
 	return common.Apply(ctx, r.Client, corev1apply.PersistentVolumeClaim(defaultPVCName, instance.Namespace).
 		WithLabels(common.ManagedByLabels(instance.Spec.Labels)).
 		WithOwnerReferences(ownerRef).
-		WithSpec(pvcSpec(v.cfg)))
+		WithSpec(pvcSpec(cfg)))
 }
 
 func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
