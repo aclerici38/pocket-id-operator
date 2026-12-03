@@ -974,7 +974,7 @@ func (r *Reconciler) reconcilePVC(ctx context.Context, instance *pocketidinterna
 
 			if !reflect.DeepEqual(original, existing) {
 				log.V(1).Info("Removing management labels and ownerReference from default PVC (used as existingClaim)", "pvc", defaultPVCName)
-				return r.Update(ctx, existing)
+				return common.MergePatch(ctx, r.Client, existing, original)
 			}
 		}
 		return nil
@@ -1186,6 +1186,7 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 		if hasToken && common.IsManagedByOperator(secret) {
 			return string(secret.Data["token"]), nil
 		}
+		base := secret.DeepCopy()
 		if !hasToken {
 			token, err := generateSecureToken(32)
 			if err != nil {
@@ -1197,7 +1198,7 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 			secret.Data["token"] = []byte(token)
 		}
 		secret.Labels = common.ManagedByLabels(secret.Labels)
-		if err := r.Update(ctx, secret); err != nil {
+		if err := common.MergePatch(ctx, r.Client, secret, base); err != nil {
 			return "", fmt.Errorf("failed to update static API key secret: %w", err)
 		}
 		return string(secret.Data["token"]), nil

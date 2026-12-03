@@ -100,16 +100,26 @@ func (r *BaseReconciler) GetAPIClientOrRequeue(ctx context.Context, obj Conditio
 // DeleteFromPocketIDFunc is a function that deletes a resource from PocketID by ID
 type DeleteFromPocketIDFunc func(ctx context.Context, apiClient *pocketid.Client, id string) error
 
+// MergePatch sends obj's changes from base as a merge patch under an optimistic lock. Unlike
+// Update, it leaves every other field as stored: a round trip through the Go types would rewrite
+// a CR's spec (24h as 24h0m0s) and drop fields newer than the client's API types.
+func MergePatch(ctx context.Context, c client.Client, obj, base client.Object) error {
+	return c.Patch(ctx, obj, client.MergeFromWithOptions(base, client.MergeFromWithOptimisticLock{}))
+}
+
 // AddFinalizer adds a finalizer to an object, writing it only if it was missing.
 func AddFinalizer(ctx context.Context, c client.Client, obj client.Object, finalizer string) error {
-	if !controllerutil.AddFinalizer(obj, finalizer) {
+	if controllerutil.ContainsFinalizer(obj, finalizer) {
 		return nil
 	}
-	return c.Update(ctx, obj)
+	base := obj.DeepCopyObject().(client.Object)
+	controllerutil.AddFinalizer(obj, finalizer)
+	return MergePatch(ctx, c, obj, base)
 }
 
 // RemoveFinalizers removes finalizers from an object in a single write, skipping it if none are present.
 func RemoveFinalizers(ctx context.Context, c client.Client, obj client.Object, finalizers ...string) error {
+	base := obj.DeepCopyObject().(client.Object)
 	removed := false
 	for _, f := range finalizers {
 		removed = controllerutil.RemoveFinalizer(obj, f) || removed
@@ -117,7 +127,7 @@ func RemoveFinalizers(ctx context.Context, c client.Client, obj client.Object, f
 	if !removed {
 		return nil
 	}
-	return c.Update(ctx, obj)
+	return MergePatch(ctx, c, obj, base)
 }
 
 // ReconcileDeleteWithPocketID provides a common deletion pattern for PocketID-backed resources

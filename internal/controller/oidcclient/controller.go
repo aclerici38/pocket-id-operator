@@ -1165,6 +1165,8 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 		},
 	}
 
+	// Not CreateOrPatch: Update's resourceVersion check rejects a write based on a stale cached
+	// Secret, so a pass that minted from stale state discards its mint below rather than storing a second one.
 	_, err := controllerutil.CreateOrUpdate(ctx, r.Client, secret, func() error {
 		if secret.Labels == nil {
 			secret.Labels = make(map[string]string, len(secretLabels))
