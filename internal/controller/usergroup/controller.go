@@ -227,6 +227,13 @@ func (r *Reconciler) pushUserGroupState(ctx context.Context, userGroup *pocketid
 
 // setGroupID persists only the group ID to status.
 func (r *Reconciler) setGroupID(ctx context.Context, userGroup *pocketidinternalv1alpha1.PocketIDUserGroup, id string) error {
+	if err := common.CheckUnmanaged(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{}, userGroup, userGroup.Spec.InstanceSelector, id,
+		func(o client.Object) (string, *metav1.LabelSelector) {
+			other := o.(*pocketidinternalv1alpha1.PocketIDUserGroup)
+			return other.Status.GroupID, other.Spec.InstanceSelector
+		}); err != nil {
+		return err
+	}
 	base := userGroup.DeepCopy()
 	userGroup.Status.GroupID = id
 	return common.PatchStatus(ctx, r.Client, userGroup, base)

@@ -439,6 +439,13 @@ func (r *Reconciler) pushUserState(ctx context.Context, user *pocketidinternalv1
 
 // setUserID persists only the user ID to status.
 func (r *Reconciler) setUserID(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, id string) error {
+	if err := common.CheckUnmanaged(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserList{}, user, user.Spec.InstanceSelector, id,
+		func(o client.Object) (string, *metav1.LabelSelector) {
+			other := o.(*pocketidinternalv1alpha1.PocketIDUser)
+			return other.Status.UserID, other.Spec.InstanceSelector
+		}); err != nil {
+		return err
+	}
 	base := user.DeepCopy()
 	user.Status.UserID = id
 	return common.PatchStatus(ctx, r.Client, user, base)
@@ -535,7 +542,9 @@ func (r *Reconciler) cleanupOneTimeToken(ctx context.Context, user *pocketidinte
 // Keys are only managed in a session as their owner, and Pocket-ID rate-limits starting sessions per client IP,
 // so it is skipped once this process has checked them and a reconcile of the current spec has converged them.
 func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, apiClient *pocketid.Client, instanceNamespace, instanceName string) error {
-	if len(user.Spec.APIKeys) == 0 && len(user.Status.APIKeys) == 0 {
+	// Pocket-ID won't open a session for a disabled user, and keys are only managed in one.
+	// Re-enabling the user changes the spec, which checks the keys again.
+	if user.Spec.Disabled || (len(user.Spec.APIKeys) == 0 && len(user.Status.APIKeys) == 0) {
 		return nil
 	}
 	missing := make(map[string]bool)

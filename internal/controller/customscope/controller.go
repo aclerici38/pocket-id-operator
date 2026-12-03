@@ -159,6 +159,13 @@ func (r *Reconciler) createOrAdoptScope(ctx context.Context, scope *pocketidinte
 		return err
 	}
 
+	if err := common.CheckUnmanaged(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDCustomScopeList{}, scope, scope.Spec.InstanceSelector, created.ID,
+		func(o client.Object) (string, *metav1.LabelSelector) {
+			other := o.(*pocketidinternalv1alpha1.PocketIDCustomScope)
+			return other.Status.ScopeID, other.Spec.InstanceSelector
+		}); err != nil {
+		return err
+	}
 	base := scope.DeepCopy()
 	scope.Status.ScopeID = created.ID
 	return common.PatchStatus(ctx, r.Client, scope, base)

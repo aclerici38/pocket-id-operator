@@ -209,6 +209,13 @@ func (r *Reconciler) createOrAdoptPolicy(ctx context.Context, policy *pocketidin
 		return fmt.Errorf("%d claim mapping policies are named %q, so none can be adopted", len(matches), name)
 	}
 
+	if err := common.CheckUnmanaged(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDClaimMappingPolicyList{}, policy, policy.Spec.InstanceSelector, id,
+		func(o client.Object) (string, *metav1.LabelSelector) {
+			other := o.(*pocketidinternalv1alpha1.PocketIDClaimMappingPolicy)
+			return other.Status.PolicyID, other.Spec.InstanceSelector
+		}); err != nil {
+		return err
+	}
 	base := policy.DeepCopy()
 	policy.Status.PolicyID = id
 	return common.PatchStatus(ctx, r.Client, policy, base)

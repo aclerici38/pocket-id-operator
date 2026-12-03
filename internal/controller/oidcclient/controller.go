@@ -613,11 +613,18 @@ func reconcileErrorReason(err error) string {
 	if stderrors.Is(err, errPublicKeys) {
 		return "PublicKeyError"
 	}
-	return "ReconcileError"
+	return common.ErrorReason(err, "ReconcileError")
 }
 
 // setClientID persists only the client ID to status.
 func (r *Reconciler) setClientID(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, id string) error {
+	if err := common.CheckUnmanaged(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{}, oidcClient, oidcClient.Spec.InstanceSelector, id,
+		func(o client.Object) (string, *metav1.LabelSelector) {
+			other := o.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+			return other.Status.ClientID, other.Spec.InstanceSelector
+		}); err != nil {
+		return err
+	}
 	base := oidcClient.DeepCopy()
 	oidcClient.Status.ClientID = id
 	return common.PatchStatus(ctx, r.Client, oidcClient, base)

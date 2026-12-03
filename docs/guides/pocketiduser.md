@@ -67,6 +67,7 @@ During key issuance, a status entry without an ID records the pending request. O
 - Deleting the managed token Secret or emptying its token renews the same API key and preserves its expiry unless you also change `expiresAt` to a new date. Consumers must reload the replacement token.
 - Keys can only be managed in a session as their owner, and Pocket-ID rate-limits starting sessions per client IP, so the operator only checks a user's keys in Pocket-ID when it starts, after the `PocketIDUser` spec changes, after a reconcile fails, or when a managed token is missing. While Pocket-ID is throttling the operator, the user reports `Ready=False` with reason `RateLimited` and retries after the delay Pocket-ID asks for. A key deleted or edited outside the operator, e.g. in the Pocket-ID UI, is recreated or reverted then, a deleted key with a new token. To replace a key yourself, remove the entry and add it again.
 - Removing an entry deletes the key from Pocket-ID along with its Secret.
+- While `spec.disabled` is `true`, Pocket-ID won't let the operator start a session for the user, so changes to `spec.apiKeys` wait until the user is enabled again.
 
 ## Deletion
 

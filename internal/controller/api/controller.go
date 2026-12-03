@@ -225,6 +225,13 @@ func apiName(api *pocketidinternalv1alpha1.PocketIDAPI) string {
 }
 
 func (r *Reconciler) setAPIID(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI, id string) error {
+	if err := common.CheckUnmanaged(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDAPIList{}, api, api.Spec.InstanceSelector, id,
+		func(o client.Object) (string, *metav1.LabelSelector) {
+			other := o.(*pocketidinternalv1alpha1.PocketIDAPI)
+			return other.Status.APIID, other.Spec.InstanceSelector
+		}); err != nil {
+		return err
+	}
 	base := api.DeepCopy()
 	api.Status.APIID = id
 	return common.PatchStatus(ctx, r.Client, api, base)
