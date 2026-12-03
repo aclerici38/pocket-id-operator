@@ -38,6 +38,7 @@ PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient
 | `requiresReauthentication` | boolean |  | `false` | Requires reauthentication on login. |
 | `requiresPushedAuthorizationRequests` | boolean |  | `false` | Requires the client to use pushed authorization requests (PAR). |
 | `skipConsent` | boolean |  | `false` | Skips the consent screen on initial authorization for this client. |
+| `deviceCodeEnabled` | boolean |  | `true` | Allows the device code grant for this client. |
 | `accessTokenDurationMinutes` | integer |  | `60` | How long access tokens issued to this client stay valid, in minutes.<br />_Maximum: 525600_<br />_Minimum: 1_ |
 | `refreshTokenDurationMinutes` | integer |  | `43200` | How long refresh tokens issued to this client stay valid, in minutes.<br />_Maximum: 525600_<br />_Minimum: 1_ |
 | [`federatedIdentities`](#pocketidoidcclientspecfederatedidentities) | []object |  |  | FederatedIdentities configures JWT assertion identities. |

@@ -387,6 +387,14 @@
             }
           ]
         },
+        "deviceCodeEnabled": {
+          "default": true,
+          "description": "Allows the device code grant for this client.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "federatedIdentities": {
           "description": "FederatedIdentities configures JWT assertion identities.",
           "items": {

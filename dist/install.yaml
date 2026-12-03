@@ -4960,6 +4960,10 @@ spec:
                 - message: window.closesAfter must not exceed interval
                   rule: '!has(self.window) || !has(self.interval) || duration(self.window.closesAfter)
                     <= duration(self.interval)'
+              deviceCodeEnabled:
+                default: true
+                description: Allows the device code grant for this client.
+                type: boolean
               federatedIdentities:
                 description: FederatedIdentities configures JWT assertion identities.
                 items:

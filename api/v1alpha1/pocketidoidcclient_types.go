@@ -408,6 +408,11 @@ type PocketIDOIDCClientSpec struct {
 	// +optional
 	SkipConsent bool `json:"skipConsent,omitempty"`
 
+	// Allows the device code grant for this client.
+	// +kubebuilder:default=true
+	// +optional
+	DeviceCodeEnabled *bool `json:"deviceCodeEnabled,omitempty"`
+
 	// How long access tokens issued to this client stay valid, in minutes.
 	// +kubebuilder:default=60
 	// +kubebuilder:validation:Minimum=1

@@ -433,6 +433,7 @@ type OIDCClientOptions struct {
 	BackchannelLogoutURL string // spec.backchannelLogoutUrl
 	IsPublic             bool
 	SkipConsent          bool
+	DisableDeviceCode    bool // spec.deviceCodeEnabled: false
 	RequiresPAR          bool // spec.requiresPushedAuthorizationRequests
 
 	AccessTokenDurationMinutes  int64
@@ -572,6 +573,10 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 
 	if opts.SkipConsent {
 		spec.WriteString("  skipConsent: true\n")
+	}
+
+	if opts.DisableDeviceCode {
+		spec.WriteString("  deviceCodeEnabled: false\n")
 	}
 
 	if opts.RequiresPAR {

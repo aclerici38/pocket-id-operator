@@ -54,6 +54,7 @@ func TestOIDCClientPatch_MapsSpec(t *testing.T) {
 			RequiresReauthentication:            true,
 			RequiresPushedAuthorizationRequests: true,
 			SkipConsent:                         true,
+			DeviceCodeEnabled:                   new(false),
 			AccessTokenDurationMinutes:          15,
 			RefreshTokenDurationMinutes:         1440,
 			FederatedIdentities: []pocketidinternalv1alpha1.OIDCClientFederatedIdentity{{
@@ -74,7 +75,7 @@ func TestOIDCClientPatch_MapsSpec(t *testing.T) {
 	want := `{"accessTokenDurationMinutes":15,"backchannelLogoutURL":"https://example.com/backchannel",` +
 		`"callbackURLs":["https://example.com/callback"],"credentials":{"federatedIdentities":[{"audience":"audience",` +
 		`"issuer":"https://issuer.example.com","jwks":"https://issuer.example.com/jwks","publicKeys":null,` +
-		`"replayProtection":true,"subject":"subject"}]},"isGroupRestricted":true,"isPublic":true,` +
+		`"replayProtection":true,"subject":"subject"}]},"deviceCodeEnabled":false,"isGroupRestricted":true,"isPublic":true,` +
 		`"launchURL":"https://example.com","logoutCallbackURLs":["https://example.com/logout"],"name":"fallback-name",` +
 		`"notes":"a test client","pkceEnabled":true,"refreshTokenDurationMinutes":1440,` +
 		`"requiresPushedAuthorizationRequests":true,"requiresReauthentication":true,"skipConsent":true}`
