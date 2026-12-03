@@ -640,7 +640,8 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 		if err != nil {
 			return err
 		}
-		if missingToken && spec.ExpiresAt == "" {
+		// Pocket-ID only renews to a future expiry, so an expired key takes the default.
+		if missingToken && spec.ExpiresAt == "" && key.ExpiresAt.After(time.Now()) {
 			expiresAt = key.ExpiresAt
 		}
 		if issued, err = pid.Decode[pid.APIKeyResponseDto](session.RenewAPIKey(ctx, key.ID, pid.APIKeyRenewDto{

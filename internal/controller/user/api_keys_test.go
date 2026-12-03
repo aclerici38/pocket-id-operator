@@ -359,6 +359,24 @@ func TestReconcileAPIKeys_RetriesTokenThatWasNotSaved(t *testing.T) {
 	}
 }
 
+// Pocket-ID only renews to a future expiry, so restoring an expired key's token takes the default.
+func TestReconcileAPIKeys_RestoresExpiredKeyWithDefaultExpiry(t *testing.T) {
+	user := &pocketidinternalv1alpha1.PocketIDUser{
+		ObjectMeta: metav1.ObjectMeta{Name: "user", Namespace: "default"},
+		Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: []pocketidinternalv1alpha1.APIKeySpec{{Name: "key"}}},
+		Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "user-1", APIKeys: []pocketidinternalv1alpha1.APIKeyStatus{{Name: "key", ID: "key-1", ExpiresAt: createdAt}}},
+	}
+	r, _ := newAPIKeyReconciler(user)
+	apiClient, keys := newFakeKeys(t, 0, pid.APIKeyDto{ID: "key-1", Name: "key", ExpiresAt: at(createdAt)})
+
+	if err := r.reconcileAPIKeys(t.Context(), user, apiClient, "default", "instance"); err != nil {
+		t.Fatal(err)
+	}
+	if got := keys.keys["key-1"].ExpiresAt; !got.After(time.Now()) {
+		t.Errorf("renewed expiry = %v, want the future default", got)
+	}
+}
+
 func TestReconcileAPIKeys_RecoversSavedTokenAfterStatusFailure(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
