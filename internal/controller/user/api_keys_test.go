@@ -442,7 +442,8 @@ func TestReconcileAPIKeys_RecoversSavedTokenAfterStatusFailure(t *testing.T) {
 
 func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 	spec := []pocketidinternalv1alpha1.APIKeySpec{{Name: "key", Scopes: []string{"account:read"}}}
-	tracked := []pocketidinternalv1alpha1.APIKeyStatus{{Name: "key", ID: "key-1"}}
+	tracked := []pocketidinternalv1alpha1.APIKeyStatus{{Name: "key", ID: "key-1", ExpiresAt: time.Now().Add(time.Hour).Format(time.RFC3339)}}
+	expired := []pocketidinternalv1alpha1.APIKeyStatus{{Name: "key", ID: "key-1", ExpiresAt: createdAt}}
 	ready := func(status metav1.ConditionStatus, generation int64) []metav1.Condition {
 		return []metav1.Condition{{Type: "Ready", Status: status, ObservedGeneration: generation}}
 	}
@@ -455,12 +456,15 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 		cacheMiss   bool
 		unchecked   bool
 		disabled    bool
+		probe       int // how Pocket-ID answers a token check, which only an unchecked process makes
 		wantSession bool
 	}{
 		{name: "without keys", conditions: ready(metav1.ConditionFalse, 1), unchecked: true},
 		{name: "when the current spec was reconciled", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2)},
 		{name: "when only the live reader sees the token", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2), cacheMiss: true},
-		{name: "not when this process hasn't checked the keys yet", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2), unchecked: true, wantSession: true},
+		{name: "when a new process finds the tokens valid", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2), unchecked: true, probe: http.StatusOK},
+		{name: "when a new process finds only expired tokens", spec: spec, status: expired, conditions: ready(metav1.ConditionTrue, 2), unchecked: true},
+		{name: "not when a new process finds a token rejected", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 2), unchecked: true, probe: http.StatusUnauthorized, wantSession: true},
 		{name: "not when the spec changed since", spec: spec, status: tracked, conditions: ready(metav1.ConditionTrue, 1), wantSession: true},
 		{name: "not when the last reconcile failed", spec: spec, status: tracked, conditions: ready(metav1.ConditionFalse, 2), wantSession: true},
 		{name: "not when a key was never created", spec: spec, conditions: ready(metav1.ConditionTrue, 2), wantSession: true},
@@ -483,7 +487,14 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 				r.apiKeysChecked.Store(user.UID, struct{}{})
 			}
 			var gotSession bool
-			apiClient := pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			apiClient := pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/features" {
+					if tt.probe == 0 {
+						t.Error("unexpected token check")
+					}
+					w.WriteHeader(max(tt.probe, http.StatusOK))
+					return
+				}
 				gotSession = true
 				w.WriteHeader(http.StatusTooManyRequests)
 			}))

@@ -11,12 +11,16 @@ import (
 )
 
 // metricsTransport records the duration and result of every Pocket-ID API call into the
-// pocketid_operator_pocketid_api_* metrics, labelled with Pocket-ID's operation name.
+// pocketid_operator_pocketid_api_* metrics, labelled with Pocket-ID's operation name, and
+// sends userAgent with it.
 type metricsTransport struct {
-	next http.RoundTripper
+	next      http.RoundTripper
+	userAgent string
 }
 
 func (t metricsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("User-Agent", t.userAgent)
 	operation, _ := client.OperationName(req)
 	operation = cmp.Or(operation, "unknown")
 
