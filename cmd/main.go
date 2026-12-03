@@ -132,7 +132,8 @@ func main() {
 		setupLog.Info("Gateway API HTTPRoute CRD not installed; HTTPRoutes are disabled until it is")
 	}
 	cacheOptions := cache.Options{
-		ByObject: byObject,
+		ByObject:         byObject,
+		DefaultTransform: cache.TransformStripManagedFields(),
 	}
 
 	// Every controller runs one worker, so a Pocket-ID that accepts a request and never answers
@@ -149,6 +150,10 @@ func main() {
 		LeaderElectionID:       "a806767b.pocketid.internal",
 		// Safe because main exits as soon as the manager stops.
 		LeaderElectionReleaseOnCancel: true,
+		// Renew every 15s, not every 2s. A rollout still hands over on release; only a crash waits out the lease.
+		LeaseDuration: new(60 * time.Second),
+		RenewDeadline: new(40 * time.Second),
+		RetryPeriod:   new(15 * time.Second),
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")
