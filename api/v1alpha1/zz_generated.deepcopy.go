@@ -1535,6 +1535,11 @@ func (in *PocketIDOIDCClientSpec) DeepCopyInto(out *PocketIDOIDCClientSpec) {
 		*out = new(OIDCClientLogoSpec)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.DeviceCodeEnabled != nil {
+		in, out := &in.DeviceCodeEnabled, &out.DeviceCodeEnabled
+		*out = new(bool)
+		**out = **in
+	}
 	if in.FederatedIdentities != nil {
 		in, out := &in.FederatedIdentities, &out.FederatedIdentities
 		*out = make([]OIDCClientFederatedIdentity, len(*in))

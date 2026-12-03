@@ -655,6 +655,7 @@ func oidcClientPatch(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, gr
 		RequiresReauthentication:            &spec.RequiresReauthentication,
 		RequiresPushedAuthorizationRequests: &spec.RequiresPushedAuthorizationRequests,
 		SkipConsent:                         &spec.SkipConsent,
+		DeviceCodeEnabled:                   nullable.NewNullableWithValue(ptr.Deref(spec.DeviceCodeEnabled, true)),
 		AccessTokenDurationMinutes:          &spec.AccessTokenDurationMinutes,
 		RefreshTokenDurationMinutes:         &spec.RefreshTokenDurationMinutes,
 		// Unset callback URLs clear any set in Pocket-ID. It no longer registers them on first
@@ -691,6 +692,7 @@ func oidcClientCreate(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, p
 		RequiresReauthentication:            patch.RequiresReauthentication,
 		RequiresPushedAuthorizationRequests: patch.RequiresPushedAuthorizationRequests,
 		SkipConsent:                         patch.SkipConsent,
+		DeviceCodeEnabled:                   patch.DeviceCodeEnabled,
 		AccessTokenDurationMinutes:          patch.AccessTokenDurationMinutes,
 		RefreshTokenDurationMinutes:         patch.RefreshTokenDurationMinutes,
 		Credentials:                         patch.Credentials,

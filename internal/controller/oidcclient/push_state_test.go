@@ -47,7 +47,7 @@ func TestOIDCClientPatch_SendsEveryManagedField(t *testing.T) {
 	managed := []string{
 		"name", "notes", "backchannelLogoutURL", "launchURL", "isPublic", "isGroupRestricted", "pkceEnabled",
 		"requiresReauthentication", "requiresPushedAuthorizationRequests", "skipConsent",
-		"accessTokenDurationMinutes", "refreshTokenDurationMinutes", "callbackURLs", "logoutCallbackURLs",
+		"deviceCodeEnabled", "accessTokenDurationMinutes", "refreshTokenDurationMinutes", "callbackURLs", "logoutCallbackURLs",
 		"credentials",
 	}
 	full := &pocketidinternalv1alpha1.PocketIDOIDCClient{
@@ -98,8 +98,9 @@ func TestOIDCClientPatch_SendsEveryManagedField(t *testing.T) {
 				switch value := value.(type) {
 				case nil:
 				case bool:
-					if value {
-						t.Errorf("%s = true, want false", key)
+					// An unset deviceCodeEnabled goes out as its CRD default, true.
+					if want := key == "deviceCodeEnabled"; value != want {
+						t.Errorf("%s = %t, want %t", key, value, want)
 					}
 				case float64:
 					if value != 0 {

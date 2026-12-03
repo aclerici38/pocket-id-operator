@@ -14,12 +14,13 @@ var _ = Describe("OIDC Client Skip Consent", Ordered, func() {
 
 	const clientName = "test-skip-consent"
 
-	It("should propagate spec.skipConsent to Pocket-ID", func() {
-		By("creating a PocketIDOIDCClient with skipConsent: true")
+	It("should propagate spec.skipConsent and spec.deviceCodeEnabled to Pocket-ID", func() {
+		By("creating a PocketIDOIDCClient with skipConsent: true and deviceCodeEnabled: false")
 		createOIDCClient(OIDCClientOptions{
-			Name:         clientName,
-			SkipConsent:  true,
-			CallbackURLs: []string{"https://skip-consent.example.com/callback"},
+			Name:              clientName,
+			SkipConsent:       true,
+			DisableDeviceCode: true,
+			CallbackURLs:      []string{"https://skip-consent.example.com/callback"},
 		})
 
 		By("waiting for the client to be ready")
@@ -32,6 +33,8 @@ var _ = Describe("OIDC Client Skip Consent", Ordered, func() {
 		body := getOIDCClientFromPocketID(clientID)
 		Expect(body).To(ContainSubstring(`"skipConsent":true`),
 			"Pocket-ID should persist and return skipConsent: true")
+		Expect(body).To(ContainSubstring(`"deviceCodeEnabled":false`),
+			"Pocket-ID should persist and return deviceCodeEnabled: false")
 	})
 
 	cleanupAfterAll(func() {
