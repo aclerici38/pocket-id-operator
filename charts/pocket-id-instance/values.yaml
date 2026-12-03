@@ -25,19 +25,6 @@ instance:
     # interval is the scrape interval.
     interval: ""
 
-  # podDisruptionBudget configures a PodDisruptionBudget for the instance's pods.
-  podDisruptionBudget:
-    # enabled creates the PodDisruptionBudget.
-    enabled: false
-    # labels are added to the PodDisruptionBudget.
-    labels: {}
-    # maxUnavailable is how many pods a voluntary disruption, such as a node drain, may stop at once.
-    maxUnavailable: 1
-    # minAvailable is how many pods must stay available. Set it instead of maxUnavailable.
-    # minAvailable: 2
-    # unhealthyPodEvictionPolicy AlwaysAllow lets a drain evict pods that aren't ready, so a crash-looping pod can't block it.
-    unhealthyPodEvictionPolicy: AlwaysAllow
-
   # spec is the PocketIDInstance spec. See https://pocket-id-operator.pages.dev/reference/pocketidinstance/
   spec:
     # REQUIRED for a deployed instance; omit for external instances.

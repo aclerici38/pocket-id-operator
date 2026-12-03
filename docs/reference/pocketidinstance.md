@@ -22,6 +22,7 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | --- | --- | --- | --- | --- |
 | `deploymentType` | string |  | `Deployment` | Kind of workload to create: Deployment or StatefulSet. Defaults to Deployment and is immutable after creation.<br />_Enum: [Deployment StatefulSet]_ |
 | `replicas` | integer |  | `1` | Number of Pocket-ID pods. Above 1, the operator sets HA_ENABLED=true, which needs a PostgreSQL databaseUrl and the database, s3 or shared-filesystem fileBackend.<br />Turning HA_ENABLED on or off stops every pod first, since pods with and without it can't run side by side.<br />_Minimum: 1_ |
+| [`podDisruptionBudget`](#pocketidinstancespecpoddisruptionbudget) | object |  |  | PodDisruptionBudget configures the PodDisruptionBudget the operator creates above 1 replica. |
 | `updateStrategy` | string |  |  | How the Deployment replaces its pods: Recreate at 1 replica and RollingUpdate above, unless set.<br />RollingUpdate also sets HA_ENABLED=true at 1 replica, so the new pod joins before the old one stops, with the same requirements as more replicas.<br />_Enum: [Recreate RollingUpdate]_ |
 | [`francis`](#pocketidinstancespecfrancis) | object |  |  | Francis connects Pocket-ID to a standalone Francis actor runtime instead of the embedded one. |
 | `image` | string |  |  | Container image to run. When unset, the operator uses the latest version tested against this release. |
@@ -68,6 +69,16 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | `enabledFeatures` | string array |  |  | Optional features to show in the admin UI.<br />JSON-encoded into ENABLED_FEATURES. Requires a Pocket-ID release that supports it. See https://pocket-id.org/docs/configuration/environment-variables. |
 | [`outboundAllowedHosts`](#pocketidinstancespecoutboundallowedhosts) | object |  |  | Private or reserved destinations Pocket-ID may reach when fetching URLs, per feature. |
 | [`OIDCClientRotation`](#pocketidinstancespecoidcclientrotation) | object |  |  | OIDCClientRotation configures instance-wide throttling of OIDC client secret rotations. |
+
+## `PocketIDInstance.spec.podDisruptionBudget`
+
+<sup>[↩ PocketIDInstance.spec](#pocketidinstancespec)</sup>
+
+PodDisruptionBudgetConfig configures the instance's PodDisruptionBudget.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean | yes | `false` | Creates a PodDisruptionBudget above 1 replica, so a node drain stops one pod at a time. |
 
 ## `PocketIDInstance.spec.francis`
 

@@ -614,6 +614,13 @@ type OutboundAllowedHostsConfig struct {
 	LDAPPicture []string `json:"ldapPicture,omitempty"`
 }
 
+// PodDisruptionBudgetConfig configures the instance's PodDisruptionBudget.
+type PodDisruptionBudgetConfig struct {
+	// Creates a PodDisruptionBudget above 1 replica, so a node drain stops one pod at a time.
+	// +kubebuilder:default=false
+	Enabled bool `json:"enabled"`
+}
+
 // MetricsConfig configures the Prometheus metrics endpoint for Pocket-ID.
 type MetricsConfig struct {
 	// Enables the Prometheus metrics endpoint.
@@ -655,6 +662,10 @@ type PocketIDInstanceSpec struct {
 	// +kubebuilder:default=1
 	// +optional
 	Replicas *int32 `json:"replicas,omitempty"`
+
+	// PodDisruptionBudget configures the PodDisruptionBudget the operator creates above 1 replica.
+	// +optional
+	PodDisruptionBudget *PodDisruptionBudgetConfig `json:"podDisruptionBudget,omitempty"`
 
 	// How the Deployment replaces its pods: Recreate at 1 replica and RollingUpdate above, unless set.
 	// RollingUpdate also sets HA_ENABLED=true at 1 replica, so the new pod joins before the old one stops, with the same requirements as more replicas.

@@ -2205,6 +2205,18 @@ spec:
                 required:
                 - enabled
                 type: object
+              podDisruptionBudget:
+                description: PodDisruptionBudget configures the PodDisruptionBudget
+                  the operator creates above 1 replica.
+                properties:
+                  enabled:
+                    default: false
+                    description: Creates a PodDisruptionBudget above 1 replica, so
+                      a node drain stops one pod at a time.
+                    type: boolean
+                required:
+                - enabled
+                type: object
               podSecurityContext:
                 description: Pod security context.
                 properties:

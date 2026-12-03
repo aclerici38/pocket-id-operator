@@ -117,7 +117,8 @@ Behavior:
 - Deployments roll one pod at a time with `HA_ENABLED`, and use `Recreate` without it (the default at 1 replica).
 - Turning `HA_ENABLED` on or off stops every pod before starting the new ones, because Pocket-ID refuses to join replicas running with a different `HA_ENABLED`.
 - `spec.francis` connects the replicas to a [standalone Francis runtime](https://gofrancis.dev) instead of the one embedded in each pod.
-- The operator doesn't spread the replicas or create a PodDisruptionBudget. Set `topologySpreadConstraints` or `affinity` through `spec.podTemplate` (see [example](../examples/pocketidinstance.md#spreading-replicas-across-nodes)); the `pocket-id-instance` chart can add a PodDisruptionBudget.
+- `podDisruptionBudget.enabled` makes the operator create a PodDisruptionBudget named after the instance above 1 replica, so a node drain stops one pod at a time. Pods that aren't Ready can always be evicted.
+- The operator doesn't spread the replicas. Set `topologySpreadConstraints` or `affinity` through `spec.podTemplate` (see [example](../examples/pocketidinstance.md#spreading-replicas-across-nodes)).
 
 ## HTTPRoute (Gateway API)
 

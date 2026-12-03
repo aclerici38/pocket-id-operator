@@ -39,6 +39,7 @@ import (
 	"golang.org/x/mod/semver"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -50,6 +51,7 @@ import (
 	appsv1apply "k8s.io/client-go/applyconfigurations/apps/v1"
 	corev1apply "k8s.io/client-go/applyconfigurations/core/v1"
 	metav1apply "k8s.io/client-go/applyconfigurations/meta/v1"
+	policyv1apply "k8s.io/client-go/applyconfigurations/policy/v1"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -165,6 +167,7 @@ func (r *Reconciler) apiClientFor(ctx context.Context, instance *pocketidinterna
 // +kubebuilder:rbac:groups=core,resources=persistentvolumeclaims,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core,resources=pods,verbs=list
 // +kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=httproutes,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -215,6 +218,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	draining, err := r.reconcileWorkload(ctx, instance, apiKey)
 	check("WorkloadFailed", err)
 	check("ServiceFailed", r.reconcileService(ctx, instance))
+	check("PodDisruptionBudgetFailed", r.reconcilePodDisruptionBudget(ctx, instance))
 	check("HTTPRouteFailed", r.reconcileHTTPRoute(ctx, instance))
 	check("VolumeFailed", r.reconcileVolume(ctx, instance))
 
@@ -746,6 +750,28 @@ func (r *Reconciler) reconcileService(ctx context.Context, instance *pocketidint
 	return common.Apply(ctx, r.Client, service)
 }
 
+// reconcilePodDisruptionBudget keeps a node drain from stopping more than one of several replicas at once.
+func (r *Reconciler) reconcilePodDisruptionBudget(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
+	if cfg := instance.Spec.PodDisruptionBudget; cfg == nil || !cfg.Enabled || ptr.Deref(instance.Spec.Replicas, 1) <= 1 {
+		pdb := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: instance.Name, Namespace: instance.Namespace}}
+		return r.deleteIfManaged(ctx, pdb, "Deleting PodDisruptionBudget (disabled or single replica)", "pdb", instance.Name)
+	}
+
+	ownerRef, err := common.ControllerOwnerReference(instance, r.Scheme)
+	if err != nil {
+		return err
+	}
+	pdb := policyv1apply.PodDisruptionBudget(instance.Name, instance.Namespace).
+		WithLabels(instanceLabels(instance, instance.Spec.Labels)).
+		WithOwnerReferences(ownerRef).
+		WithSpec(policyv1apply.PodDisruptionBudgetSpec().
+			WithMaxUnavailable(intstr.FromInt32(1)).
+			// A pod that isn't Ready can't block a drain.
+			WithUnhealthyPodEvictionPolicy(policyv1.AlwaysAllow).
+			WithSelector(metav1apply.LabelSelector().WithMatchLabels(selectorLabels(instance))))
+	return common.Apply(ctx, r.Client, pdb)
+}
+
 // buildServiceSpec merges the optional user-provided spec.serviceTemplate with the
 // operator-managed Service fields. The operator's selector and the number, protocol
 // and appProtocol of the http/metrics ports always take precedence; a nodePort set on
@@ -1243,7 +1269,8 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&appsv1.StatefulSet{}).
 		Owns(&corev1.Service{}).
 		Owns(&corev1.PersistentVolumeClaim{}).
-		Owns(&corev1.Secret{})
+		Owns(&corev1.Secret{}).
+		Owns(&policyv1.PodDisruptionBudget{})
 	if r.GatewayAPI {
 		b = b.Owns(&gatewayv1.HTTPRoute{})
 	}
