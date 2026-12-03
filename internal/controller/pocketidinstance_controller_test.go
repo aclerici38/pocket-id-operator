@@ -27,6 +27,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -66,7 +67,7 @@ var _ = Describe("PocketIDInstance Controller", func() {
 	// envtest runs no garbage collector, so workloads and Secrets owned by a deleted instance would
 	// survive into the next spec that reuses the instance name.
 	AfterEach(func() {
-		for _, obj := range []client.Object{&appsv1.Deployment{}, &appsv1.StatefulSet{}, &gatewayv1.HTTPRoute{}, &corev1.Secret{}} {
+		for _, obj := range []client.Object{&appsv1.Deployment{}, &appsv1.StatefulSet{}, &gatewayv1.HTTPRoute{}, &policyv1.PodDisruptionBudget{}, &corev1.Secret{}} {
 			Expect(k8sClient.DeleteAllOf(ctx, obj, client.InNamespace(namespace),
 				client.MatchingLabels{common.ManagedByLabelKey: common.ManagedByLabelValue})).To(Succeed())
 		}
@@ -161,6 +162,44 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			// Verify owner reference is set
 			Expect(service.OwnerReferences).To(HaveLen(1))
 			Expect(service.OwnerReferences[0].Name).To(Equal(instanceName))
+		})
+
+		It("Should only keep a PodDisruptionBudget while it is enabled above 1 replica", func() {
+			key := types.NamespacedName{Name: instanceName, Namespace: namespace}
+			update := func(mutate func(*pocketidinternalv1alpha1.PocketIDInstanceSpec)) {
+				Eventually(func() error {
+					current := &pocketidinternalv1alpha1.PocketIDInstance{}
+					if err := k8sClient.Get(ctx, key, current); err != nil {
+						return err
+					}
+					mutate(&current.Spec)
+					return k8sClient.Update(ctx, current)
+				}, timeout, interval).Should(Succeed())
+			}
+			pdbExists := func() bool {
+				return !apierrors.IsNotFound(k8sClient.Get(ctx, key, &policyv1.PodDisruptionBudget{}))
+			}
+
+			By("enabling it with 2 replicas")
+			update(func(s *pocketidinternalv1alpha1.PocketIDInstanceSpec) {
+				s.Replicas = new(int32(2))
+				s.PodDisruptionBudget = &pocketidinternalv1alpha1.PodDisruptionBudgetConfig{Enabled: true}
+			})
+			pdb := &policyv1.PodDisruptionBudget{}
+			Eventually(func() error { return k8sClient.Get(ctx, key, pdb) }, timeout, interval).Should(Succeed())
+			Expect(pdb.Spec.MaxUnavailable.IntValue()).To(Equal(1))
+			Expect(pdb.Spec.Selector.MatchLabels).To(HaveKeyWithValue("app.kubernetes.io/instance", instanceName))
+			Expect(pdb.OwnerReferences).To(HaveLen(1))
+
+			By("scaling to 1 replica")
+			update(func(s *pocketidinternalv1alpha1.PocketIDInstanceSpec) { s.Replicas = new(int32(1)) })
+			Eventually(pdbExists, timeout, interval).Should(BeFalse())
+
+			By("scaling back to 2 replicas, then disabling it")
+			update(func(s *pocketidinternalv1alpha1.PocketIDInstanceSpec) { s.Replicas = new(int32(2)) })
+			Eventually(pdbExists, timeout, interval).Should(BeTrue())
+			update(func(s *pocketidinternalv1alpha1.PocketIDInstanceSpec) { s.PodDisruptionBudget.Enabled = false })
+			Eventually(pdbExists, timeout, interval).Should(BeFalse())
 		})
 
 		It("Should set environment variables correctly", func() {

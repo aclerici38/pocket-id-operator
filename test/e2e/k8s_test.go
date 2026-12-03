@@ -45,7 +45,6 @@ var resourceGVK = map[string]schema.GroupVersionKind{
 	"deployment":                 {Group: "apps", Version: "v1", Kind: "Deployment"},
 	"statefulset":                {Group: "apps", Version: "v1", Kind: "StatefulSet"},
 	"httproute":                  {Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"},
-	"poddisruptionbudget":        {Group: "policy", Version: "v1", Kind: "PodDisruptionBudget"},
 	"crd":                        {Group: "apiextensions.k8s.io", Version: "v1", Kind: "CustomResourceDefinition"},
 }
 
