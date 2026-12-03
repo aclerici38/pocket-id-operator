@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -185,11 +186,13 @@ func TestWithUserSession_EndsSession(t *testing.T) {
 			defer cancel()
 
 			var calls []string
+			agents := map[string]string{}
 			var logoutCookie string
 			// Holds the list response so the client can only see the cancellation.
 			release := make(chan struct{})
 			c := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls = append(calls, r.URL.Path)
+				agents[r.URL.Path] = r.UserAgent()
 				w.Header().Set("Content-Type", "application/json")
 				switch r.URL.Path {
 				case tokenPath:
@@ -239,6 +242,40 @@ func TestWithUserSession_EndsSession(t *testing.T) {
 			}
 			if len(tt.wantCalls) == len(inSession) && logoutCookie != "s1" {
 				t.Errorf("logout cookie = %q, want the exchange's session cookie", logoutCookie)
+			}
+			wantAgents := map[string]string{tokenPath: userAgent, exchangePath: sessionUserAgent, keysPath: sessionUserAgent, logoutPath: sessionUserAgent}
+			if len(tt.wantCalls) == len(inSession) && !maps.Equal(agents, wantAgents) {
+				t.Errorf("user agents = %v, want %v", agents, wantAgents)
+			}
+		})
+	}
+}
+
+func TestAPIKeyValid(t *testing.T) {
+	tests := []struct {
+		name      string
+		status    int
+		body      string
+		wantValid bool
+		wantErr   bool
+	}{
+		{name: "accepted", status: http.StatusOK, body: `{}`, wantValid: true},
+		{name: "rejected", status: http.StatusUnauthorized, body: `{"code":"not_signed_in"}`},
+		{name: "unchecked", status: http.StatusInternalServerError, body: `{"code":"internal"}`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/features" || r.Header.Get(client.APIKeyHeader) != "token" {
+					t.Errorf("request = %s with key %q, want /api/features with only the token", r.URL.Path, r.Header.Get(client.APIKeyHeader))
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			valid, err := c.APIKeyValid(t.Context(), "token")
+			if valid != tt.wantValid || (err != nil) != tt.wantErr {
+				t.Errorf("APIKeyValid = %v, %v; want %v, error %v", valid, err, tt.wantValid, tt.wantErr)
 			}
 		})
 	}

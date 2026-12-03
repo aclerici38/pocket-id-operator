@@ -19,6 +19,13 @@ import (
 
 const logoutTimeout = 5 * time.Second
 
+// Pocket-ID shows the User-Agent as the device in audit logs and new sign-in emails, and only
+// sessions send those emails, so they also say why the operator signed in.
+const (
+	userAgent        = "Pocket ID Operator"
+	sessionUserAgent = "Pocket ID Operator - API key sync"
+)
+
 // BuiltInAPIID is the ID of Pocket ID's built-in API, which can't be renamed or deleted.
 const BuiltInAPIID = "00000000-0000-0000-0000-000000000000"
 
@@ -64,7 +71,7 @@ func NewClient(baseURL string, auth client.ClientOption, opts ...ClientOption) (
 	for _, opt := range opts {
 		opt(hc)
 	}
-	hc.Transport = metricsTransport{next: cmp.Or[http.RoundTripper](hc.Transport, http.DefaultTransport)}
+	hc.Transport = metricsTransport{next: cmp.Or[http.RoundTripper](hc.Transport, http.DefaultTransport), userAgent: userAgent}
 
 	c, err := client.NewClient(baseURL, client.WithHTTPClient(hc), auth)
 	if err != nil {
@@ -75,7 +82,22 @@ func NewClient(baseURL string, auth client.ClientOption, opts ...ClientOption) (
 
 // NewClientCredentials is client.NewClientCredentials with its token requests recorded in metrics.
 func NewClientCredentials(baseURL, clientID, secret string) *client.ClientCredentials {
-	return client.NewClientCredentials(baseURL, clientID, secret, &http.Client{Transport: metricsTransport{next: http.DefaultTransport}})
+	return client.NewClientCredentials(baseURL, clientID, secret, &http.Client{Transport: metricsTransport{next: http.DefaultTransport, userAgent: userAgent}})
+}
+
+// APIKeyValid reports whether Pocket-ID accepts token, without starting a session. Any failure
+// to check the token, such as a transient database error, may also report it invalid.
+func (c *Client) APIKeyValid(ctx context.Context, token string) (bool, error) {
+	// Only the token may authenticate: Pocket-ID tries the next credential when one is invalid.
+	k, err := client.NewClient(c.Server, client.WithHTTPClient(c.httpClient), client.WithAPIKey(token))
+	if err != nil {
+		return false, err
+	}
+	err = client.Check(k.ListOptionalFeatures(ctx))
+	if classify(err, []client.Code{client.CodeNotSignedIn}, http.StatusUnauthorized) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // WithUserSession runs fn in a session for the user, the only credential that can manage keys
@@ -95,7 +117,9 @@ func (c *Client) WithUserSession(ctx context.Context, userID string, tokenTTL ti
 		return fmt.Errorf("create one-time access token: %w", err)
 	}
 
-	session, err := client.NewSession(ctx, c.Server, token.Token, c.httpClient)
+	hc := *c.httpClient
+	hc.Transport = metricsTransport{next: c.httpClient.Transport.(metricsTransport).next, userAgent: sessionUserAgent}
+	session, err := client.NewSession(ctx, c.Server, token.Token, &hc)
 	if err != nil {
 		if IsRateLimitedError(err) {
 			sessionsBlockedUntil.Store(c.Server, time.Now().Add(AsAPIError(err).RetryAfter))

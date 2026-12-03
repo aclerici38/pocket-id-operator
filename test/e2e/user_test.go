@@ -328,6 +328,8 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 			secretName := getField("pocketiduser", userName, userNS, ".status.apiKeys[0].secretName")
 			token := secretData(secretName, userNS, "token")
 			Expect(pocketIDUsernameForAPIKey(token)).To(Equal(userName))
+			// A new operator process checks tokens against /api/features instead of starting a session.
+			Expect(pocketIDStatusForAPIKey(token, "/api/features")).To(Equal(http.StatusOK))
 
 			By("removing the key from spec")
 			Expect(patchObject("pocketiduser", userName, userNS, `{"spec":{"apiKeys":null}}`)).To(Succeed())
@@ -337,6 +339,7 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 
 			By("verifying Pocket-ID no longer accepts the token")
 			Expect(pocketIDStatusForAPIKey(token, "/api/users/me")).To(Equal(http.StatusUnauthorized))
+			Expect(pocketIDStatusForAPIKey(token, "/api/features")).To(Equal(http.StatusUnauthorized))
 		})
 
 		It("should authorize a key for its scopes and nothing else", func() {

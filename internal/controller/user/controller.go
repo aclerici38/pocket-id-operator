@@ -539,8 +539,8 @@ func (r *Reconciler) cleanupOneTimeToken(ctx context.Context, user *pocketidinte
 }
 
 // reconcileAPIKeys converges the user's API keys in Pocket-ID, and the Secrets holding their tokens, onto the spec.
-// Keys are only managed in a session as their owner, and Pocket-ID rate-limits starting sessions per client IP,
-// so it is skipped once this process has checked them and a reconcile of the current spec has converged them.
+// Keys are only managed in a session as their owner, which Pocket-ID rate-limits and may email the user about,
+// so it is skipped once a reconcile of the current spec has converged them and this process has checked their tokens.
 func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, apiClient *pocketid.Client, instanceNamespace, instanceName string) error {
 	// Pocket-ID won't open a session for a disabled user, and keys are only managed in one.
 	// Re-enabling the user changes the spec, which checks the keys again.
@@ -548,17 +548,36 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 		return nil
 	}
 	missing := make(map[string]bool)
+	var tokens []string
 	for _, key := range user.Spec.APIKeys {
-		present, err := r.apiKeyTokenPresent(ctx, user, key.Name)
+		token, err := r.apiKeyToken(ctx, user, key.Name)
 		if err != nil {
 			return err
 		}
-		if !present {
+		if token == "" {
 			missing[key.Name] = true
 		}
+		// An expired token always fails the check, and a session wouldn't change that.
+		if expiresAt, _ := time.Parse(time.RFC3339, apiKeyStatus(user, key.Name).ExpiresAt); expiresAt.After(time.Now()) {
+			tokens = append(tokens, token)
+		}
 	}
-	if _, checked := r.apiKeysChecked.Load(user.UID); checked && len(missing) == 0 && apiKeysConverged(user) {
-		return nil
+	if len(missing) == 0 && apiKeysConverged(user) {
+		// A new process checks the tokens rather than starting a session, which emails the user.
+		if _, checked := r.apiKeysChecked.Load(user.UID); checked {
+			return nil
+		}
+		valid, err := true, error(nil)
+		for i := 0; valid && err == nil && i < len(tokens); i++ {
+			valid, err = apiClient.APIKeyValid(ctx, tokens[i])
+		}
+		if err != nil {
+			return fmt.Errorf("check API key token: %w", err)
+		}
+		if valid {
+			r.apiKeysChecked.Store(user.UID, struct{}{})
+			return nil
+		}
 	}
 	err := apiClient.WithUserSession(ctx, user.Status.UserID, loginTokenTTL, func(session *pid.Client) error {
 		current := make(map[string]pid.APIKeyDto)

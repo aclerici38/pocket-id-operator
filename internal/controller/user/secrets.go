@@ -91,20 +91,20 @@ func ensureUserInfoSecret(ctx context.Context, c client.Client, scheme *runtime.
 func apiKeySecretName(user, key string) string { return user + "-" + key + "-key" }
 
 // Confirm a missing token live before renewing: a stale cache miss must not invalidate a working token.
-func (r *Reconciler) apiKeyTokenPresent(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, name string) (bool, error) {
+func (r *Reconciler) apiKeyToken(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, name string) (string, error) {
 	key := client.ObjectKey{Namespace: user.Namespace, Name: apiKeySecretName(user.Name, name)}
 	secret := &corev1.Secret{}
 	err := r.Get(ctx, key, secret)
 	if client.IgnoreNotFound(err) != nil {
-		return false, err
+		return "", err
 	}
 	if err != nil || len(secret.Data[APIKeySecretKey]) == 0 {
 		if err := r.APIReader.Get(ctx, key, secret); err != nil {
-			return false, client.IgnoreNotFound(err)
+			return "", client.IgnoreNotFound(err)
 		}
 	}
 	if !metav1.IsControlledBy(secret, user) {
-		return false, fmt.Errorf("API key Secret %s belongs to another owner", key)
+		return "", fmt.Errorf("API key Secret %s belongs to another owner", key)
 	}
-	return len(secret.Data[APIKeySecretKey]) > 0, nil
+	return string(secret.Data[APIKeySecretKey]), nil
 }
