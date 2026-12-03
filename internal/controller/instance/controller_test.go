@@ -295,18 +295,27 @@ func TestBuildPodTemplate_ExtraVolumeMounts(t *testing.T) {
 	}
 }
 
-func TestBuildPodTemplate_StartupProbeDefault(t *testing.T) {
+func TestBuildPodTemplate_ProbeDefaults(t *testing.T) {
 	pt := (&Reconciler{}).buildPodTemplate(minimalInstance(), "")
 
-	probe := pt.Spec.Containers[0].StartupProbe
-	if probe == nil || probe.HTTPGet == nil {
-		t.Fatalf("expected default HTTP startup probe, got %+v", probe)
-	}
-	if probe.HTTPGet.Path != "/healthz" || probe.HTTPGet.Port.IntValue() != 1411 {
-		t.Errorf("startup probe target: got %s on %s", probe.HTTPGet.Path, probe.HTTPGet.Port.String())
-	}
-	if budget := probe.PeriodSeconds * probe.FailureThreshold; budget != 300 {
-		t.Errorf("startup probe budget: got %ds, want 300s", budget)
+	container := pt.Spec.Containers[0]
+	for name, tc := range map[string]struct {
+		probe *corev1.Probe
+		path  string
+	}{
+		"startup":   {container.StartupProbe, "/livez"},
+		"liveness":  {container.LivenessProbe, "/livez"},
+		"readiness": {container.ReadinessProbe, "/healthz"},
+	} {
+		if tc.probe == nil || tc.probe.HTTPGet == nil {
+			t.Fatalf("expected default HTTP %s probe, got %+v", name, tc.probe)
+		}
+		if tc.probe.HTTPGet.Path != tc.path || tc.probe.HTTPGet.Port.IntValue() != 1411 {
+			t.Errorf("%s probe target: got %s on %s, want %s on 1411", name, tc.probe.HTTPGet.Path, tc.probe.HTTPGet.Port.String(), tc.path)
+		}
+		if tc.probe.InitialDelaySeconds != 0 {
+			t.Errorf("%s probe initial delay: got %ds, want 0", name, tc.probe.InitialDelaySeconds)
+		}
 	}
 }
 

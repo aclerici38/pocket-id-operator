@@ -416,21 +416,19 @@ func (r *Reconciler) buildPodTemplate(instance *pocketidinternalv1alpha1.PocketI
 		probeScheme = corev1.URISchemeHTTPS
 	}
 
-	healthz := func(probe corev1.Probe) *corev1.Probe {
-		probe.HTTPGet = &corev1.HTTPGetAction{Path: "/healthz", Port: intstr.FromInt32(appPort), Scheme: probeScheme}
+	httpProbe := func(endpoint string, probe corev1.Probe) *corev1.Probe {
+		probe.HTTPGet = &corev1.HTTPGetAction{Path: endpoint, Port: intstr.FromInt32(appPort), Scheme: probeScheme}
 		return &probe
 	}
-	readinessProbe := cmp.Or(instance.Spec.ReadinessProbe, healthz(corev1.Probe{
-		InitialDelaySeconds: 10, PeriodSeconds: 10, TimeoutSeconds: 5, SuccessThreshold: 1, FailureThreshold: 3,
+	// /livez stays up during migrations and shutdown, so neither triggers a restart.
+	startupProbe := cmp.Or(instance.Spec.StartupProbe, httpProbe("/livez", corev1.Probe{
+		PeriodSeconds: 2, TimeoutSeconds: 2, SuccessThreshold: 1, FailureThreshold: 30,
 	}))
-	livenessProbe := cmp.Or(instance.Spec.LivenessProbe, healthz(corev1.Probe{
-		InitialDelaySeconds: 30, PeriodSeconds: 30, TimeoutSeconds: 10, SuccessThreshold: 1, FailureThreshold: 5,
+	livenessProbe := cmp.Or(instance.Spec.LivenessProbe, httpProbe("/livez", corev1.Probe{
+		PeriodSeconds: 10, TimeoutSeconds: 5, SuccessThreshold: 1, FailureThreshold: 6,
 	}))
-	// Liveness and readiness probes wait until this passes. Pocket-ID only starts
-	// serving once the database is ready, so a slow first-start database upgrade
-	// needs this headroom: 60 failures x 5s = 5 minutes.
-	startupProbe := cmp.Or(instance.Spec.StartupProbe, healthz(corev1.Probe{
-		PeriodSeconds: 5, TimeoutSeconds: 5, SuccessThreshold: 1, FailureThreshold: 60,
+	readinessProbe := cmp.Or(instance.Spec.ReadinessProbe, httpProbe("/healthz", corev1.Probe{
+		PeriodSeconds: 5, TimeoutSeconds: 3, SuccessThreshold: 1, FailureThreshold: 3,
 	}))
 
 	mountPath := instance.Spec.Persistence.Path
