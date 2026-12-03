@@ -10,12 +10,12 @@ import (
 
 const (
 	// MinimumSupportedPocketIDVersion is the oldest pocket-id version this operator can manage. Detecting anything older on an instance crashloops the operator to prevent unwanted changes via an incompatible api.
-	MinimumSupportedPocketIDVersion = "v2.14.0"
+	MinimumSupportedPocketIDVersion = "v3.0.0"
 
 	// FirstUnsupportedPocketIDVersion is the lowest pocket-id version that introduces
 	// breaking changes this operator cannot manage. Detecting this version or newer
 	// on an instance crashloops the operator to prevent unwanted changes via an incompatible api
-	FirstUnsupportedPocketIDVersion = "v3.0.0"
+	FirstUnsupportedPocketIDVersion = "v4.0.0"
 )
 
 // NormalizeVersion ensures a "v" prefix, as golang.org/x/mod/semver requires one.
@@ -27,9 +27,9 @@ func NormalizeVersion(version string) string {
 }
 
 // Both bounds compare at major.minor granularity so pre-releases of a cutoff minor
-// (v2.14.0-beta.1, and the rolling `next` builds that carry a pre-release suffix) land
+// (v3.0.0-beta.1, and the rolling `next` builds that carry a pre-release suffix) land
 // on the same side as the release itself: plain semver ordering sorts them below
-// v2.14.0 even though they already carry that release's API changes.
+// v3.0.0 even though they already carry that release's API changes.
 
 // IsUnsupportedVersion reports whether the given pocket-id version is at or above
 // FirstUnsupportedPocketIDVersion. Invalid/empty versions are treated as supported.
@@ -45,7 +45,8 @@ func IsUnsupportedVersion(version string) bool {
 // MinimumSupportedPocketIDVersion. Invalid/empty versions are treated as supported.
 func IsBelowMinimumVersion(version string) bool {
 	v := NormalizeVersion(version)
-	if !semver.IsValid(v) {
+	// Rolling next builds can report the previous release while serving the new API.
+	if !semver.IsValid(v) || semver.Prerelease(v) == "-next" {
 		return false
 	}
 	return semver.Compare(semver.MajorMinor(v), semver.MajorMinor(MinimumSupportedPocketIDVersion)) < 0
