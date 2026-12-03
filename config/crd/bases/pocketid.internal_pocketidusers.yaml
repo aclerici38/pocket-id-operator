@@ -493,10 +493,6 @@ spec:
                 description: EmailVerified reflects whether the user's email has been
                   verified in Pocket-ID.
                 type: boolean
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
-                type: string
               isAdmin:
                 description: IsAdmin reflects whether the user is an admin in Pocket-ID.
                 type: boolean

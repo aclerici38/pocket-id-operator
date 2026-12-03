@@ -237,10 +237,6 @@ spec:
               createdAt:
                 description: CreatedAt is the creation timestamp from Pocket-ID.
                 type: string
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
-                type: string
               name:
                 description: Name is the resolved name from Pocket-ID.
                 type: string
@@ -539,10 +535,6 @@ spec:
               createdAt:
                 description: CreatedAt is the creation timestamp from Pocket-ID.
                 type: string
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
-                type: string
               isDefault:
                 description: IsDefault reports whether the policy is the instance's
                   default.
@@ -757,10 +749,6 @@ spec:
                 x-kubernetes-list-type: map
               createdAt:
                 description: CreatedAt is the creation timestamp from Pocket-ID.
-                type: string
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
                 type: string
               name:
                 description: Name is the resolved name from Pocket-ID.
@@ -5480,10 +5468,6 @@ spec:
                 description: DarkLogoURL is the dark logo URL the operator last successfully
                   applied to Pocket-ID.
                 type: string
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
-                type: string
               lastRotatedAt:
                 description: 'LastRotatedAt is the time the operator last generated
                   a client secret. It is informational: rotation is scheduled from
@@ -5818,10 +5802,6 @@ spec:
                 type: string
               groupID:
                 description: GroupID is the ID assigned by Pocket-ID.
-                type: string
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
                 type: string
               ldapID:
                 description: LdapID is the LDAP identifier if the group is synced
@@ -6334,10 +6314,6 @@ spec:
                 description: EmailVerified reflects whether the user's email has been
                   verified in Pocket-ID.
                 type: boolean
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
-                type: string
               isAdmin:
                 description: IsAdmin reflects whether the user is an admin in Pocket-ID.
                 type: boolean

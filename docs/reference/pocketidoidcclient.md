@@ -262,7 +262,6 @@ PocketIDOIDCClientStatus defines the observed state of PocketIDOIDCClient.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `instanceUID` | string |  |  | InstanceUID identifies the PocketIDInstance that owns the remote identity. |
 | `clientID` | string |  |  | ClientID is the ID assigned by Pocket-ID. |
 | `name` | string |  |  | Name is the resolved name from Pocket-ID. |
 | `clientType` | string |  |  | ClientType is how the client was registered in Pocket-ID: "standard" or "cimd".<br />For a "cimd" client the operator manages only the fields Pocket-ID persists on an admin update; the rest are owned by its OAuth Client ID Metadata Document. |

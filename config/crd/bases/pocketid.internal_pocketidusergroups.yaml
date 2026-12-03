@@ -295,10 +295,6 @@ spec:
               groupID:
                 description: GroupID is the ID assigned by Pocket-ID.
                 type: string
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
-                type: string
               ldapID:
                 description: LdapID is the LDAP identifier if the group is synced
                   from LDAP.

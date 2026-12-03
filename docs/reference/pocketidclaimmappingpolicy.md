@@ -43,7 +43,6 @@ PocketIDClaimMappingPolicyStatus defines the observed state of PocketIDClaimMapp
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `instanceUID` | string |  |  | InstanceUID identifies the PocketIDInstance that owns the remote identity. |
 | `policyID` | string |  |  | PolicyID is the ID assigned by Pocket-ID. |
 | `name` | string |  |  | Name is the resolved name from Pocket-ID. |
 | `isDefault` | boolean |  |  | IsDefault reports whether the policy is the instance's default. |

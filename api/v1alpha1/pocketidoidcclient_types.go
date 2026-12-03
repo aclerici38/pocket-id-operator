@@ -500,10 +500,6 @@ type ClientSecretRotation struct {
 
 // PocketIDOIDCClientStatus defines the observed state of PocketIDOIDCClient.
 type PocketIDOIDCClientStatus struct {
-	// InstanceUID identifies the PocketIDInstance that owns the remote identity.
-	// +optional
-	InstanceUID string `json:"instanceUID,omitempty"`
-
 	// ClientID is the ID assigned by Pocket-ID.
 	// +optional
 	ClientID string `json:"clientID,omitempty"`

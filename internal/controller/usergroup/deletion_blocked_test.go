@@ -17,79 +17,67 @@ import (
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 )
 
-func TestReconcileDelete_ReferencedGroupReadiness(t *testing.T) {
-	for _, tc := range []struct {
-		name, boundUID string
-		status         metav1.ConditionStatus
-		reason         string
-	}{
-		{"legacy unbound group", "", metav1.ConditionTrue, "DeletionBlocked"},
-		{"matching instance", "selected", metav1.ConditionTrue, "DeletionBlocked"},
-		{"replaced instance", "original", metav1.ConditionFalse, "InstanceBindingMismatch"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			scheme := runtime.NewScheme()
-			_ = pocketidinternalv1alpha1.AddToScheme(scheme)
+// A group whose deletion is blocked still exists in Pocket-ID, so it must report
+// Ready. Regression: the blocked branch used to return without touching status,
+// freezing a stale Ready=False and breaking every OIDC client that referenced it.
+func TestReconcileDelete_BlockedGroupBecomesReady(t *testing.T) {
+	scheme := runtime.NewScheme()
+	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
 
-			now := metav1.NewTime(time.Now())
-			group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:              "blocked-group",
-					Namespace:         "default",
-					Finalizers:        []string{UserGroupFinalizer},
-					DeletionTimestamp: &now,
-				},
-				Status: pocketidinternalv1alpha1.PocketIDUserGroupStatus{
-					GroupID:     "group-id",
-					InstanceUID: tc.boundUID,
-					Conditions: []metav1.Condition{{
-						Type:               "Ready",
-						Status:             metav1.ConditionFalse,
-						Reason:             "InstanceNotReady",
-						LastTransitionTime: now,
-					}},
-				},
-			}
-			oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-				ObjectMeta: metav1.ObjectMeta{Name: "client", Namespace: "default"},
-				Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-					AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-						{Name: group.Name, Namespace: group.Namespace},
-					},
-				},
-			}
+	now := metav1.NewTime(time.Now())
+	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "blocked-group",
+			Namespace:         "default",
+			Finalizers:        []string{UserGroupFinalizer},
+			DeletionTimestamp: &now,
+		},
+		Status: pocketidinternalv1alpha1.PocketIDUserGroupStatus{
+			GroupID: "group-id",
+			Conditions: []metav1.Condition{{
+				Type:               "Ready",
+				Status:             metav1.ConditionFalse,
+				Reason:             "InstanceNotReady",
+				LastTransitionTime: now,
+			}},
+		},
+	}
+	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
+		ObjectMeta: metav1.ObjectMeta{Name: "client", Namespace: "default"},
+		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
+			AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
+				{Name: group.Name, Namespace: group.Namespace},
+			},
+		},
+	}
 
-			c := commontest.NewClientBuilder(scheme).
-				WithObjects(group, oidcClient, &pocketidinternalv1alpha1.PocketIDInstance{
-					ObjectMeta: metav1.ObjectMeta{Name: "instance", Namespace: "default", UID: "selected"},
-				}).
-				WithStatusSubresource(group).
-				Build()
+	c := commontest.NewClientBuilder(scheme).
+		WithObjects(group, oidcClient).
+		WithStatusSubresource(group).
+		Build()
 
-			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: c, APIReader: c}}
-			result, err := r.ReconcileDelete(context.Background(), group)
-			if err != nil {
-				t.Fatalf("ReconcileDelete returned error: %v", err)
-			}
-			if result.RequeueAfter <= 0 {
-				t.Fatalf("expected requeue while blocked, got %s", result.RequeueAfter)
-			}
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: c, APIReader: c}}
+	result, err := r.ReconcileDelete(context.Background(), group)
+	if err != nil {
+		t.Fatalf("ReconcileDelete returned error: %v", err)
+	}
+	if result.RequeueAfter <= 0 {
+		t.Fatalf("expected requeue while blocked, got %s", result.RequeueAfter)
+	}
 
-			updated := &pocketidinternalv1alpha1.PocketIDUserGroup{}
-			if err := c.Get(context.Background(), types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updated); err != nil {
-				t.Fatalf("failed to get updated group: %v", err)
-			}
-			ready := meta.FindStatusCondition(updated.Status.Conditions, "Ready")
-			if ready == nil || ready.Status != tc.status || ready.Reason != tc.reason {
-				t.Fatalf("expected Ready=%s (%s), got %+v", tc.status, tc.reason, ready)
-			}
-			if updated.Status.InstanceUID != tc.boundUID {
-				t.Fatalf("binding changed to %q", updated.Status.InstanceUID)
-			}
-			if !slices.Contains(updated.Finalizers, UserGroupFinalizer) {
-				t.Fatalf("expected finalizer to remain while blocked, got %v", updated.Finalizers)
-			}
-		})
+	updated := &pocketidinternalv1alpha1.PocketIDUserGroup{}
+	if err := c.Get(context.Background(), types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updated); err != nil {
+		t.Fatalf("failed to get updated group: %v", err)
+	}
+	ready := meta.FindStatusCondition(updated.Status.Conditions, "Ready")
+	if ready == nil || ready.Status != metav1.ConditionTrue {
+		t.Fatalf("expected Ready=True while deletion is blocked, got %+v", ready)
+	}
+	if ready.Reason != "DeletionBlocked" {
+		t.Fatalf("expected reason DeletionBlocked, got %q", ready.Reason)
+	}
+	if !slices.Contains(updated.Finalizers, UserGroupFinalizer) {
+		t.Fatalf("expected finalizer to remain while blocked, got %v", updated.Finalizers)
 	}
 }
 

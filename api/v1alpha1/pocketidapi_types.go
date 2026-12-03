@@ -96,10 +96,6 @@ type ObservedAPIPermission struct {
 
 // PocketIDAPIStatus defines the observed state of PocketIDAPI.
 type PocketIDAPIStatus struct {
-	// InstanceUID identifies the PocketIDInstance that owns the remote identity.
-	// +optional
-	InstanceUID string `json:"instanceUID,omitempty"`
-
 	// APIID is the ID assigned by Pocket-ID.
 	// +optional
 	APIID string `json:"apiID,omitempty"`
