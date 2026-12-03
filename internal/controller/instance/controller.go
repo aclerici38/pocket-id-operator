@@ -1179,8 +1179,9 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 	secret, err := common.GetStaticAPIKeySecret(ctx, r.Client, r.APIReader, instance)
 	if err == nil {
 		hasToken := len(secret.Data["token"]) > 0
-		// A Secret the instance doesn't control is the user's: use its token, never adopt it.
-		if hasToken && (common.IsManagedByOperator(secret) || !metav1.IsControlledBy(secret, instance)) {
+		// A Secret the instance doesn't control is the user's: fill in its token, never adopt it.
+		controlled := metav1.IsControlledBy(secret, instance)
+		if hasToken && (common.IsManagedByOperator(secret) || !controlled) {
 			return string(secret.Data["token"]), nil
 		}
 		if !hasToken {
@@ -1193,9 +1194,8 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 			}
 			secret.Data["token"] = []byte(token)
 		}
-		secret.Labels = common.ManagedByLabels(secret.Labels)
-		if err := controllerutil.SetControllerReference(instance, secret, r.Scheme); err != nil {
-			return "", fmt.Errorf("failed to set controller reference: %w", err)
+		if controlled {
+			secret.Labels = common.ManagedByLabels(secret.Labels)
 		}
 		if err := r.Update(ctx, secret); err != nil {
 			return "", fmt.Errorf("failed to update static API key secret: %w", err)

@@ -14,7 +14,8 @@ import (
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 )
 
-// Only a Secret the instance controls gets its managed-by label back; a user's is left alone.
+// Only a Secret the instance controls gets its managed-by label back; a user's is never adopted,
+// even when the operator fills in its missing token.
 func TestEnsureStaticAPIKeySecret_UnlabelledSecret(t *testing.T) {
 	instance := &pocketidinternalv1alpha1.PocketIDInstance{
 		ObjectMeta: metav1.ObjectMeta{Name: "inst", Namespace: "default", UID: "inst-uid"},
@@ -27,18 +28,20 @@ func TestEnsureStaticAPIKeySecret_UnlabelledSecret(t *testing.T) {
 
 	for name, tc := range map[string]struct {
 		owners      []metav1.OwnerReference
+		token       string
 		wantLabeled bool
 	}{
-		"user-provided":               {},
-		"controlled by another owner": {owners: ownedBy("Other", "owner", "other-uid")},
-		"controlled by the instance":  {owners: ownedBy("PocketIDInstance", instance.Name, instance.UID), wantLabeled: true},
+		"user-provided":                 {token: "user-token"},
+		"user-provided without a token": {},
+		"controlled by another owner":   {token: "user-token", owners: ownedBy("Other", "owner", "other-uid")},
+		"controlled by the instance":    {token: "user-token", owners: ownedBy("PocketIDInstance", instance.Name, instance.UID), wantLabeled: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			secret := &corev1.Secret{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: common.StaticAPIKeySecretName(instance.Name), Namespace: instance.Namespace, OwnerReferences: tc.owners,
 				},
-				Data: map[string][]byte{"token": []byte("user-token")},
+				Data: map[string][]byte{"token": []byte(tc.token)},
 			}
 			r := volumeTestReconciler(t, secret)
 
@@ -46,8 +49,8 @@ func TestEnsureStaticAPIKeySecret_UnlabelledSecret(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ensureStaticAPIKeySecret: %v", err)
 			}
-			if token != "user-token" {
-				t.Errorf("token: got %q, want %q", token, "user-token")
+			if token == "" || tc.token != "" && token != tc.token {
+				t.Errorf("token: got %q, want %q or a generated one", token, tc.token)
 			}
 			got := &corev1.Secret{}
 			if err := r.Get(context.Background(), client.ObjectKeyFromObject(secret), got); err != nil {
