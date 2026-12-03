@@ -22,7 +22,7 @@ func TestResolveStringValue_DirectValue(t *testing.T) {
 		Value: "direct-value",
 	}
 
-	result, err := ResolveStringValue(ctx, client, nil, "default", sv, "", "")
+	result, err := ResolveStringValue(ctx, client, "default", sv, "", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestResolveStringValue_ExplicitSecretRef(t *testing.T) {
 		},
 	}
 
-	result, err := ResolveStringValue(ctx, client, nil, "default", sv, "", "")
+	result, err := ResolveStringValue(ctx, client, "default", sv, "", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestResolveStringValue_ExplicitSecretRef_MissingKey_ShouldError(t *testing.
 		},
 	}
 
-	_, err := ResolveStringValue(ctx, client, nil, "default", sv, "", "")
+	_, err := ResolveStringValue(ctx, client, "default", sv, "", "")
 	if err == nil {
 		t.Fatal("expected error for missing key in explicit secret reference, got nil")
 	}
@@ -115,7 +115,7 @@ func TestResolveStringValue_FallbackSecret(t *testing.T) {
 
 	sv := pocketidv1alpha1.StringValue{}
 
-	result, err := ResolveStringValue(ctx, client, nil, "default", sv, "fallback-secret", "firstName")
+	result, err := ResolveStringValue(ctx, client, "default", sv, "fallback-secret", "firstName")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestResolveStringValue_FallbackSecret_MissingKey_ReturnsEmpty(t *testing.T)
 
 	sv := pocketidv1alpha1.StringValue{}
 
-	result, err := ResolveStringValue(ctx, client, nil, "default", sv, "fallback-secret", "email")
+	result, err := ResolveStringValue(ctx, client, "default", sv, "fallback-secret", "email")
 	if err != nil {
 		t.Fatalf("unexpected error for missing key in fallback secret: %v", err)
 	}
@@ -174,7 +174,7 @@ func TestResolveStringValue_DirectValueOverridesFallback(t *testing.T) {
 		Value: "DirectValue",
 	}
 
-	result, err := ResolveStringValue(ctx, client, nil, "default", sv, "fallback-secret", "firstName")
+	result, err := ResolveStringValue(ctx, client, "default", sv, "fallback-secret", "firstName")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestResolveStringValue_NoValueReturnsEmpty(t *testing.T) {
 
 	sv := pocketidv1alpha1.StringValue{}
 
-	result, err := ResolveStringValue(ctx, client, nil, "default", sv, "", "")
+	result, err := ResolveStringValue(ctx, client, "default", sv, "", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

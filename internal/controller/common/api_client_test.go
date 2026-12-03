@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -81,16 +83,6 @@ func TestGetExternalAPIKey_CustomKeyName(t *testing.T) {
 	}
 	if key != "value-under-custom-key" {
 		t.Errorf("api key: got %q, want %q", key, "value-under-custom-key")
-	}
-}
-
-func TestGetExternalAPIKey_NilReader(t *testing.T) {
-	ctx := context.Background()
-	inst := externalInstance("admin-token", "token")
-
-	_, err := getExternalSecret(ctx, nil, inst, *inst.Spec.External.APIKeySecretRef)
-	if !errors.Is(err, ErrAPIClientNotReady) {
-		t.Fatalf("expected ErrAPIClientNotReady, got %v", err)
 	}
 }
 
@@ -204,7 +196,7 @@ func TestResolveAPIClientCredentials_Deployed(t *testing.T) {
 	secret := apiKeySecret("pocket-id", StaticAPIKeySecretName("deployed"), "token", "static-key")
 	reader := fakeReader(t, secret)
 
-	url, key, err := resolveAPIClientCredentials(ctx, nil, reader, inst)
+	url, key, err := resolveAPIClientCredentials(ctx, reader, reader, inst)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -223,7 +215,7 @@ func TestResolveAPIClientCredentials_DeployedMissingStaticSecret(t *testing.T) {
 	inst.Namespace = "pocket-id"
 	reader := fakeReader(t) // no static api key secret
 
-	_, _, err := resolveAPIClientCredentials(ctx, nil, reader, inst)
+	_, _, err := resolveAPIClientCredentials(ctx, reader, reader, inst)
 	if !errors.Is(err, ErrAPIClientNotReady) {
 		t.Fatalf("expected ErrAPIClientNotReady, got %v", err)
 	}
@@ -257,7 +249,7 @@ func TestGetAPIClient_ExternalPropagatesError(t *testing.T) {
 	}
 }
 
-// --- InternalServiceURL / internalTLSConfig ---
+// --- InternalServiceURL ---
 
 // tlsInstance is a managed instance that terminates TLS itself.
 func tlsInstance(secretName string) *pocketidinternalv1alpha1.PocketIDInstance {
@@ -284,38 +276,23 @@ func TestInternalServiceURL_SchemeFollowsTLS(t *testing.T) {
 	}
 }
 
-func TestInternalTLSConfig_NilWithoutTLS(t *testing.T) {
-	if cfg := internalTLSConfig(&pocketidinternalv1alpha1.PocketIDInstance{}); cfg != nil {
-		t.Errorf("expected nil config without spec.tls, got %+v", cfg)
-	}
-}
-
-func TestInternalTLSConfig_NilForExternal(t *testing.T) {
-	// An adopted instance is dialed at its own public URL, where the certificate does
-	// match the name being dialed, so the default verifying transport applies.
+// An adopted instance is dialed at its own public URL, where the certificate does match the
+// name being dialed, so spec.tls must not turn off verification.
+func TestGetAPIClient_ExternalVerifiesTLS(t *testing.T) {
+	ctx := context.Background()
+	ts := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(ts.Close)
 	inst := externalInstance("admin-token", "token")
-	inst.Spec.TLS = &pocketidinternalv1alpha1.TLSConfig{
-		SecretRef: corev1.LocalObjectReference{Name: "tls"},
-	}
+	inst.Spec.External.URL = ts.URL
+	inst.Spec.TLS = &pocketidinternalv1alpha1.TLSConfig{SecretRef: corev1.LocalObjectReference{Name: "tls"}}
 
-	if cfg := internalTLSConfig(inst); cfg != nil {
-		t.Errorf("expected nil config for external instances, got %+v", cfg)
+	apiClient, err := GetAPIClient(ctx, nil, fakeReader(t, apiKeySecret("pocket-id", "admin-token", "token", "ext-key")), inst)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
 	}
-}
-
-func TestInternalTLSConfig_SkipsVerificationForManagedInstance(t *testing.T) {
-	// The certificate is issued for the instance's own hostname, not the Service DNS
-	// name the operator dials, so the in-cluster hop cannot verify the peer.
-	cfg := internalTLSConfig(tlsInstance("pocket-id-tls"))
-
-	if cfg == nil {
-		t.Fatal("expected a TLS config for a managed instance with spec.tls")
-	}
-	if !cfg.InsecureSkipVerify {
-		t.Error("expected peer verification to be skipped on the in-cluster hop")
-	}
-	if cfg.MinVersion < tls.VersionTLS12 {
-		t.Errorf("minVersion: got %d, want at least TLS 1.2", cfg.MinVersion)
+	_, err = apiClient.GetCurrentDeployedVersionOfPocketID(ctx)
+	if certErr := new(tls.CertificateVerificationError); !errors.As(err, &certErr) {
+		t.Fatalf("expected certificate verification to fail, got %v", err)
 	}
 }
 
