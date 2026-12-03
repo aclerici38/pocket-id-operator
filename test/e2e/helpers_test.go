@@ -958,7 +958,7 @@ func waitForCondition(resource, name, namespace, conditionType, status string) {
 	}).Should(Succeed())
 }
 
-func waitForConditionReason(resource, name, namespace, conditionType, reason string) { //nolint:unparam // namespace kept for parity with getObject and waitForCondition
+func waitForConditionReason(resource, name, namespace, conditionType, reason string) {
 	GinkgoHelper()
 	Eventually(func(g Gomega) {
 		obj, err := getObject(resource, name, namespace)
