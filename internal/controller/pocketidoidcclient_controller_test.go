@@ -28,6 +28,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -1052,6 +1053,66 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 			updated := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: enabledName, Namespace: namespace}, updated)).To(Succeed())
 			Expect(updated.Status.PKCESupported).To(BeNil())
+		})
+	})
+
+	Context("Metadata writes", func() {
+		// Unstructured, since the typed client would store the durations as 24h0m0s itself.
+		It("should leave the spec as written", func() {
+			const mark = "test.pocketid.internal/mark"
+			raw := &unstructured.Unstructured{Object: map[string]any{
+				"metadata": map[string]any{
+					"name": "test-oidc-metadata-writes", "namespace": namespace,
+					"annotations": map[string]any{mark: "true"}, "finalizers": []any{mark},
+				},
+				"spec": map[string]any{
+					"clientSecretOverlap":  "24h",
+					"clientSecretRotation": map[string]any{"enabled": true, "interval": "168h"},
+				},
+			}}
+			raw.SetGroupVersionKind(pocketidinternalv1alpha1.GroupVersion.WithKind("PocketIDOIDCClient"))
+			Expect(k8sClient.Create(ctx, raw)).To(Succeed())
+			key := client.ObjectKeyFromObject(raw)
+			oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
+			removeMark := func() error {
+				return retry.RetryOnConflict(retry.DefaultRetry, func() error {
+					if err := k8sClient.Get(ctx, key, oidcClient); err != nil {
+						return err
+					}
+					return common.RemoveFinalizers(ctx, k8sClient, oidcClient, mark)
+				})
+			}
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, raw); _ = client.IgnoreNotFound(removeMark()) })
+			expectSpecAsWritten := func() {
+				Expect(k8sClient.Get(ctx, key, raw)).To(Succeed())
+				Expect(raw.Object["spec"]).To(HaveKeyWithValue("clientSecretOverlap", "24h"))
+				Expect(raw.Object["spec"]).To(HaveKeyWithValue("clientSecretRotation", HaveKeyWithValue("interval", "168h")))
+			}
+
+			// The reconciler adds its finalizer, then the annotation is consumed.
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, raw)).To(Succeed())
+				g.Expect(raw.GetFinalizers()).To(HaveLen(2))
+			}, timeout, interval).Should(Succeed())
+			Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
+				if err := k8sClient.Get(ctx, key, oidcClient); err != nil {
+					return err
+				}
+				_, err := helpers.CheckAndRemoveAnnotation(ctx, k8sClient, oidcClient, mark, "true")
+				return err
+			})).To(Succeed())
+			expectSpecAsWritten()
+			Expect(raw.GetAnnotations()).NotTo(HaveKey(mark))
+			Expect(raw.GetGeneration()).To(BeEquivalentTo(1))
+
+			// On deletion the reconciler drops its finalizer; the mark holds the object for inspection.
+			Expect(k8sClient.Delete(ctx, raw)).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, raw)).To(Succeed())
+				g.Expect(raw.GetFinalizers()).To(Equal([]string{mark}))
+			}, timeout, interval).Should(Succeed())
+			expectSpecAsWritten()
+			Expect(removeMark()).To(Succeed())
 		})
 	})
 
