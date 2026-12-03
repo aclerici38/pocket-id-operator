@@ -928,7 +928,7 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 			}
 			return r.clearSCIMProviderID(ctx, oidcClient)
 		}
-		// Clean up stale providers only on first reconcile.
+		// Remove an untracked provider, such as one on an adopted client, until the client is Ready.
 		if !meta.IsStatusConditionTrue(oidcClient.Status.Conditions, "Ready") {
 			existing, err := getSCIMProvider(ctx, apiClient, oidcClient.Status.ClientID)
 			if err != nil {

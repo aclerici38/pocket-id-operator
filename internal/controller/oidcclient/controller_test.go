@@ -2845,7 +2845,7 @@ func TestReconcileSCIM_NoSpec_NoTrackedID_NoExisting(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(api.getProviderCallIDs) == 0 {
-		t.Error("expected GetOIDCClientSCIMServiceProvider to be called on first reconcile (not-ready path)")
+		t.Error("expected GetOIDCClientSCIMServiceProvider to be called while the client is not Ready")
 	}
 	if len(api.deleted) > 0 {
 		t.Errorf("expected no deletions, got %v", api.deleted)
@@ -2854,7 +2854,7 @@ func TestReconcileSCIM_NoSpec_NoTrackedID_NoExisting(t *testing.T) {
 
 func TestReconcileSCIM_NoSpec_NoTrackedID_SkipsCheckWhenReady(t *testing.T) {
 	// spec.scim == nil, status.scimProviderID == "", client already Ready:
-	// should NOT call GetOIDCClientSCIMServiceProvider — state is already known clean.
+	// should NOT call GetOIDCClientSCIMServiceProvider — the check only runs while not Ready.
 	ctx := context.Background()
 	oidcClient := oidcClientWithSCIM(nil, "")
 	oidcClient.Status.Conditions = []metav1.Condition{
