@@ -887,34 +887,51 @@ func TestReconcileSecret_KeepsWorkingCredentialAfterAnUnstoredMint(t *testing.T)
 	}
 }
 
-// A mint whose Secret write is rejected is discarded, so a write that keeps failing cannot walk the
-// client into Pocket-ID's cap, where making room would retire the credential in use.
-func TestReconcileSecret_DiscardsAMintTheSecretWriteRejected(t *testing.T) {
-	ctx := context.Background()
-	oidcClient := retentionClient(nil)
-	oidcClient.Annotations = map[string]string{regenerateClientSecretAnnotation: "true"}
-	instance := retentionInstance()
-	fc := retentionFakeClient(t, oidcClient, instance, credentialsSecret())
-	rejecting := interceptor.NewClient(fc, interceptor.Funcs{
-		Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
-			if _, ok := obj.(*corev1.Secret); ok {
-				return apierrors.NewForbidden(corev1.Resource("secrets"), obj.GetName(), errors.New("denied"))
+// A mint the failed Secret write didn't store is discarded, so a write that keeps failing cannot
+// walk the client into Pocket-ID's cap, where making room would retire the credential in use. A
+// write that landed despite its error keeps the mint.
+func TestReconcileSecret_DiscardsAMintTheSecretWriteDidNotStore(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		landed      bool
+		wantDeleted []string
+	}{
+		{name: "not stored", wantDeleted: []string{"created-zzzz-secret-replacement"}},
+		{name: "stored", landed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			oidcClient := retentionClient(nil)
+			oidcClient.Annotations = map[string]string{regenerateClientSecretAnnotation: "true"}
+			instance := retentionInstance()
+			fc := retentionFakeClient(t, oidcClient, instance, credentialsSecret())
+			failing := interceptor.NewClient(fc, interceptor.Funcs{
+				Update: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+					if _, ok := obj.(*corev1.Secret); !ok {
+						return c.Update(ctx, obj, opts...)
+					}
+					if tc.landed {
+						if err := c.Update(ctx, obj, opts...); err != nil {
+							return err
+						}
+					}
+					return apierrors.NewInternalError(errors.New("webhook unavailable"))
+				},
+			})
+			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: failing, APIReader: failing}}
+
+			prefix := pocketid.SecretPrefix(storedSecretValue)
+			var deleted []string
+			apiClient := mintSequenceClient(t, "in-use", prefix, []string{"zzzz-secret-replacement"}, &deleted)
+
+			observed := []pid.OIDCClientSecretDto{secretWithPrefix("in-use", prefix, time.Hour)}
+			if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err == nil {
+				t.Fatal("expected the failed Secret write to fail the reconcile")
 			}
-			return c.Update(ctx, obj, opts...)
-		},
-	})
-	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: rejecting, APIReader: rejecting}}
-
-	prefix := pocketid.SecretPrefix(storedSecretValue)
-	var deleted []string
-	apiClient := mintSequenceClient(t, "in-use", prefix, []string{"zzzz-secret-replacement"}, &deleted)
-
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("in-use", prefix, time.Hour)}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err == nil {
-		t.Fatal("expected the rejected Secret write to fail the reconcile")
-	}
-	if !slices.Equal(deleted, []string{"created-zzzz-secret-replacement"}) {
-		t.Fatalf("expected only the unstored mint to be discarded, got %v", deleted)
+			if !slices.Equal(deleted, tc.wantDeleted) {
+				t.Fatalf("deleted = %v, want %v", deleted, tc.wantDeleted)
+			}
+		})
 	}
 }
 
