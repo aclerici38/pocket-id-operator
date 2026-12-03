@@ -257,13 +257,15 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	ready := metav1.ConditionFalse
 	reason := "Unreachable"
 	var message string
+	apiCtx, cancel := context.WithTimeout(ctx, apiTimeout)
+	defer cancel()
 
 	apiClient, err := r.apiClientFor(ctx, instance)
 	if err != nil {
 		reason = "APIClientError"
 		message = err.Error()
 		log.Error(err, "external instance API client unavailable")
-	} else if version, vErr := pid.Decode[pid.CurrentVersionDto](apiClient.GetCurrentDeployedVersionOfPocketID(ctx)); vErr != nil {
+	} else if version, vErr := pid.Decode[pid.CurrentVersionDto](apiClient.GetCurrentDeployedVersionOfPocketID(apiCtx)); vErr != nil {
 		message = fmt.Sprintf("ping external Pocket-ID: %v", vErr)
 		log.Error(vErr, "could not reach external Pocket-ID")
 	} else {
@@ -296,7 +298,7 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	if ready != metav1.ConditionTrue {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
-	return r.finishBuiltInAPI(ctx, instance, r.reconcileBuiltInAPI(ctx, instance))
+	return r.finishBuiltInAPI(ctx, instance, r.reconcileBuiltInAPI(apiCtx, instance))
 }
 
 // reconcileWorkload applies the Deployment or StatefulSet, and reports whether it's stopping every pod first.
