@@ -435,17 +435,11 @@ func TestBuildEnvVars_SMTPMinimal(t *testing.T) {
 func TestBuildEnvVars_EmailNotifications(t *testing.T) {
 	inst := minimalInstance()
 	inst.Spec.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{
-		LoginNotificationMode:          "ipAndUserAgent",
-		OneTimeAccessAsAdmin:           new(true),
-		APIKeyExpiration:               new(true),
 		OneTimeAccessAsUnauthenticated: new(true),
 		VerificationMode:               "required",
 	}
 
 	env := buildEnvVars(inst)
-	requireEnv(t, env, "EMAIL_LOGIN_NOTIFICATION_MODE", "ipAndUserAgent")
-	requireEnv(t, env, "EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED", "true")
-	requireEnv(t, env, "EMAIL_API_KEY_EXPIRATION_ENABLED", "true")
 	requireEnv(t, env, "EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED", "true")
 	requireEnv(t, env, "EMAIL_VERIFICATION", "required")
 }
@@ -455,8 +449,6 @@ func TestBuildEnvVars_EmailNotificationsAllFalse(t *testing.T) {
 	inst.Spec.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{}
 
 	env := buildEnvVars(inst)
-	requireEnvAbsent(t, env, "EMAIL_LOGIN_NOTIFICATION_MODE")
-	requireEnvAbsent(t, env, "EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED")
 	requireEnvAbsent(t, env, "EMAIL_VERIFICATION")
 }
 
@@ -832,12 +824,6 @@ func TestBuildEnvVars_OptionalBools(t *testing.T) {
 		}},
 		{"SMTP_SKIP_CERT_VERIFY", func(s *spec, v *bool) {
 			s.SMTP = &pocketidinternalv1alpha1.SMTPConfig{SkipCertVerify: v}
-		}},
-		{"EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED", func(s *spec, v *bool) {
-			s.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{OneTimeAccessAsAdmin: v}
-		}},
-		{"EMAIL_API_KEY_EXPIRATION_ENABLED", func(s *spec, v *bool) {
-			s.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{APIKeyExpiration: v}
 		}},
 		{"EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED", func(s *spec, v *bool) {
 			s.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{OneTimeAccessAsUnauthenticated: v}

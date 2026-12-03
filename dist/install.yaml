@@ -1233,26 +1233,6 @@ spec:
               emailNotifications:
                 description: Email notification settings. Requires smtp.
                 properties:
-                  apiKeyExpiration:
-                    description: |-
-                      API key expiration notifications.
-                      Sets EMAIL_API_KEY_EXPIRATION_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
-                    type: boolean
-                  loginNotificationMode:
-                    description: |-
-                      When users receive a sign-in notification email.
-                      Sets EMAIL_LOGIN_NOTIFICATION_MODE. See https://pocket-id.org/docs/configuration/environment-variables.
-                    enum:
-                    - disabled
-                    - always
-                    - ipAndUserAgent
-                    - browserRecognition
-                    type: string
-                  oneTimeAccessAsAdmin:
-                    description: |-
-                      Admin-sent login codes.
-                      Sets EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
-                    type: boolean
                   oneTimeAccessAsUnauthenticated:
                     description: |-
                       Email login codes for unauthenticated users.

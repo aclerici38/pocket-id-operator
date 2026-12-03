@@ -37,9 +37,6 @@ spec:
           key: password
     tls: "starttls"
   emailNotifications:
-    loginNotificationMode: "browserRecognition"
-    oneTimeAccessAsAdmin: true
-    apiKeyExpiration: true
     verificationMode: "optional"
   ui:
     appName: "My SSO"
