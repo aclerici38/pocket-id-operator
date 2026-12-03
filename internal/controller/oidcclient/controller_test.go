@@ -613,6 +613,7 @@ func TestReconcileSecret_DeleteWhenDisabled(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "test-disabled-secret",
 			Namespace: testNamespace,
+			UID:       "client-uid",
 		},
 		Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
 			Secret: &pocketidinternalv1alpha1.OIDCClientSecretSpec{
