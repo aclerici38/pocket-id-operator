@@ -100,9 +100,15 @@ jobs:
         with:
           context: .
           platforms: linux/amd64
-          outputs: type=image,name=${{ inputs.image_repo }},compression=gzip,compression-level=9,push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ inputs.image_repo }},compression=zstd,compression-level=22,oci-mediatypes=true,force-compression=true,push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=build-amd64
           cache-to: type=gha,mode=max,scope=build-amd64
+
+      - name: Smoke test registry image
+        if: inputs.push
+        env:
+          IMAGE: ${{ inputs.image_repo }}@${{ steps.build.outputs.digest }}
+        run: docker run --pull=always --rm "${IMAGE}" --help
 
       - name: Build local image for e2e
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -157,9 +163,15 @@ jobs:
         with:
           context: .
           platforms: linux/arm64
-          outputs: type=image,name=${{ inputs.image_repo }},compression=gzip,compression-level=9,push-by-digest=true,name-canonical=true,push=${{ inputs.push }}
+          outputs: type=image,name=${{ inputs.image_repo }},compression=zstd,compression-level=22,oci-mediatypes=true,force-compression=true,push-by-digest=true,name-canonical=true,push=${{ inputs.push }}
           cache-from: type=gha,scope=build-arm64
           cache-to: type=gha,mode=max,scope=build-arm64
+
+      - name: Smoke test registry image
+        if: inputs.push
+        env:
+          IMAGE: ${{ inputs.image_repo }}@${{ steps.build.outputs.digest }}
+        run: docker run --pull=always --rm "${IMAGE}" --help
 
   manifest:
     name: Create multi-arch manifest
