@@ -32,6 +32,7 @@ APIPermission defines a single scoped permission offered by an API.
 | `key` | string | yes |  | Key is the permission identifier requested as a token scope, e.g. "read:orders".<br />It must be a valid RFC 6749 scope token: printable ASCII with no space, double quote, or backslash. Reserved OIDC scope/claim names are rejected.<br />_MaxLength: 128_<br />_MinLength: 1_<br />_Pattern: `^[\x21\x23-\x5B\x5D-\x7E]+$`_ |
 | `name` | string | yes |  | Name is a human-friendly label for the permission.<br />_MaxLength: 50_<br />_MinLength: 1_ |
 | `description` | string |  |  | Description optionally explains what the permission grants.<br />_MaxLength: 200_ |
+| `icon` | string |  |  | Icon is the name of the icon shown next to the permission on the consent screen.<br />_MaxLength: 64_ |
 | `cimdAccess` | boolean |  |  | CIMDAccess lets clients registered through a Client ID Metadata Document request this permission. |
 
 ## `PocketIDAPI.status`

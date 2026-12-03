@@ -26,7 +26,7 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 		createUserAndWaitReady(UserOptions{Name: userName, Username: userName, Email: userName + "@example.local"})
 		userID = waitForStatusFieldNotEmpty("pocketiduser", userName, userNS, ".status.userID")
 
-		createCustomScopeAndWaitReady(CustomScopeOptions{Name: scopeName, Key: scopeKey, Description: "Read your orders"})
+		createCustomScopeAndWaitReady(CustomScopeOptions{Name: scopeName, Key: scopeKey, Description: "Read your orders", Icon: "cart-large"})
 		scopeID = waitForStatusFieldNotEmpty("pocketidcustomscope", scopeName, userNS, ".status.scopeID")
 
 		createClaimMappingPolicyAndWaitReady(ClaimMappingPolicyOptions{
@@ -47,6 +47,7 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 		body := getFromPocketID("/api/admin/oidc/custom-scopes?search=" + url.QueryEscape(scopeKey))
 		Expect(body).To(ContainSubstring(scopeID))
 		Expect(body).To(ContainSubstring("Read your orders"))
+		Expect(body).To(ContainSubstring(`"icon":"cart-large"`))
 	})
 
 	It("should assign the policy to the client and release its claims with the custom scope", func() {

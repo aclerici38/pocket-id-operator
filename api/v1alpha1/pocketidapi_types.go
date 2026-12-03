@@ -39,6 +39,11 @@ type APIPermission struct {
 	// +optional
 	Description string `json:"description,omitempty"`
 
+	// Icon is the name of the icon shown next to the permission on the consent screen.
+	// +kubebuilder:validation:MaxLength=64
+	// +optional
+	Icon string `json:"icon,omitempty"`
+
 	// CIMDAccess lets clients registered through a Client ID Metadata Document request this permission.
 	// +optional
 	CIMDAccess bool `json:"cimdAccess,omitempty"`
