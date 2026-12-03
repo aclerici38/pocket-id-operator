@@ -114,14 +114,16 @@ the label selectors. Notes:
 
 `instance.spec.replicas` above 1 runs Pocket ID active-active. See the
 [guide](https://pocket-id-operator.pages.dev/guides/pocketidinstance/#high-availability)
-for its requirements. The operator adds a `PodDisruptionBudget` so node drains
-stop one pod at a time (`podDisruptionBudget.enabled: false` turns it off), and
-the replicas can be spread through `podTemplate`:
+for its requirements. `podDisruptionBudget.enabled` adds a `PodDisruptionBudget`
+so node drains stop one pod at a time, and the replicas can be spread through
+`podTemplate`:
 
 ```yaml
 instance:
   spec:
     replicas: 3
+    podDisruptionBudget:
+      enabled: true
     databaseUrl:
       valueFrom:
         secretKeyRef:

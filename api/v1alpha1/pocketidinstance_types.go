@@ -617,9 +617,8 @@ type OutboundAllowedHostsConfig struct {
 // PodDisruptionBudgetConfig configures the instance's PodDisruptionBudget.
 type PodDisruptionBudgetConfig struct {
 	// Creates a PodDisruptionBudget above 1 replica, so a node drain stops one pod at a time.
-	// +kubebuilder:default=true
-	// +optional
-	Enabled *bool `json:"enabled,omitempty"`
+	// +kubebuilder:default=false
+	Enabled bool `json:"enabled"`
 }
 
 // MetricsConfig configures the Prometheus metrics endpoint for Pocket-ID.

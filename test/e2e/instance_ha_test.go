@@ -91,14 +91,14 @@ spec:
 	It("should stop the single pod before starting 2 HA replicas", func() {
 		Expect(objectExists("poddisruptionbudget", name, instanceNS)).To(BeFalse())
 		step(`{"replicas":2}`, 2, false)
-		Expect(getField("poddisruptionbudget", name, instanceNS, ".spec.maxUnavailable")).To(Equal("1"))
+		Expect(objectExists("poddisruptionbudget", name, instanceNS)).To(BeFalse(), "the PodDisruptionBudget is opt-in")
 	})
 
-	It("should delete the PodDisruptionBudget once it is disabled", func() {
-		Expect(patchObject("pocketidinstance", name, instanceNS, `{"spec":{"podDisruptionBudget":{"enabled":false}}}`)).To(Succeed())
-		Eventually(func() bool { return objectExists("poddisruptionbudget", name, instanceNS) }).Should(BeFalse())
-		Expect(patchObject("pocketidinstance", name, instanceNS, `{"spec":{"podDisruptionBudget":null}}`)).To(Succeed())
-		Eventually(func() bool { return objectExists("poddisruptionbudget", name, instanceNS) }).Should(BeTrue())
+	It("should create the PodDisruptionBudget once it is enabled", func() {
+		Expect(patchObject("pocketidinstance", name, instanceNS, `{"spec":{"podDisruptionBudget":{"enabled":true}}}`)).To(Succeed())
+		Eventually(func() string {
+			return getField("poddisruptionbudget", name, instanceNS, ".spec.maxUnavailable")
+		}).Should(Equal("1"))
 	})
 
 	It("should roll the HA replicas", func() {

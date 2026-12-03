@@ -21,7 +21,7 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `deploymentType` | string |  | `Deployment` | Kind of workload to create: Deployment or StatefulSet. Defaults to Deployment and is immutable after creation.<br />_Enum: [Deployment StatefulSet]_ |
-| `replicas` | integer |  | `1` | Number of Pocket-ID pods. Above 1, the operator sets HA_ENABLED=true, which needs a PostgreSQL databaseUrl and the database or s3 fileBackend.<br />Turning HA_ENABLED on or off stops every pod first, since pods with and without it can't run side by side.<br />_Minimum: 1_ |
+| `replicas` | integer |  | `1` | Number of Pocket-ID pods. Above 1, the operator sets HA_ENABLED=true, which needs a PostgreSQL databaseUrl and the database, s3 or shared-filesystem fileBackend.<br />Turning HA_ENABLED on or off stops every pod first, since pods with and without it can't run side by side.<br />_Minimum: 1_ |
 | [`podDisruptionBudget`](#pocketidinstancespecpoddisruptionbudget) | object |  |  | PodDisruptionBudget configures the PodDisruptionBudget the operator creates above 1 replica. |
 | `updateStrategy` | string |  |  | How the Deployment replaces its pods: Recreate at 1 replica and RollingUpdate above, unless set.<br />RollingUpdate also sets HA_ENABLED=true at 1 replica, so the new pod joins before the old one stops, with the same requirements as more replicas.<br />_Enum: [Recreate RollingUpdate]_ |
 | [`francis`](#pocketidinstancespecfrancis) | object |  |  | Francis connects Pocket-ID to a standalone Francis actor runtime instead of the embedded one. |
@@ -78,7 +78,7 @@ PodDisruptionBudgetConfig configures the instance's PodDisruptionBudget.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `enabled` | boolean |  | `true` | Creates a PodDisruptionBudget above 1 replica, so a node drain stops one pod at a time. |
+| `enabled` | boolean | yes | `false` | Creates a PodDisruptionBudget above 1 replica, so a node drain stops one pod at a time. |
 
 ## `PocketIDInstance.spec.francis`
 
@@ -492,6 +492,7 @@ WebAuthnConfig restricts which passkeys Pocket-ID accepts.
 | `authenticatorAttachment` | string |  |  | Accepted authenticator type.<br />Sets WEBAUTHN_AUTHENTICATOR_ATTACHMENT. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `attestation` | string |  |  | Passkey attestation requirement.<br />Sets WEBAUTHN_ATTESTATION. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `fidoMdsUrl` | string |  |  | FIDO metadata source for passkey attestation, or disabled.<br />Sets FIDO_MDS_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `fidoCmdsUrl` | string |  |  | FIDO metadata source for passkey names and icons, or disabled.<br />Sets FIDO_CMDS_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `allowedFrameAncestors` | string array |  |  | Origins that may embed Pocket-ID in an iframe and sign in with a passkey there.<br />Sets ALLOWED_FRAME_ANCESTORS. See https://pocket-id.org/docs/configuration/environment-variables. |
 
 ## `PocketIDInstance.spec.geoip`
