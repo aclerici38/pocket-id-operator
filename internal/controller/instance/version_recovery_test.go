@@ -17,6 +17,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
 
@@ -224,5 +225,23 @@ func TestReconcile_NoAPIWriteBeforeHaltingOnUnsupportedVersion(t *testing.T) {
 				t.Errorf("wrote to the API = %v, want %v", got, tc.wantWrite)
 			}
 		})
+	}
+}
+
+// Dependents wait on the version, so a failed fetch retries at the short interval, not the resync.
+func TestReconcile_RetriesFailedVersionFetch(t *testing.T) {
+	inst := managedInstance(DefaultPocketIDImage)
+	r := newManagedReconciler(t, inst, "")
+	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	srv.Start()
+	r.NewAPIClient = func(context.Context, client.Client, client.Reader, *pocketidinternalv1alpha1.PocketIDInstance) (*pocketid.Client, error) {
+		return pocketid.NewClient(srv.URL, pid.WithAPIKey("test-api-key"))
+	}
+
+	result, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(inst)})
+	if err != nil || result.RequeueAfter != common.Requeue {
+		t.Errorf("Reconcile = %+v, %v; want a %s requeue", result, err, common.Requeue)
 	}
 }

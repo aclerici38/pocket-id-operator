@@ -241,7 +241,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		log.Error(err, "Could not fetch PocketID version from API")
 		// Still record info gauge with whatever version is currently known (may be empty).
 		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Spec.DeploymentType, instance.Spec.AppURL)
-		return common.ApplyResync(ctrl.Result{}), nil
+		// Dependents wait on the version and nothing watched changes when the API recovers.
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	return r.finishBuiltInAPI(ctx, instance, r.reconcileBuiltInAPI(apiCtx, instance))
