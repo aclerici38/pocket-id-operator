@@ -1194,7 +1194,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	})
 
 	if err != nil {
-		discardRejectedMint(ctx, oidcClient, apiClient, minted, err)
+		r.discardUnstoredMint(ctx, oidcClient, apiClient, minted, client.ObjectKeyFromObject(secret), keys.ClientSecret, secretData[keys.ClientSecret])
 		return fmt.Errorf("failed to create or update secret: %w", err)
 	}
 
@@ -1670,14 +1670,15 @@ func (r *Reconciler) checkSecretWritable(ctx context.Context, oidcClient *pocket
 	return nil
 }
 
-// discardRejectedMint deletes a minted secret whose Secret write certainly stored nothing: left
-// behind, each retry adds one until Pocket-ID's cap forces out the credential in use. An ambiguous
-// failure keeps it, as the write may have landed.
-func discardRejectedMint(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, minted *pid.OIDCClientSecretDto, writeErr error) {
-	var owned *controllerutil.AlreadyOwnedError
-	rejected := apierrors.IsAlreadyExists(writeErr) || apierrors.IsConflict(writeErr) || apierrors.IsForbidden(writeErr) ||
-		apierrors.IsInvalid(writeErr) || stderrors.As(writeErr, &owned)
-	if minted == nil || !rejected {
+// discardUnstoredMint deletes a minted secret that a failed Secret write didn't store: left behind,
+// each retry adds one until Pocket-ID's cap forces out the credential in use. It is kept when the
+// Secret can't be read back, as the write may have landed.
+func (r *Reconciler) discardUnstoredMint(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, minted *pid.OIDCClientSecretDto, key client.ObjectKey, dataKey string, value []byte) {
+	if minted == nil {
+		return
+	}
+	stored := &corev1.Secret{}
+	if err := r.APIReader.Get(ctx, key, stored); client.IgnoreNotFound(err) != nil || bytes.Equal(stored.Data[dataKey], value) {
 		return
 	}
 	if err := deleteClientSecret(ctx, apiClient, oidcClient.Status.ClientID, minted.ID); err != nil {
