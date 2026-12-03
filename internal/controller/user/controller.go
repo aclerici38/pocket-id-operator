@@ -105,7 +105,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 
 	// Validate instance is ready using base reconciler
-	if !r.ValidateInstanceReady(ctx, user, instance, &user.Status.InstanceUID) {
+	if !r.ValidateInstanceReady(ctx, user, instance) {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -188,7 +188,9 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 	}
 	if referencedByUserGroup {
 		log.Info("User is referenced by PocketIDUserGroup, blocking deletion", "user", user.Name)
-		return r.ReconcileReferencedDelete(ctx, user, user.Spec.InstanceSelector, &user.Status.InstanceUID, "Deletion is blocked while referenced by a PocketIDUserGroup")
+		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
+		_ = r.SetReadyCondition(ctx, user, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDUserGroup")
+		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
 	// Only delete user from Pocket-ID if the annotation is set to "true"
@@ -203,8 +205,6 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 				log.Error(err, "Failed to select PocketIDInstance for delete")
 				return ctrl.Result{}, err
 			}
-		} else if !r.ValidateInstanceBinding(ctx, user, instance, &user.Status.InstanceUID) {
-			return ctrl.Result{RequeueAfter: common.Requeue}, nil
 		} else if reason, _, blocked := common.InstanceVersionBlocked(instance); blocked {
 			log.Info("Instance version unknown or unsupported, delaying delete", "userID", user.Status.UserID, "reason", reason)
 			return ctrl.Result{RequeueAfter: common.Requeue}, nil

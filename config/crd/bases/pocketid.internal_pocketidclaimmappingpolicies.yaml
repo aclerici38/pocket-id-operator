@@ -254,10 +254,6 @@ spec:
               createdAt:
                 description: CreatedAt is the creation timestamp from Pocket-ID.
                 type: string
-              instanceUID:
-                description: InstanceUID identifies the PocketIDInstance that owns
-                  the remote identity.
-                type: string
               isDefault:
                 description: IsDefault reports whether the policy is the instance's
                   default.

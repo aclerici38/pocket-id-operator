@@ -49,10 +49,6 @@ type PocketIDCustomScopeSpec struct {
 
 // PocketIDCustomScopeStatus defines the observed state of PocketIDCustomScope.
 type PocketIDCustomScopeStatus struct {
-	// InstanceUID identifies the PocketIDInstance that owns the remote identity.
-	// +optional
-	InstanceUID string `json:"instanceUID,omitempty"`
-
 	// ScopeID is the ID assigned by Pocket-ID.
 	// +optional
 	ScopeID string `json:"scopeID,omitempty"`

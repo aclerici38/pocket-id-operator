@@ -681,13 +681,6 @@
             "null"
           ]
         },
-        "instanceUID": {
-          "description": "InstanceUID identifies the PocketIDInstance that owns the remote identity.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "isAdmin": {
           "description": "IsAdmin reflects whether the user is an admin in Pocket-ID.",
           "type": [

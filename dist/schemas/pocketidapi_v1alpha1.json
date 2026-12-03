@@ -267,13 +267,6 @@
             "null"
           ]
         },
-        "instanceUID": {
-          "description": "InstanceUID identifies the PocketIDInstance that owns the remote identity.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "name": {
           "description": "Name is the resolved name from Pocket-ID.",
           "type": [

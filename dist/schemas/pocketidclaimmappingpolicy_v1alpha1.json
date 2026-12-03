@@ -275,13 +275,6 @@
             "null"
           ]
         },
-        "instanceUID": {
-          "description": "InstanceUID identifies the PocketIDInstance that owns the remote identity.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "isDefault": {
           "description": "IsDefault reports whether the policy is the instance's default.",
           "type": [
