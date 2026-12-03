@@ -1,8 +1,8 @@
 github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAwZ/2OOE=
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/RaveNoX/go-jsoncommentstrip v1.0.0/go.mod h1:78ihd09MekBnJnxpICcwzCMzGrKSKYe4AqU6PDYYpjk=
-github.com/aclerici38/pocket-id-go-client/v3 v3.0.0-20261128073745-ea1518b6fa9d h1:f0XbOyFs1cHUXF6lZ/7yVa1mFY6zmbYskveTsShaqX8=
-github.com/aclerici38/pocket-id-go-client/v3 v3.0.0-20261128073745-ea1518b6fa9d/go.mod h1:3Ei5C4wfz8A6bJB/7VBTRVQLK6n3pljPs2QuyGTSVos=
+github.com/aclerici38/pocket-id-go-client/v3 v3.0.0-20261202173346-4be4fdedb98d h1:KtUIGTkwELROfsblpO7LquLLuI34b/VPgasmVLijHxE=
+github.com/aclerici38/pocket-id-go-client/v3 v3.0.0-20261202173346-4be4fdedb98d/go.mod h1:3Ei5C4wfz8A6bJB/7VBTRVQLK6n3pljPs2QuyGTSVos=
 github.com/apapsch/go-jsonmerge/v2 v2.0.0 h1:axGnT1gRIfimI7gJifB699GoE/oq+F2MU7Dml6nw9rQ=
 github.com/apapsch/go-jsonmerge/v2 v2.0.0/go.mod h1:lvDnEdqiQrp0O42VQGgmlKpxL1AP2+08jFMw88y4klk=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
