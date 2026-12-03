@@ -435,6 +435,11 @@ type WebAuthnConfig struct {
 	// +optional
 	FidoMDSURL string `json:"fidoMdsUrl,omitempty"`
 
+	// FIDO metadata source for passkey names and icons, or disabled.
+	// Sets FIDO_CMDS_URL. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	FidoCMDSURL string `json:"fidoCmdsUrl,omitempty"`
+
 	// Origins that may embed Pocket-ID in an iframe and sign in with a passkey there.
 	// Sets ALLOWED_FRAME_ANCESTORS. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional

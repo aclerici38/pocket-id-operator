@@ -662,6 +662,7 @@ func TestBuildEnvVars_WebAuthn(t *testing.T) {
 		AuthenticatorAttachment: "cross-platform",
 		Attestation:             "verified",
 		FidoMDSURL:              "disabled",
+		FidoCMDSURL:             "disabled",
 		AllowedFrameAncestors:   []string{"https://a.example.com", "https://b.example.com"},
 	}
 
@@ -671,6 +672,7 @@ func TestBuildEnvVars_WebAuthn(t *testing.T) {
 	requireEnv(t, env, "WEBAUTHN_AUTHENTICATOR_ATTACHMENT", "cross-platform")
 	requireEnv(t, env, "WEBAUTHN_ATTESTATION", "verified")
 	requireEnv(t, env, "FIDO_MDS_URL", "disabled")
+	requireEnv(t, env, "FIDO_CMDS_URL", "disabled")
 	requireEnv(t, env, "ALLOWED_FRAME_ANCESTORS", "https://a.example.com,https://b.example.com")
 }
 

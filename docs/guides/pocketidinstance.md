@@ -94,7 +94,7 @@ With a StatefulSet and no `existingClaim`, the data PVC comes from a volumeClaim
 
 ### Cache
 
-Pocket-ID keeps files it can download or render again (the GeoLite database, FIDO metadata and default profile pictures) in `/app/cache`. By default this is an emptyDir, so the cache is rebuilt after every restart. Set `cache` to persist it on its own volume; it accepts `enabled`, `existingClaim`, `storageClass`, `size`, `accessModes` and `subPath` with the same defaults as the data volume, and the operator-managed PVC is named `<instance>-cache`. `cache.path` moves the mount and sets `CACHE_PATH` to match. With a StatefulSet the cache PVC comes from a volumeClaimTemplate, so `cache` can't be changed after the instance is created.
+Pocket-ID keeps files it can download or render again (the GeoLite database and default profile pictures) in `/app/cache`. By default this is an emptyDir, so the cache is rebuilt after every restart. Set `cache` to persist it on its own volume; it accepts `enabled`, `existingClaim`, `storageClass`, `size`, `accessModes` and `subPath` with the same defaults as the data volume, and the operator-managed PVC is named `<instance>-cache`. `cache.path` moves the mount and sets `CACHE_PATH` to match. With a StatefulSet the cache PVC comes from a volumeClaimTemplate, so `cache` can't be changed after the instance is created.
 
 ```yaml
 spec:
@@ -269,7 +269,7 @@ Creating an API key with `admin-access:write` requires re-authenticating with a 
   - `OTEL_METRICS_EXPORTER=prometheus` + `OTEL_*` (from `spec.metrics`)
   - `APP_NAME`, `SESSION_DURATION`, `HOME_PAGE_URL`, `APPEARANCE` (from `spec.ui`)
   - `EMAILS_VERIFIED`, `ALLOW_OWN_ACCOUNT_EDIT`, `REQUIRE_USER_EMAIL`, `ALLOW_USER_SIGNUPS`, `SIGNUP_DEFAULT_*` (from `spec.userManagement`)
-  - `WEBAUTHN_USER_VERIFICATION`, `WEBAUTHN_ALLOW_SYNCED_PASSKEYS`, `WEBAUTHN_AUTHENTICATOR_ATTACHMENT`, `WEBAUTHN_ATTESTATION`, `FIDO_MDS_URL`, `ALLOWED_FRAME_ANCESTORS` (from `spec.webauthn`)
+  - `WEBAUTHN_USER_VERIFICATION`, `WEBAUTHN_ALLOW_SYNCED_PASSKEYS`, `WEBAUTHN_AUTHENTICATOR_ATTACHMENT`, `WEBAUTHN_ATTESTATION`, `FIDO_MDS_URL`, `FIDO_CMDS_URL`, `ALLOWED_FRAME_ANCESTORS` (from `spec.webauthn`)
   - `CIMD_URL_ALLOWLIST` (JSON-encoded from `spec.cimdUrlAllowlist`)
   - `ENABLED_FEATURES` (JSON-encoded from `spec.enabledFeatures`)
   - `OUTBOUND_ALLOWED_HOSTS_*` (comma-joined from `spec.outboundAllowedHosts`)

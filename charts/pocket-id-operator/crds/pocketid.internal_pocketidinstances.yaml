@@ -3726,6 +3726,11 @@ spec:
                       Accepted authenticator type.
                       Sets WEBAUTHN_AUTHENTICATOR_ATTACHMENT. See https://pocket-id.org/docs/configuration/environment-variables.
                     type: string
+                  fidoCmdsUrl:
+                    description: |-
+                      FIDO metadata source for passkey names and icons, or disabled.
+                      Sets FIDO_CMDS_URL. See https://pocket-id.org/docs/configuration/environment-variables.
+                    type: string
                   fidoMdsUrl:
                     description: |-
                       FIDO metadata source for passkey attestation, or disabled.

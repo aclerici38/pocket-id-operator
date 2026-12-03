@@ -4957,6 +4957,13 @@
                       "null"
                     ]
                   },
+                  "fidoCmdsUrl": {
+                    "description": "FIDO metadata source for passkey names and icons, or disabled.\nSets FIDO_CMDS_URL. See https://pocket-id.org/docs/configuration/environment-variables.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "fidoMdsUrl": {
                     "description": "FIDO metadata source for passkey attestation, or disabled.\nSets FIDO_MDS_URL. See https://pocket-id.org/docs/configuration/environment-variables.",
                     "type": [
