@@ -2064,6 +2064,7 @@ func TestSecretRegenDecision(t *testing.T) {
 	tests := []struct {
 		name            string
 		regenAnnotation bool
+		staleAnnotation bool // only the cached copy still carries the annotation
 		rotation        *pocketidinternalv1alpha1.ClientSecretRotation
 		secret          *corev1.Secret // nil = not in the store
 		wantRegen       bool
@@ -2073,6 +2074,7 @@ func TestSecretRegenDecision(t *testing.T) {
 		{name: "missing client_secret regenerates unscheduled", secret: &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: testNamespace}, Data: map[string][]byte{"client_id": []byte("c-id")}}, wantRegen: true, wantScheduled: false},
 		{name: "empty client_secret regenerates unscheduled", secret: &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: testNamespace}, Data: map[string][]byte{"client_secret": {}}}, wantRegen: true},
 		{name: "manual annotation regenerates unscheduled", regenAnnotation: true, secret: fullSecret(-1 * time.Hour), wantRegen: true, wantScheduled: false},
+		{name: "annotation already removed upstream does not regenerate", staleAnnotation: true, secret: fullSecret(-1 * time.Hour), wantRegen: false, wantScheduled: false},
 		{name: "scheduled rotation due", rotation: dueRotation, secret: fullSecret(-48 * time.Hour), wantRegen: true, wantScheduled: true},
 		{name: "not due does not regenerate", rotation: dueRotation, secret: fullSecret(-1 * time.Hour), wantRegen: false, wantScheduled: false},
 		{name: "window-driven rotation due is scheduled", rotation: windowDueRotation, secret: fullSecret(-48 * time.Hour), wantRegen: true, wantScheduled: true},
@@ -2085,14 +2087,18 @@ func TestSecretRegenDecision(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "c", Namespace: testNamespace},
 				Spec:       pocketidinternalv1alpha1.PocketIDOIDCClientSpec{ClientSecretRotation: tc.rotation},
 			}
-			if tc.regenAnnotation {
+			stored := oidcClient.DeepCopy()
+			if tc.regenAnnotation || tc.staleAnnotation {
 				oidcClient.Annotations = map[string]string{"pocketid.internal/regenerate-client-secret": "true"}
+			}
+			if tc.regenAnnotation {
+				stored.Annotations = oidcClient.Annotations
 			}
 			instance := &pocketidinternalv1alpha1.PocketIDInstance{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-instance", Namespace: testNamespace},
 			}
 
-			objs := []client.Object{instance}
+			objs := []client.Object{instance, stored}
 			if tc.secret != nil {
 				objs = append(objs, tc.secret)
 			}

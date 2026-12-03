@@ -1514,9 +1514,9 @@ func (r *Reconciler) secretRegenDecision(ctx context.Context, oidcClient *pocket
 		d.regenerate, d.trigger = true, "initial"
 		return d, nil
 	}
-	if helpers.HasAnnotation(oidcClient, regenerateClientSecretAnnotation, "true") {
-		d.regenerate, d.trigger = true, "manual"
-		return d, nil
+	if requested, err := r.regenerateRequested(ctx, oidcClient); err != nil || requested {
+		d.regenerate, d.trigger = requested, "manual"
+		return d, err
 	}
 	eval, err := r.rotationDue(ctx, oidcClient, instance, d.existing)
 	d.eval, d.evaluated = eval, true
@@ -1533,6 +1533,25 @@ func (r *Reconciler) secretRegenDecision(ctx context.Context, oidcClient *pocket
 		metrics.OIDCClientRotationDeferred.WithLabelValues(oidcClient.Namespace, oidcClient.Name, eval.deferReason).Inc()
 	}
 	return d, nil
+}
+
+// regenerateRequested confirms the regenerate annotation against the API server. The cache can still
+// show it after the previous reconcile minted and removed it, and the Secret's resourceVersion lock
+// cannot catch the second mint: the Secret cache is current by then.
+func (r *Reconciler) regenerateRequested(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (bool, error) {
+	if !helpers.HasAnnotation(oidcClient, regenerateClientSecretAnnotation, "true") {
+		return false, nil
+	}
+	live := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
+	if err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(oidcClient), live); err != nil {
+		return false, fmt.Errorf("re-read regenerate annotation: %w", err)
+	}
+	if helpers.HasAnnotation(live, regenerateClientSecretAnnotation, "true") {
+		return true, nil
+	}
+	// Already serviced, so the stale copy must not drive a removal patch either.
+	delete(oidcClient.Annotations, regenerateClientSecretAnnotation)
+	return false, nil
 }
 
 // rotationTrigger reports whether a rotation is owed — its time-based trigger has fired since the
