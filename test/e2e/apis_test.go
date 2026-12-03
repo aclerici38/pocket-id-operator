@@ -64,7 +64,7 @@ var _ = Describe("PocketIDAPI", Ordered, func() {
 			SpecName: "Orders API",
 			Resource: resource,
 			Permissions: []APIPermissionOption{
-				{Key: "read:orders", Name: "Read orders", Description: "Read access to orders"},
+				{Key: "read:orders", Name: "Read orders", Description: "Read access to orders", Icon: "eye"},
 				{Key: "write:orders", Name: "Write orders"},
 			},
 		})
@@ -88,6 +88,7 @@ var _ = Describe("PocketIDAPI", Ordered, func() {
 			Expect(body).To(ContainSubstring("Orders API"))
 			Expect(body).To(ContainSubstring("read:orders"))
 			Expect(body).To(ContainSubstring("Read access to orders"))
+			Expect(body).To(ContainSubstring(`"icon":"eye"`))
 			Expect(body).To(ContainSubstring("write:orders"))
 		})
 	})

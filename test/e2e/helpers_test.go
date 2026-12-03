@@ -773,6 +773,7 @@ type APIPermissionOption struct {
 	Key         string
 	Name        string
 	Description string
+	Icon        string
 	CIMDAccess  bool
 }
 
@@ -810,6 +811,9 @@ func buildAPIYAML(opts APIOptions) string {
 			if p.Description != "" {
 				fmt.Fprintf(&spec, "    description: %s\n", p.Description)
 			}
+			if p.Icon != "" {
+				fmt.Fprintf(&spec, "    icon: %s\n", p.Icon)
+			}
 			if p.CIMDAccess {
 				spec.WriteString("    cimdAccess: true\n")
 			}
@@ -835,6 +839,7 @@ type CustomScopeOptions struct {
 	Namespace   string
 	Key         string
 	Description string
+	Icon        string
 }
 
 func (o CustomScopeOptions) withDefaults() CustomScopeOptions {
@@ -857,7 +862,8 @@ metadata:
 spec:
 %s  key: %q
   description: %q
-`, opts.Name, opts.Namespace, instanceSelectorYAML(sharedInstanceLabels), opts.Key, opts.Description)
+  icon: %q
+`, opts.Name, opts.Namespace, instanceSelectorYAML(sharedInstanceLabels), opts.Key, opts.Description, opts.Icon)
 }
 
 // ClaimMappingPolicyOptions configures a PocketIDClaimMappingPolicy YAML.

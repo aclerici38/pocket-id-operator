@@ -11,16 +11,16 @@ import (
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 )
 
-// The inputs replace the API's full permission set, so an empty spec has to go out as [] and an
-// empty description as null.
+// The inputs replace the API's full permission set, so an empty spec has to go out as [], an
+// empty description as null and an empty icon as "".
 func TestBuildPermissionInputs(t *testing.T) {
 	for name, tt := range map[string]struct {
 		spec []pocketidinternalv1alpha1.APIPermission
 		want string
 	}{
 		"empty spec clears":   {want: `[]`},
-		"description is kept": {spec: []pocketidinternalv1alpha1.APIPermission{{Key: "read", Name: "Read", Description: "d"}}, want: `[{"description":"d","key":"read","name":"Read"}]`},
-		"empty description":   {spec: []pocketidinternalv1alpha1.APIPermission{{Key: "read", Name: "Read"}}, want: `[{"description":null,"key":"read","name":"Read"}]`},
+		"description is kept": {spec: []pocketidinternalv1alpha1.APIPermission{{Key: "read", Name: "Read", Description: "d", Icon: "eye"}}, want: `[{"description":"d","icon":"eye","key":"read","name":"Read"}]`},
+		"empty description":   {spec: []pocketidinternalv1alpha1.APIPermission{{Key: "read", Name: "Read"}}, want: `[{"description":null,"icon":"","key":"read","name":"Read"}]`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := json.Marshal(buildPermissionInputs(tt.spec))

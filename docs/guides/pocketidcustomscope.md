@@ -18,7 +18,7 @@ spec:
   description: Read your order history
 ```
 
-`spec.key` is immutable. `spec.name` defaults to `metadata.name`, and `spec.description` is shown on the consent screen.
+`spec.key` is immutable. `spec.name` defaults to `metadata.name`, and `spec.description` and `spec.icon` are shown on the consent screen.
 
 See [the custom scope reference](../reference/pocketidcustomscope.md) for full documentation on each available field. For common configurations see [the examples](../examples/pocketidcustomscope.md).
 

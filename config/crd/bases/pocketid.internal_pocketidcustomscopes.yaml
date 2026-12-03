@@ -61,6 +61,11 @@ spec:
                 maxLength: 1000
                 minLength: 1
                 type: string
+              icon:
+                description: Icon is the name of the icon shown next to the scope
+                  on the consent screen.
+                maxLength: 64
+                type: string
               instanceSelector:
                 description: |-
                   InstanceSelector selects the PocketIDInstance to reconcile against.

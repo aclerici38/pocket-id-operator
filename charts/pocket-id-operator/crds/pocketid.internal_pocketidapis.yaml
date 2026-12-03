@@ -126,6 +126,11 @@ spec:
                         grants.
                       maxLength: 200
                       type: string
+                    icon:
+                      description: Icon is the name of the icon shown next to the
+                        permission on the consent screen.
+                      maxLength: 64
+                      type: string
                     key:
                       description: |-
                         Key is the permission identifier requested as a token scope, e.g. "read:orders".

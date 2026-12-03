@@ -102,7 +102,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
-	current, err := pid.Decode[pid.CustomScopeDto](apiClient.UpdateCustomOIDCScope(ctx, scope.Status.ScopeID, scopeInput(scope)))
+	input := scopeInput(scope)
+	current, err := pid.Decode[pid.CustomScopeDto](apiClient.PatchCustomOIDCScope(ctx, scope.Status.ScopeID, pid.PatchCustomOIDCScopeJSONRequestBody{
+		Name: &input.Name, Description: &input.Description, Icon: input.Icon,
+	}))
 	if err != nil {
 		if pocketid.IsNotFoundError(err) {
 			log.Info("Custom scope was deleted externally, will recreate", "scopeID", scope.Status.ScopeID)
@@ -166,7 +169,7 @@ func scopeInput(scope *pocketidinternalv1alpha1.PocketIDCustomScope) pid.CustomS
 	if name == "" {
 		name = scope.Name
 	}
-	return pid.CustomScopeInputDto{Key: scope.Spec.Key, Name: name, Description: scope.Spec.Description}
+	return pid.CustomScopeInputDto{Key: scope.Spec.Key, Name: name, Description: scope.Spec.Description, Icon: &scope.Spec.Icon}
 }
 
 // isScopeReferencedByPolicy reports whether a policy for the scope's instance releases claims

@@ -45,6 +45,11 @@ type PocketIDCustomScopeSpec struct {
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=1000
 	Description string `json:"description"`
+
+	// Icon is the name of the icon shown next to the scope on the consent screen.
+	// +kubebuilder:validation:MaxLength=64
+	// +optional
+	Icon string `json:"icon,omitempty"`
 }
 
 // PocketIDCustomScopeStatus defines the observed state of PocketIDCustomScope.

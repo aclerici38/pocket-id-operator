@@ -35,6 +35,7 @@ func buildPermissionInputs(permissions []pocketidinternalv1alpha1.APIPermission)
 			Key:         p.Key,
 			Name:        p.Name,
 			Description: pocketid.NullIfEmpty(p.Description),
+			Icon:        &p.Icon,
 		})
 	}
 	return inputs

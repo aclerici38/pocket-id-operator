@@ -8493,6 +8493,14 @@
                                 "null"
                               ]
                             },
+                            "icon": {
+                              "description": "Icon is the name of the icon shown next to the permission on the consent screen.",
+                              "maxLength": 64,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "key": {
                               "description": "Key is the permission identifier requested as a token scope, e.g. \"read:orders\".\nIt must be a valid RFC 6749 scope token: printable ASCII with no space, double quote, or backslash. Reserved OIDC scope/claim names are rejected.",
                               "maxLength": 128,
@@ -8589,6 +8597,14 @@
                         "maxLength": 1000,
                         "minLength": 1,
                         "type": "string"
+                      },
+                      "icon": {
+                        "description": "Icon is the name of the icon shown next to the scope on the consent screen.",
+                        "maxLength": 64,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "instanceSelector": {
                         "additionalProperties": false,
