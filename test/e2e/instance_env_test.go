@@ -159,9 +159,6 @@ spec:
     tls: "starttls"
     skipCertVerify: true
   emailNotifications:
-    loginNotificationMode: "browserRecognition"
-    oneTimeAccessAsAdmin: true
-    apiKeyExpiration: true
     oneTimeAccessAsUnauthenticated: true
     verificationMode: "optional"
   ldap:

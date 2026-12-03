@@ -180,22 +180,6 @@ type SMTPConfig struct {
 
 // EmailNotificationsConfig controls which email notifications Pocket-ID sends. Requires smtp.
 type EmailNotificationsConfig struct {
-	// When users receive a sign-in notification email.
-	// Sets EMAIL_LOGIN_NOTIFICATION_MODE. See https://pocket-id.org/docs/configuration/environment-variables.
-	// +kubebuilder:validation:Enum=disabled;always;ipAndUserAgent;browserRecognition
-	// +optional
-	LoginNotificationMode string `json:"loginNotificationMode,omitempty"`
-
-	// Admin-sent login codes.
-	// Sets EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
-	// +optional
-	OneTimeAccessAsAdmin *bool `json:"oneTimeAccessAsAdmin,omitempty"`
-
-	// API key expiration notifications.
-	// Sets EMAIL_API_KEY_EXPIRATION_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
-	// +optional
-	APIKeyExpiration *bool `json:"apiKeyExpiration,omitempty"`
-
 	// Email login codes for unauthenticated users.
 	// Sets EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional

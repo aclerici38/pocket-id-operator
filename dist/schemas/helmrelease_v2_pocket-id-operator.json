@@ -2178,33 +2178,6 @@
                             "additionalProperties": false,
                             "description": "Email notification settings. Requires smtp.",
                             "properties": {
-                              "apiKeyExpiration": {
-                                "description": "API key expiration notifications.\nSets EMAIL_API_KEY_EXPIRATION_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.",
-                                "type": [
-                                  "boolean",
-                                  "null"
-                                ]
-                              },
-                              "loginNotificationMode": {
-                                "description": "When users receive a sign-in notification email.\nSets EMAIL_LOGIN_NOTIFICATION_MODE. See https://pocket-id.org/docs/configuration/environment-variables.",
-                                "enum": [
-                                  "disabled",
-                                  "always",
-                                  "ipAndUserAgent",
-                                  "browserRecognition"
-                                ],
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "oneTimeAccessAsAdmin": {
-                                "description": "Admin-sent login codes.\nSets EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.",
-                                "type": [
-                                  "boolean",
-                                  "null"
-                                ]
-                              },
                               "oneTimeAccessAsUnauthenticated": {
                                 "description": "Email login codes for unauthenticated users.\nSets EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.",
                                 "type": [
