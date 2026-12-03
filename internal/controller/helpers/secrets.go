@@ -21,7 +21,8 @@ func DeleteSecretIfManaged(ctx context.Context, c client.Client, owner client.Ob
 	if !common.IsManagedByOperator(secret) || !metav1.IsControlledBy(secret, owner) {
 		return nil
 	}
-	if err := c.Delete(ctx, secret, client.Preconditions{UID: &secret.UID}); client.IgnoreNotFound(err) != nil {
+	// The preconditions keep the delete to the Secret whose ownership was just checked.
+	if err := c.Delete(ctx, secret, client.Preconditions{UID: &secret.UID, ResourceVersion: &secret.ResourceVersion}); client.IgnoreNotFound(err) != nil {
 		return fmt.Errorf("delete secret %s: %w", name, err)
 	}
 	return nil
