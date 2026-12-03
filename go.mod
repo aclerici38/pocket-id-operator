@@ -3,7 +3,7 @@ module github.com/aclerici38/pocket-id-operator
 go 1.27.4
 
 require (
-	github.com/aclerici38/pocket-id-go-client/v3 v3.0.0-20261202173346-4be4fdedb98d
+	github.com/aclerici38/pocket-id-go-client/v3 v3.0.0-20261203181504-6269af74bda9
 	github.com/go-logr/logr v1.4.4
 	github.com/oapi-codegen/nullable v1.2.0
 	github.com/onsi/ginkgo/v2 v2.35.0
