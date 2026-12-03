@@ -216,8 +216,22 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 				_ = k8sClient.Delete(ctx, group)
 			})
 
-			Eventually(func() error {
-				return retry.RetryOnConflict(retry.DefaultRetry, func() error {
+			client := &pocketidinternalv1alpha1.PocketIDOIDCClient{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      clientName,
+					Namespace: namespace,
+				},
+				Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
+					AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
+						{Name: group.Name, Namespace: otherNamespace.Name},
+					},
+				},
+			}
+
+			// Force the status and resolve in the same retry: the UserGroup controller keeps
+			// overwriting it with InstanceSelectionError (see the same-namespace test above).
+			Eventually(func() ([]string, error) {
+				if err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
 					if err := k8sClient.Get(ctx, types.NamespacedName{Name: group.Name, Namespace: otherNamespace.Name}, group); err != nil {
 						return err
 					}
@@ -231,24 +245,11 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 						},
 					}
 					return k8sClient.Status().Update(ctx, group)
-				})
-			}, timeout, interval).Should(Succeed())
-
-			client := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      clientName,
-					Namespace: namespace,
-				},
-				Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-					AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{
-						{Name: group.Name, Namespace: otherNamespace.Name},
-					},
-				},
-			}
-
-			ids, err := helpers.ResolveUserGroupReferences(ctx, k8sClient, nil, client.Spec.AllowedUserGroups, client.Namespace)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(ids).To(Equal([]string{"cross-ns-group-id"}))
+				}); err != nil {
+					return nil, err
+				}
+				return helpers.ResolveUserGroupReferences(ctx, k8sClient, nil, client.Spec.AllowedUserGroups, client.Namespace)
+			}, timeout, interval).Should(Equal([]string{"cross-ns-group-id"}))
 		})
 	})
 
