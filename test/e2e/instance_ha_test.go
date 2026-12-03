@@ -89,7 +89,9 @@ spec:
 	})
 
 	It("should stop the single pod before starting 2 HA replicas", func() {
+		Expect(objectExists("poddisruptionbudget", name, instanceNS)).To(BeFalse())
 		step(`{"replicas":2}`, 2, false)
+		Expect(getField("poddisruptionbudget", name, instanceNS, ".spec.maxUnavailable")).To(Equal("1"))
 	})
 
 	It("should roll the HA replicas", func() {
@@ -98,6 +100,7 @@ spec:
 
 	It("should keep a pod when scaling to 1 replica that keeps rolling", func() {
 		step(`{"replicas":1,"updateStrategy":"RollingUpdate"}`, 1, true)
+		Eventually(func() bool { return objectExists("poddisruptionbudget", name, instanceNS) }).Should(BeFalse())
 	})
 
 	// A StatefulSet can't surge, so it stops the pod before starting its replacement.

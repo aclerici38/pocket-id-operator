@@ -34,6 +34,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -115,6 +116,7 @@ func main() {
 		&corev1.Service{}:               {Label: managedBySelector},
 		&corev1.PersistentVolumeClaim{}: {Label: managedBySelector},
 		&corev1.Secret{}:                {Label: managedBySelector},
+		&policyv1.PodDisruptionBudget{}: {Label: managedBySelector},
 	}
 	// Gateway API is optional. Caching or watching HTTPRoute without its CRD stops the manager
 	// starting, so HTTPRoutes are only managed when the CRD is installed at startup. The instance

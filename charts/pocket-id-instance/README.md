@@ -30,9 +30,6 @@ This deploys a Pocket ID instance with persistence enabled. You must supply an
 | `instance.enabled` | Render a `PocketIDInstance` | `true` |
 | `instance.name` | Name of the instance resource | chart name (`pocket-id-instance`) |
 | `instance.serviceMonitor.enabled` | Create a `ServiceMonitor` when the CRD is present | `true` |
-| `instance.podDisruptionBudget.enabled` | Create a `PodDisruptionBudget` for the instance's pods | `false` |
-| `instance.podDisruptionBudget.maxUnavailable` | Pods a voluntary disruption may stop at once (`minAvailable` replaces it) | `1` |
-| `instance.podDisruptionBudget.unhealthyPodEvictionPolicy` | `AlwaysAllow` lets a drain evict pods that aren't ready | `AlwaysAllow` |
 | `instance.spec` | Passed through to the `PocketIDInstance` CRD | see `values.yaml` |
 | `users` | List of `{name, spec, labels?, annotations?}` → `PocketIDUser` | `[]` |
 | `userGroups` | List of `{name, spec, labels?, annotations?}` → `PocketIDUserGroup` | `[]` |
@@ -117,14 +114,11 @@ the label selectors. Notes:
 
 `instance.spec.replicas` above 1 runs Pocket ID active-active. See the
 [guide](https://pocket-id-operator.pages.dev/guides/pocketidinstance/#high-availability)
-for its requirements. `instance.podDisruptionBudget.enabled` adds a
-`PodDisruptionBudget` so node drains stop one pod at a time, and the replicas can
-be spread through `podTemplate`:
+for its requirements. The operator adds a `PodDisruptionBudget` so node drains
+stop one pod at a time, and the replicas can be spread through `podTemplate`:
 
 ```yaml
 instance:
-  podDisruptionBudget:
-    enabled: true
   spec:
     replicas: 3
     databaseUrl:

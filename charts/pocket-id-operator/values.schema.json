@@ -66,50 +66,6 @@
                   "default": {}
                 }
               }
-            },
-            "podDisruptionBudget": {
-              "type": "object",
-              "additionalProperties": false,
-              "description": "PodDisruptionBudget for the instance's pods",
-              "properties": {
-                "enabled": {
-                  "type": "boolean",
-                  "description": "Create a PodDisruptionBudget for the instance's pods",
-                  "default": false
-                },
-                "labels": {
-                  "type": "object",
-                  "description": "Additional labels for the PodDisruptionBudget",
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "default": {}
-                },
-                "maxUnavailable": {
-                  "type": [
-                    "integer",
-                    "string"
-                  ],
-                  "description": "Pods a voluntary disruption may stop at once, as a number or percentage. Ignored when minAvailable is set.",
-                  "default": 1
-                },
-                "minAvailable": {
-                  "type": [
-                    "integer",
-                    "string"
-                  ],
-                  "description": "Pods that must stay available, as a number or percentage. Replaces maxUnavailable."
-                },
-                "unhealthyPodEvictionPolicy": {
-                  "type": "string",
-                  "enum": [
-                    "IfHealthyBudget",
-                    "AlwaysAllow"
-                  ],
-                  "description": "Whether pods that aren't ready may be evicted regardless of the budget",
-                  "default": "AlwaysAllow"
-                }
-              }
             }
           },
           "if": {
