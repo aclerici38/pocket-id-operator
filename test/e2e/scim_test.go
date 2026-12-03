@@ -285,6 +285,18 @@ var _ = Describe("SCIM Service Provider", Ordered, func() {
 			waitForConditionReason("pocketidoidcclient", clientName, userNS, "Ready", "SCIMSyncError")
 		})
 
+		It("should disable the provider and skip the sync when spec.scim.disabled is set", func() {
+			applyYAML(buildOIDCClientYAML(OIDCClientOptions{
+				Name: clientName,
+				SCIM: &SCIMConfig{
+					Endpoint: fmt.Sprintf("http://scim-missing.%s.svc:8080/v2", userNS),
+					Disabled: true,
+				},
+			}))
+			waitForReady("pocketidoidcclient", clientName, userNS)
+			Expect(getSCIMProvider(getField("pocketidoidcclient", clientName, userNS, ".status.clientID")).Disabled).To(BeTrue())
+		})
+
 		cleanupAfterAll(func() {
 			deleteObject("pocketidoidcclient", clientName, userNS)
 			waitForResourceDeleted("pocketidoidcclient", clientName, userNS)
@@ -405,6 +417,7 @@ type scimProvider struct {
 	Endpoint       string `json:"endpoint"`
 	HasToken       bool   `json:"hasToken"`
 	SkipCertVerify bool   `json:"skipCertVerify"`
+	Disabled       bool   `json:"disabled"`
 	LastSyncedAt   string `json:"lastSyncedAt"`
 }
 
