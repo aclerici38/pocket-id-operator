@@ -1860,16 +1860,18 @@ func oidcClientPredicate() predicate.Predicate {
 	return predicate.Or(predicate.GenerationChangedPredicate{}, predicate.AnnotationChangedPredicate{})
 }
 
-// userGroupPredicate also passes a change to status.groupID, which clients resolve group
-// references from, so a newly created group is granted access without waiting for a resync.
-// Other status updates stay filtered: a client reconcile rewrites the group's allowed clients
-// in Pocket-ID, so reacting to them would ping-pong between the two controllers (#103).
+// userGroupPredicate also passes a change to status.groupID, or to whether the group is usable,
+// which is what clients resolve group references from, so a newly created group is granted
+// access without waiting for a retry. Other status updates stay filtered: a client reconcile
+// rewrites the group's allowed clients in Pocket-ID, so reacting to them would ping-pong
+// between the two controllers (#103).
 func userGroupPredicate() predicate.Predicate {
 	return predicate.Or(predicate.GenerationChangedPredicate{}, predicate.Funcs{
 		UpdateFunc: func(e event.UpdateEvent) bool {
 			oldGroup, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDUserGroup)
 			newGroup, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-			return okOld && okNew && oldGroup.Status.GroupID != newGroup.Status.GroupID
+			return okOld && okNew && (oldGroup.Status.GroupID != newGroup.Status.GroupID ||
+				helpers.UserGroupUsable(oldGroup) != helpers.UserGroupUsable(newGroup))
 		},
 	})
 }

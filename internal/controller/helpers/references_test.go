@@ -218,6 +218,16 @@ func TestResolveUserGroupReferences_NotReady(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for user group waiting on clients at a stale generation")
 	}
+
+	// At the current generation it is usable: the referencing client may be what it waits for.
+	group.Status.Conditions[0].ObservedGeneration = 2
+	fc = fake.NewClientBuilder().WithScheme(scheme).WithObjects(group).Build()
+
+	ids, err := ResolveUserGroupReferences(ctx, fc, nil,
+		[]pocketidv1alpha1.NamespacedUserGroupReference{{Name: "group-b"}}, "default")
+	if err != nil || len(ids) != 1 || ids[0] != "gid-b" {
+		t.Fatalf("expected [gid-b] for user group waiting on clients, got %v, %v", ids, err)
+	}
 }
 
 func TestResolveUserGroupReferences_NotFound(t *testing.T) {
