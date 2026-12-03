@@ -283,36 +283,34 @@ var _ = Describe("Bidirectional UserGroup and OIDCClient Assignment", Ordered, f
 		})
 	})
 
-	Context("Recovery from missing OIDC client reference", func() {
-		It("should recover when referenced OIDC client becomes ready", func() {
-			By("creating a user group that references a non-existent OIDC client")
+	Context("Mutual references applied together", func() {
+		It("should make both Ready with the client restricted to the group", func() {
+			By("creating a user group and an OIDC client that reference each other")
 			createUserGroup(UserGroupOptions{
 				Name:               biRecoveryGroup,
 				GroupName:          "bi-recovery-group",
 				FriendlyName:       "BI Recovery Group",
 				AllowedOIDCClients: []ResourceRef{{Name: biRecoveryClient}},
 			})
-
-			By("verifying the group waits for the OIDC client")
-			waitForConditionReason("pocketidusergroup", biRecoveryGroup, userNS, "Ready", "WaitingForOIDCClients")
-
-			By("creating the missing OIDC client")
-			createOIDCClientAndWaitReady(OIDCClientOptions{
+			createOIDCClient(OIDCClientOptions{
 				Name:              biRecoveryClient,
 				AllowedUserGroups: []string{biRecoveryGroup},
 				CallbackURLs:      []string{"https://bi-recovery.example.com/callback"},
 			})
 
-			By("verifying the group becomes Ready")
+			By("verifying both become Ready")
+			waitForReady("pocketidoidcclient", biRecoveryClient, userNS)
 			waitForReady("pocketidusergroup", biRecoveryGroup, userNS)
 
-			By("verifying the client ID appears in the group's status")
+			By("verifying each records the other and the client is restricted in Pocket-ID")
 			clientID := getField("pocketidoidcclient", biRecoveryClient, userNS, ".status.clientID")
+			groupID := getField("pocketidusergroup", biRecoveryGroup, userNS, ".status.groupID")
 
 			Eventually(func(g Gomega) {
-				output := getField("pocketidusergroup", biRecoveryGroup, userNS, ".status.allowedOIDCClientIDs[*]")
-				g.Expect(output).To(ContainSubstring(clientID))
+				g.Expect(getField("pocketidusergroup", biRecoveryGroup, userNS, ".status.allowedOIDCClientIDs[*]")).To(ContainSubstring(clientID))
+				g.Expect(getField("pocketidoidcclient", biRecoveryClient, userNS, ".status.allowedUserGroupIDs[*]")).To(ContainSubstring(groupID))
 			}).Should(Succeed())
+			Expect(getOIDCClientFromPocketID(clientID)).To(ContainSubstring(`"isGroupRestricted":true`))
 		})
 	})
 })

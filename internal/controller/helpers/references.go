@@ -120,6 +120,15 @@ func ResolveUserGroupReferences(
 	return groupIDs, nil
 }
 
+// UserGroupUsable reports whether clients may use a group's ID. A group waiting only on its
+// clients is usable at its current generation: the referencing client may itself be what the
+// group is waiting for.
+func UserGroupUsable(group *pocketidv1alpha1.PocketIDUserGroup) bool {
+	ready := meta.FindStatusCondition(group.Status.Conditions, "Ready")
+	return ready != nil && (ready.Status == metav1.ConditionTrue ||
+		ready.Reason == ReasonWaitingForOIDCClients && ready.ObservedGeneration == group.Generation)
+}
+
 // userGroupCRGroupID returns the Pocket-ID group ID a PocketIDUserGroup CR resolved to.
 func userGroupCRGroupID(
 	ctx context.Context,
@@ -133,12 +142,7 @@ func userGroupCRGroupID(
 		return "", fmt.Errorf("get user group %s: %w", ref.Name, err)
 	}
 
-	// A group waiting only on its clients is usable at its current generation: the referencing
-	// client may itself be what the group is waiting for.
-	ready := meta.FindStatusCondition(group.Status.Conditions, "Ready")
-	usable := ready != nil && (ready.Status == metav1.ConditionTrue ||
-		ready.Reason == ReasonWaitingForOIDCClients && ready.ObservedGeneration == group.Generation)
-	if !usable {
+	if !UserGroupUsable(group) {
 		return "", fmt.Errorf("user group %s is not ready", ref.Name)
 	}
 

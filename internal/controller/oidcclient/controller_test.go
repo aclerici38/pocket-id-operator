@@ -3190,6 +3190,22 @@ func TestCredentialsSecretPredicate(t *testing.T) {
 	}
 }
 
+// A group becoming usable wakes the clients that reference it; other group status writes don't (#103).
+func TestUserGroupPredicate(t *testing.T) {
+	group := func(reason string) *pocketidinternalv1alpha1.PocketIDUserGroup {
+		return &pocketidinternalv1alpha1.PocketIDUserGroup{Status: pocketidinternalv1alpha1.PocketIDUserGroupStatus{
+			GroupID:    "gid",
+			Conditions: []metav1.Condition{{Type: "Ready", Status: metav1.ConditionFalse, Reason: reason}},
+		}}
+	}
+	if !userGroupPredicate().Update(event.UpdateEvent{ObjectOld: group("ReconcileError"), ObjectNew: group(helpers.ReasonWaitingForOIDCClients)}) {
+		t.Error("Update() for a group becoming usable = false, want true")
+	}
+	if userGroupPredicate().Update(event.UpdateEvent{ObjectOld: group("ReconcileError"), ObjectNew: group("APIClientError")}) {
+		t.Error("Update() for a still unusable group = true, want false")
+	}
+}
+
 // An instance's app URL change requeues only the OIDC clients that select it.
 func TestInstanceWatch(t *testing.T) {
 	inst := func(appURL string) *pocketidinternalv1alpha1.PocketIDInstance {
