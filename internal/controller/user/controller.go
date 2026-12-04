@@ -561,7 +561,7 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 		return nil
 	}
 	missing := make(map[string]bool)
-	var tokens []string
+	tokens := make(map[string]string)
 	for _, key := range user.Spec.APIKeys {
 		token, err := r.apiKeyToken(ctx, user, key.Name)
 		if err != nil {
@@ -572,7 +572,7 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 		}
 		// An expired token always fails the check, and a session wouldn't change that.
 		if expiresAt, _ := time.Parse(time.RFC3339, apiKeyStatus(user, key.Name).ExpiresAt); expiresAt.After(time.Now()) {
-			tokens = append(tokens, token)
+			tokens[key.Name] = token
 		}
 	}
 	if len(missing) == 0 && apiKeysConverged(user) {
@@ -580,14 +580,17 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 		if _, checked := r.apiKeysChecked.Load(user.UID); checked {
 			return nil
 		}
-		valid, err := true, error(nil)
-		for i := 0; valid && err == nil && i < len(tokens); i++ {
-			valid, err = apiClient.APIKeyValid(ctx, tokens[i])
+		// A rejected token is renewed like a missing one.
+		for name, token := range tokens {
+			valid, err := apiClient.APIKeyValid(ctx, token)
+			if err != nil {
+				return fmt.Errorf("check API key token: %w", err)
+			}
+			if !valid {
+				missing[name] = true
+			}
 		}
-		if err != nil {
-			return fmt.Errorf("check API key token: %w", err)
-		}
-		if valid {
+		if len(missing) == 0 {
 			r.apiKeysChecked.Store(user.UID, struct{}{})
 			return nil
 		}

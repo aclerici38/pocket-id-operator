@@ -85,6 +85,10 @@ func newFakeKeys(t *testing.T, writeStatus int, keys ...pid.APIKeyDto) (*pocketi
 		delete(f.keys, id)
 		return nil
 	}))
+	// Pocket-ID rejects every stored token; only a process checking converged keys asks.
+	mux.HandleFunc("GET /api/features", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	})
 
 	return pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -157,6 +161,7 @@ func TestReconcileAPIKeys(t *testing.T) {
 		stored      []pid.APIKeyDto
 		writeStatus int
 		emptyToken  bool
+		converged   bool
 		wantWrites  []string
 		wantStatus  []pocketidinternalv1alpha1.APIKeyStatus
 		wantToken   string
@@ -248,6 +253,16 @@ func TestReconcileAPIKeys(t *testing.T) {
 			wantToken:  "renewed-token",
 		},
 		{
+			name:       "renews a rejected token with the existing expiry when none is set",
+			spec:       func(s *pocketidinternalv1alpha1.APIKeySpec) { s.ExpiresAt = "" },
+			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
+			stored:     []pid.APIKeyDto{stored},
+			converged:  true,
+			wantWrites: []string{"POST " + renew1Path},
+			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.LastUsedAt = lastUsedAt }),
+			wantToken:  "renewed-token",
+		},
+		{
 			name:       "keeps the expiry Pocket-ID chose when none is set",
 			spec:       func(s *pocketidinternalv1alpha1.APIKeySpec) { s.ExpiresAt = "" },
 			status:     []pocketidinternalv1alpha1.APIKeyStatus{tracked},
@@ -268,6 +283,9 @@ func TestReconcileAPIKeys(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "user", Namespace: "default"},
 				Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: []pocketidinternalv1alpha1.APIKeySpec{keySpec}},
 				Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "user-1", APIKeys: tt.status},
+			}
+			if tt.converged {
+				user.Status.Conditions = []metav1.Condition{{Type: "Ready", Status: metav1.ConditionTrue}}
 			}
 			tokenSecret := storedKeySecret(user)
 			if tt.emptyToken {
