@@ -706,6 +706,46 @@ func TestReconcileSecret_AdoptsMigratedSecretWithoutRotating(t *testing.T) {
 	}
 }
 
+// Renaming spec.secret.name moves the credential rather than minting one, which would revoke the
+// secret apps still use.
+func TestReconcileSecret_RenameCarriesTheCredentialOver(t *testing.T) {
+	ctx := context.Background()
+	oidcClient := retentionClient(nil)
+	oidcClient.UID = "client-uid"
+	oidcClient.Spec.Secret = &pocketidinternalv1alpha1.OIDCClientSecretSpec{Name: "renamed"}
+	instance := retentionInstance()
+	old := credentialsSecret()
+	old.Labels = common.ManagedByLabels(nil)
+	old.Annotations = map[string]string{lastRotatedAtAnnotation: "2026-01-01T00:00:00Z"}
+	old.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(oidcClient, pocketidinternalv1alpha1.GroupVersion.WithKind("PocketIDOIDCClient"))}
+	r := retentionReconciler(t, oidcClient, instance, old)
+
+	creates := 0
+	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
+
+	observed := []pid.OIDCClientSecretDto{secretWithPrefix("ours", pocketid.SecretPrefix(storedSecretValue), time.Hour)}
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
+		t.Fatalf("ReconcileSecret: %v", err)
+	}
+	if creates != 0 {
+		t.Fatalf("expected no secret to be minted for a rename, got %d", creates)
+	}
+
+	renamed := &corev1.Secret{}
+	if err := r.Get(ctx, client.ObjectKey{Name: "renamed", Namespace: testNamespace}, renamed); err != nil {
+		t.Fatalf("get renamed secret: %v", err)
+	}
+	if got := string(renamed.Data["client_secret"]); got != storedSecretValue {
+		t.Fatalf("expected the credential to be carried over, got %q", got)
+	}
+	if got := renamed.Annotations[lastRotatedAtAnnotation]; got != "2026-01-01T00:00:00Z" {
+		t.Errorf("expected the rotation timestamp to be carried over, got %q", got)
+	}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(old), &corev1.Secret{}); !apierrors.IsNotFound(err) {
+		t.Errorf("expected the old secret to be deleted, got %v", err)
+	}
+}
+
 // A stored value matching none of the client's secrets authenticates nothing, so it is replaced
 // even with no rotation scheduled.
 func TestReconcileSecret_MintsWhenStoredSecretNoLongerExists(t *testing.T) {

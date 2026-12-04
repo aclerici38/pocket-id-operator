@@ -2066,7 +2066,7 @@ func TestSecretRegenDecision(t *testing.T) {
 		regenAnnotation bool
 		staleAnnotation bool // only the cached copy still carries the annotation
 		rotation        *pocketidinternalv1alpha1.ClientSecretRotation
-		secret          *corev1.Secret // nil = not in the store
+		secret          *corev1.Secret // nil = none stored
 		wantRegen       bool
 		wantScheduled   bool
 	}{
@@ -2098,14 +2098,14 @@ func TestSecretRegenDecision(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "test-instance", Namespace: testNamespace},
 			}
 
-			objs := []client.Object{instance, stored}
-			if tc.secret != nil {
-				objs = append(objs, tc.secret)
+			existing := tc.secret
+			if existing == nil {
+				existing = &corev1.Secret{}
 			}
-			fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
+			fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(instance, stored).Build()
 
 			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
-			decision, err := r.secretRegenDecision(ctx, oidcClient, instance, secretName)
+			decision, err := r.secretRegenDecision(ctx, oidcClient, instance, existing)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
