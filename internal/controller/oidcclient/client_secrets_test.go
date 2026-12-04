@@ -26,6 +26,7 @@ import (
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
 	"github.com/aclerici38/pocket-id-operator/internal/metrics"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
@@ -1073,5 +1074,49 @@ func TestReconcileSecret_RotationRetiresThePreviousSecret(t *testing.T) {
 	}
 	if len(deleted) != 1 || deleted[0] != "previous" {
 		t.Fatalf("expected the previous secret to be retired, got %v", deleted)
+	}
+}
+
+// A manual rotation is done once its Secret is written. A failure after that, here retiring the
+// previous secret, must not leave the request pending, or the retry mints again and retires the
+// secret apps may already have loaded.
+func TestReconcileSecret_ManualRotationClearsRequestBeforeRetirement(t *testing.T) {
+	ctx := context.Background()
+	oidcClient := retentionClient(nil)
+	oidcClient.Annotations = map[string]string{regenerateClientSecretAnnotation: "true"}
+	instance := retentionInstance()
+	r := retentionReconciler(t, oidcClient, instance, credentialsSecret())
+
+	previous := secretWithPrefix("previous", pocketid.SecretPrefix(storedSecretValue), 24*time.Hour)
+	creates := 0
+	apiClient := pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.Method {
+		case http.MethodPost:
+			creates++
+			writeCreatedClientSecret(w, "rotated-secret")
+		case http.MethodDelete:
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `[{"id":%q,"prefix":%q,"isActive":true}]`, previous.ID, previous.Prefix)
+		}
+	}))
+
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, []pid.OIDCClientSecretDto{previous}, ""); err == nil {
+		t.Fatal("expected the failed retirement to surface")
+	}
+
+	live := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(oidcClient), live); err != nil {
+		t.Fatalf("get OIDC client: %v", err)
+	}
+	if helpers.HasAnnotation(live, regenerateClientSecretAnnotation, "true") {
+		t.Fatal("expected the regenerate annotation to be removed once the rotated secret was stored")
+	}
+
+	rotated := secretWithPrefix("rotated", pocketid.SecretPrefix("rotated-secret"), 0)
+	_ = r.ReconcileSecret(ctx, live, instance, apiClient, []pid.OIDCClientSecretDto{previous, rotated}, "")
+	if creates != 1 {
+		t.Fatalf("expected exactly one mint across the failed pass and its retry, got %d", creates)
 	}
 }
