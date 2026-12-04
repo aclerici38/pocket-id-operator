@@ -3,10 +3,13 @@ package common
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 )
@@ -132,5 +135,50 @@ func TestSelectInstance_InvalidSelector(t *testing.T) {
 		t.Fatal("expected an error for an invalid selector")
 	} else if errors.Is(err, ErrNoInstance) || errors.Is(err, ErrMultipleInstance) {
 		t.Errorf("invalid selector should not be reported as a count problem: %v", err)
+	}
+}
+
+// An instance becoming usable requeues only the dependents that select it.
+func TestInstanceWatch(t *testing.T) {
+	inst := func(ready metav1.ConditionStatus, version string) *pocketidinternalv1alpha1.PocketIDInstance {
+		i := instanceIn("ns-a", "pocket-id", map[string]string{"env": "prod"})
+		i.Status.Version = version
+		i.Status.Conditions = []metav1.Condition{{Type: "Ready", Status: ready}}
+		return i
+	}
+	for _, tc := range []struct {
+		name     string
+		old, new *pocketidinternalv1alpha1.PocketIDInstance
+		want     bool
+	}{
+		{"ready with a supported version", inst(metav1.ConditionFalse, MinimumSupportedPocketIDVersion), inst(metav1.ConditionTrue, MinimumSupportedPocketIDVersion), true},
+		{"version lands after ready", inst(metav1.ConditionTrue, ""), inst(metav1.ConditionTrue, MinimumSupportedPocketIDVersion), true},
+		{"ready without a version", inst(metav1.ConditionFalse, ""), inst(metav1.ConditionTrue, ""), false},
+		{"still usable", inst(metav1.ConditionTrue, MinimumSupportedPocketIDVersion), inst(metav1.ConditionTrue, MinimumSupportedPocketIDVersion), false},
+		{"going down", inst(metav1.ConditionTrue, MinimumSupportedPocketIDVersion), inst(metav1.ConditionFalse, MinimumSupportedPocketIDVersion), false},
+	} {
+		if got := InstanceBecameUsable().Update(event.UpdateEvent{ObjectOld: tc.old, ObjectNew: tc.new}); got != tc.want {
+			t.Errorf("%s: Update() = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+
+	user := func(name string, sel *metav1.LabelSelector) client.Object {
+		return &pocketidinternalv1alpha1.PocketIDUser{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns-a"},
+			Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{InstanceSelector: sel},
+		}
+	}
+	c := fake.NewClientBuilder().WithScheme(deleteScheme(t)).WithObjects(
+		user("default", nil),
+		user("matching", selector(map[string]string{"env": "prod"})),
+		user("other", selector(map[string]string{"env": "dev"})),
+	).Build()
+
+	var got []string
+	for _, req := range instanceDependents(context.Background(), c, &pocketidinternalv1alpha1.PocketIDUserList{}, inst(metav1.ConditionTrue, "")) {
+		got = append(got, req.Name)
+	}
+	if want := []string{"default", "matching"}; !slices.Equal(got, want) {
+		t.Errorf("requests = %v, want %v", got, want)
 	}
 }
