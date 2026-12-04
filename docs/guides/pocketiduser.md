@@ -66,8 +66,8 @@ During key issuance, a status entry without an ID records the pending request. O
 - Changing `description` or `scopes` updates the key in place, keeping its token. Changing an explicit `expiresAt` renews the key, which replaces the token in its Secret and revokes the old one immediately. If you omit `expiresAt`, the key expires a year after creation.
 - Deleting the managed token Secret or emptying its token renews the same API key and preserves its expiry unless you also change `expiresAt` to a new date. Consumers must reload the replacement token.
 - Keys can only be managed in a session as their owner. Pocket-ID rate-limits starting sessions per client IP, and may email the user about each one as a new sign-in from `Pocket ID Operator - API key sync`. So the operator only starts one after the `PocketIDUser` spec changes, after a reconcile fails, when a managed token is missing, or when it starts and Pocket-ID rejects a stored token that hasn't expired. While Pocket-ID is throttling the operator, the user reports `Ready=False` with reason `RateLimited` and retries after the delay Pocket-ID asks for. A key deleted outside the operator, e.g. in the Pocket-ID UI, is recreated then with a new token, and a key edited outside the operator is reverted at its next session. To replace a key yourself, remove the entry and add it again.
-- Removing an entry deletes the key from Pocket-ID along with its Secret.
-- While `spec.disabled` is `true`, Pocket-ID won't let the operator start a session for the user, so changes to `spec.apiKeys` wait until the user is enabled again.
+- Removing an entry, or deleting the `PocketIDUser`, deletes the key from Pocket-ID along with its Secret. Keys created outside the operator are left alone.
+- While `spec.disabled` is `true`, Pocket-ID won't let the operator start a session for the user, so changes to `spec.apiKeys` wait until the user is enabled again. Deleting a disabled user's `PocketIDUser` leaves its keys in Pocket-ID.
 
 ## Deletion
 
