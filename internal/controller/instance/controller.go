@@ -224,7 +224,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	// Skip the API steps on failure: the version check could halt on a pod the failed apply left running.
 	reconcileErr := stderrors.Join(errs...)
-	if err := stderrors.Join(reconcileErr, r.updateStatus(ctx, instance, draining, failReason, reconcileErr)); err != nil {
+	rolledOut, statusErr := r.updateStatus(ctx, instance, draining, failReason, reconcileErr)
+	if err := stderrors.Join(reconcileErr, statusErr); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -232,6 +233,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// No pod serves the API meanwhile, so there's nothing to ask it.
 	if draining {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+	}
+	// The workload's status update that ends the rollout triggers the next reconcile.
+	if !rolledOut {
+		return ctrl.Result{}, nil
 	}
 
 	apiCtx, cancel := context.WithTimeout(ctx, apiTimeout)
@@ -1136,12 +1141,13 @@ func (r *Reconciler) haltIfUnsupportedVersion(log logr.Logger, instance *pocketi
 }
 
 // updateStatus sets Ready from the workload, or to False with failReason when reconcileErr is set
-// or Draining while every pod stops.
-func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, draining bool, failReason string, reconcileErr error) error {
+// or Draining while every pod stops. It reports whether every pod runs the current template.
+func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, draining bool, failReason string, reconcileErr error) (rolledOut bool, err error) {
 	base := instance.DeepCopy()
 	ready := metav1.ConditionFalse
 	reason := "Progressing"
 	message := "Workload is starting up"
+	rolledOut = true
 
 	if reconcileErr != nil {
 		reason, message = failReason, reconcileErr.Error()
@@ -1150,6 +1156,7 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 	} else if instance.Spec.DeploymentType == "StatefulSet" {
 		sts := &appsv1.StatefulSet{}
 		if err := r.Get(ctx, client.ObjectKeyFromObject(instance), sts); err == nil {
+			rolledOut = sts.Status.ObservedGeneration >= sts.Generation && sts.Status.UpdatedReplicas == sts.Status.Replicas
 			if sts.Status.ReadyReplicas > 0 {
 				ready = metav1.ConditionTrue
 				reason = "Ready"
@@ -1159,12 +1166,18 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 	} else {
 		deployment := &appsv1.Deployment{}
 		if err := r.Get(ctx, client.ObjectKeyFromObject(instance), deployment); err == nil {
+			rolledOut = deployment.Status.ObservedGeneration >= deployment.Generation && deployment.Status.UpdatedReplicas == deployment.Status.Replicas
 			if deployment.Status.AvailableReplicas > 0 {
 				ready = metav1.ConditionTrue
 				reason = "Ready"
 				message = "Deployment has available replicas"
 			}
 		}
+	}
+
+	// Until every pod runs the current template, an old one may answer the version check.
+	if !rolledOut {
+		instance.Status.Version = ""
 	}
 
 	meta.SetStatusCondition(&instance.Status.Conditions, metav1.Condition{
@@ -1181,11 +1194,11 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 	}
 
 	if err := common.PatchStatus(ctx, r.Client, instance, base); err != nil {
-		return err
+		return false, err
 	}
 
 	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, ready == metav1.ConditionTrue)
-	return nil
+	return rolledOut, nil
 }
 
 // generateSecureToken generates a cryptographically secure random token
