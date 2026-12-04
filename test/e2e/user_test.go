@@ -317,29 +317,41 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 			Expect(pocketIDStatusForAPIKey(issued.Token, "/api/users/me")).To(Equal(http.StatusUnauthorized))
 		})
 
-		It("should revoke an API key removed from spec", func() {
+		It("should revoke an API key removed from spec or deleted with its user", func() {
 			const userName = "test-apikey-revoke-user"
 
 			createUserAndWaitReady(UserOptions{
-				Name:    userName,
-				APIKeys: []APIKeySpec{{Name: "revoked-key", Description: "Revoked API key", Scopes: []string{"account:read"}}},
+				Name: userName,
+				APIKeys: []APIKeySpec{
+					{Name: "revoked-key", Description: "Revoked API key", Scopes: []string{"account:read"}},
+					{Name: "deleted-key", Scopes: []string{"account:read"}},
+				},
 			})
 
-			secretName := getField("pocketiduser", userName, userNS, ".status.apiKeys[0].secretName")
-			token := secretData(secretName, userNS, "token")
+			tokenFor := func(name string) string {
+				return secretData(getField("pocketiduser", userName, userNS,
+					fmt.Sprintf(".status.apiKeys[?(@.name=='%s')].secretName", name)), userNS, "token")
+			}
+			token, keptToken := tokenFor("revoked-key"), tokenFor("deleted-key")
 			Expect(pocketIDUsernameForAPIKey(token)).To(Equal(userName))
 			// A new operator process checks tokens against /api/features instead of starting a session.
 			Expect(pocketIDStatusForAPIKey(token, "/api/features")).To(Equal(http.StatusOK))
 
-			By("removing the key from spec")
-			Expect(patchObject("pocketiduser", userName, userNS, `{"spec":{"apiKeys":null}}`)).To(Succeed())
+			By("removing one key from spec")
+			Expect(patchObject("pocketiduser", userName, userNS,
+				`{"spec":{"apiKeys":[{"name":"deleted-key","scopes":["account:read"]}]}}`)).To(Succeed())
 			Eventually(func(g Gomega) {
-				g.Expect(getField("pocketiduser", userName, userNS, ".status.apiKeys")).To(BeEmpty())
+				g.Expect(getField("pocketiduser", userName, userNS, ".status.apiKeys[?(@.name=='revoked-key')]")).To(BeEmpty())
 			}).Should(Succeed())
 
-			By("verifying Pocket-ID no longer accepts the token")
+			By("verifying Pocket-ID no longer accepts its token, but still accepts the kept one")
 			Expect(pocketIDStatusForAPIKey(token, "/api/users/me")).To(Equal(http.StatusUnauthorized))
 			Expect(pocketIDStatusForAPIKey(token, "/api/features")).To(Equal(http.StatusUnauthorized))
+			Expect(pocketIDStatusForAPIKey(keptToken, "/api/users/me")).To(Equal(http.StatusOK))
+
+			By("deleting the user, which stays in Pocket-ID")
+			Expect(deleteObjectAndWait("pocketiduser", userName, userNS, time.Minute)).To(Succeed())
+			Expect(pocketIDStatusForAPIKey(keptToken, "/api/users/me")).To(Equal(http.StatusUnauthorized))
 		})
 
 		It("should authorize a key for its scopes and nothing else", func() {

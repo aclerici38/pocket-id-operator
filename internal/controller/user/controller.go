@@ -195,8 +195,11 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 
 	// Only delete user from Pocket-ID if the annotation is set to "true"
 	shouldDeleteFromPocketID := helpers.HasAnnotation(user, DeleteFromPocketIDAnnotation, "true")
+	if user.Status.UserID != "" && !shouldDeleteFromPocketID {
+		log.Info("Skipping Pocket-ID user deletion (annotation not set)", "userID", user.Status.UserID, "annotation", DeleteFromPocketIDAnnotation)
+	}
 
-	if user.Status.UserID != "" && shouldDeleteFromPocketID {
+	if user.Status.UserID != "" && (shouldDeleteFromPocketID || len(user.Status.APIKeys) > 0) {
 		instance, err := common.SelectInstance(ctx, r.Client, user.Spec.InstanceSelector)
 		if err != nil {
 			if stderrors.Is(err, common.ErrNoInstance) {
@@ -218,20 +221,30 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, user *pocketidinternal
 				log.Error(err, "Failed to get API client for delete")
 				return ctrl.Result{}, err
 			}
-			log.Info("Deleting user from Pocket-ID", "userID", user.Status.UserID)
-			// A user already gone from Pocket-ID must not hold the finalizer.
-			if err := pid.Check(apiClient.DeleteUser(ctx, user.Status.UserID)); err != nil {
-				if !pocketid.IsNotFoundError(err) {
-					log.Error(err, "Failed to delete user from Pocket-ID")
-					return ctrl.Result{}, err
+			if shouldDeleteFromPocketID {
+				log.Info("Deleting user from Pocket-ID", "userID", user.Status.UserID)
+				// A user already gone from Pocket-ID must not hold the finalizer.
+				if err := pid.Check(apiClient.DeleteUser(ctx, user.Status.UserID)); err != nil {
+					if !pocketid.IsNotFoundError(err) {
+						log.Error(err, "Failed to delete user from Pocket-ID")
+						return ctrl.Result{}, err
+					}
+					log.Info("User already absent from Pocket-ID, treating delete as complete", "userID", user.Status.UserID)
+				} else {
+					metrics.ResourceOperations.WithLabelValues("PocketIDUser", "deleted").Inc()
 				}
-				log.Info("User already absent from Pocket-ID, treating delete as complete", "userID", user.Status.UserID)
+			} else if user.Spec.Disabled {
+				log.Info("Leaving the API keys of a disabled user; Pocket-ID rejects them until it is re-enabled", "userID", user.Status.UserID)
 			} else {
-				metrics.ResourceOperations.WithLabelValues("PocketIDUser", "deleted").Inc()
+				// A kept user's keys would outlive the resource, so prune them all.
+				// A user already gone from Pocket-ID took its keys with it.
+				user.Spec.APIKeys = nil
+				if err := r.reconcileAPIKeys(ctx, user, apiClient, instance.Namespace, instance.Name); err != nil && !pocketid.IsNotFoundError(err) {
+					log.Error(err, "Failed to revoke API keys")
+					return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
+				}
 			}
 		}
-	} else if user.Status.UserID != "" {
-		log.Info("Skipping Pocket-ID user deletion (annotation not set)", "userID", user.Status.UserID, "annotation", DeleteFromPocketIDAnnotation)
 	}
 
 	metrics.DeleteReadinessGauge("PocketIDUser", user.Namespace, user.Name)
