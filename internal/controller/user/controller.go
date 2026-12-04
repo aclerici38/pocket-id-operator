@@ -616,7 +616,7 @@ func (r *Reconciler) reconcileAPIKey(ctx context.Context, user *pocketidinternal
 
 	if !exists {
 		var err error
-		key, err = r.recoverPendingAPIKey(ctx, user, session, spec.Name, secretName, current)
+		key, err = r.recoverAPIKey(ctx, user, session, spec.Name, secretName, current)
 		if err != nil {
 			return err
 		}
@@ -750,22 +750,27 @@ func issuanceMarker(user *pocketidinternalv1alpha1.PocketIDUser, name string) st
 	return fmt.Sprintf("pocketid.internal/pending/%s/%s", user.UID, name)
 }
 
-// Until status holds the ID, recover a committed POST by its temporary description.
-func (r *Reconciler) recoverPendingAPIKey(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, session *pid.Client, name, secretName string, current map[string]pid.APIKeyDto) (pid.APIKeyDto, error) {
-	key, err := pendingAPIKey(user, name, current)
-	if err != nil || key.ID == "" {
-		return key, err
-	}
+// Until status holds the ID, recover the key whose token the Secret holds, revoking a pending issuance it doesn't.
+func (r *Reconciler) recoverAPIKey(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, session *pid.Client, name, secretName string, current map[string]pid.APIKeyDto) (pid.APIKeyDto, error) {
 	secret := &corev1.Secret{}
-	err = r.APIReader.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, secret)
+	err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, secret)
 	if client.IgnoreNotFound(err) != nil {
 		return pid.APIKeyDto{}, err
 	}
-	if err == nil && metav1.IsControlledBy(secret, user) && secret.Annotations[apiKeyIDAnnotation] == key.ID && len(secret.Data[APIKeySecretKey]) > 0 {
-		return key, nil
+	savedID := ""
+	if err == nil && metav1.IsControlledBy(secret, user) && len(secret.Data[APIKeySecretKey]) > 0 {
+		savedID = secret.Annotations[apiKeyIDAnnotation]
 	}
-	// No durable token for this issuance. Revoke it before creating its replacement.
-	return pid.APIKeyDto{}, revokeAPIKey(ctx, session, key.ID)
+	pending, err := pendingAPIKey(user, name, current)
+	if err != nil {
+		return pid.APIKeyDto{}, err
+	}
+	if pending.ID != "" && pending.ID != savedID {
+		if err := revokeAPIKey(ctx, session, pending.ID); err != nil {
+			return pid.APIKeyDto{}, err
+		}
+	}
+	return current[savedID], nil
 }
 
 func pendingAPIKey(user *pocketidinternalv1alpha1.PocketIDUser, name string, current map[string]pid.APIKeyDto) (pid.APIKeyDto, error) {
