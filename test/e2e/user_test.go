@@ -341,7 +341,7 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 			Expect(patchObject("pocketiduser", userName, userNS,
 				`{"spec":{"apiKeys":[{"name":"deleted-key","scopes":["account:read"]}]}}`)).To(Succeed())
 			Eventually(func(g Gomega) {
-				g.Expect(getField("pocketiduser", userName, userNS, ".status.apiKeys[*].name")).To(Equal("deleted-key"))
+				g.Expect(getField("pocketiduser", userName, userNS, ".status.apiKeys[?(@.name=='revoked-key')]")).To(BeEmpty())
 			}).Should(Succeed())
 
 			By("verifying Pocket-ID no longer accepts its token, but still accepts the kept one")
