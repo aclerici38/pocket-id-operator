@@ -1117,7 +1117,8 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	}
 
 	// Checked before minting: a mint whose Secret write then fails is retried every reconcile.
-	if err := r.checkSecretWritable(ctx, oidcClient, secretName); err != nil {
+	existing, previous, err := r.storedSecret(ctx, oidcClient, secretName)
+	if err != nil {
 		return err
 	}
 
@@ -1156,8 +1157,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	var minted *pid.OIDCClientSecretDto
 	var scheduledRotation bool
 	if !isPublicClient(oidcClient) && oidcClient.Status.ClientID != "" {
-		var err error
-		minted, scheduledRotation, err = r.reconcileClientSecretData(ctx, oidcClient, instance, apiClient, observed, declared, secretName, keys, secretData)
+		minted, scheduledRotation, err = r.reconcileClientSecretData(ctx, oidcClient, instance, apiClient, observed, declared, existing, keys, secretData)
 		if err != nil {
 			return err
 		}
@@ -1178,11 +1178,16 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 
 	// Not CreateOrPatch: Update's resourceVersion check rejects a write based on a stale cached
 	// Secret, so a pass that minted from stale state discards its mint below rather than storing a second one.
-	_, err := controllerutil.CreateOrUpdate(ctx, r.Client, secret, func() error {
+	_, err = controllerutil.CreateOrUpdate(ctx, r.Client, secret, func() error {
 		if secret.Labels == nil {
 			secret.Labels = make(map[string]string, len(secretLabels))
 		}
 		maps.Copy(secret.Labels, secretLabels)
+
+		// A renamed Secret keeps the rotation timestamps, so the schedule doesn't restart.
+		if secret.ResourceVersion == "" {
+			secret.Annotations = maps.Clone(existing.Annotations)
+		}
 
 		// Add user annotations
 		reconcileSecretAnnotations(secret, secretAnnotations)
@@ -1219,6 +1224,10 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	// failure after the write must not mint again.
 	if err := r.clearRegenerateClientSecretAnnotation(ctx, oidcClient); err != nil {
 		return fmt.Errorf("failed to remove regenerate-client-secret annotation: %w", err)
+	}
+
+	if err := r.deleteSecrets(ctx, oidcClient, previous); err != nil {
+		return err
 	}
 
 	// Retirement waits until the credential is durably stored. The declared-secret path does its
@@ -1375,7 +1384,7 @@ func (r *Reconciler) reconcileClientSecretData(
 	apiClient *pocketid.Client,
 	observed []pid.OIDCClientSecretDto,
 	declared string,
-	secretName string,
+	existing *corev1.Secret,
 	keys pocketidinternalv1alpha1.OIDCClientSecretKeys,
 	secretData map[string][]byte,
 ) (minted *pid.OIDCClientSecretDto, scheduledRotation bool, err error) {
@@ -1399,11 +1408,8 @@ func (r *Reconciler) reconcileClientSecretData(
 
 		// A stored client_secret can only have been minted by the operator (created
 		// client); keep it. Adopted clients never have one.
-		existing := &corev1.Secret{}
-		if err := r.Get(ctx, client.ObjectKey{Name: secretName, Namespace: oidcClient.Namespace}, existing); err == nil {
-			if v, ok := existing.Data[keys.ClientSecret]; ok {
-				secretData[keys.ClientSecret] = v
-			}
+		if v, ok := existing.Data[keys.ClientSecret]; ok {
+			secretData[keys.ClientSecret] = v
 		}
 
 		if helpers.HasAnnotation(oidcClient, regenerateClientSecretAnnotation, "true") {
@@ -1417,7 +1423,7 @@ func (r *Reconciler) reconcileClientSecretData(
 	// as a visible 0→1 step for increase()/rate() rather than a dropped first sample.
 	metrics.InitOIDCClientRotationCounters(oidcClient.Namespace, oidcClient.Name)
 
-	decision, err := r.secretRegenDecision(ctx, oidcClient, instance, secretName)
+	decision, err := r.secretRegenDecision(ctx, oidcClient, instance, existing)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1509,17 +1515,12 @@ type regenDecision struct {
 	evaluated bool
 }
 
-// secretRegenDecision fetches the existing client secret (if any) and decides whether it
-// needs to be regenerated and what triggered the regeneration. When a scheduled rotation was
-// due but deferred by a downstream gate, it records the deferral metric.
+// secretRegenDecision decides whether the client secret stored in existing needs to be
+// regenerated and what triggered the regeneration. When a scheduled rotation was due but
+// deferred by a downstream gate, it records the deferral metric.
 // Extracted to keep ReconcileSecret under the cyclomatic complexity limit.
-func (r *Reconciler) secretRegenDecision(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, secretName string) (regenDecision, error) {
-	d := regenDecision{existing: &corev1.Secret{}}
-	getErr := r.Get(ctx, client.ObjectKey{Name: secretName, Namespace: oidcClient.Namespace}, d.existing)
-	if getErr != nil {
-		d.regenerate, d.trigger = true, "initial"
-		return d, nil
-	}
+func (r *Reconciler) secretRegenDecision(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, existing *corev1.Secret) (regenDecision, error) {
+	d := regenDecision{existing: existing}
 	keys := r.GetSecretKeys(oidcClient)
 	if len(d.existing.Data[keys.ClientSecret]) == 0 {
 		d.regenerate, d.trigger = true, "initial"
@@ -1677,6 +1678,46 @@ func (r *Reconciler) rotationDue(ctx context.Context, oidcClient *pocketidintern
 	return eval, nil
 }
 
+// storedSecret returns the credentials Secret at name, or after a rename of spec.secret.name the
+// newest one this client still controls under another name; empty when there is neither. It also
+// returns those others, which the rename leaves behind.
+func (r *Reconciler) storedSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, name string) (*corev1.Secret, []corev1.Secret, error) {
+	existing, err := r.checkSecretWritable(ctx, oidcClient, name)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	owned := &corev1.SecretList{}
+	if err := r.List(ctx, owned, client.InNamespace(oidcClient.Namespace), client.MatchingLabels(common.ManagedByLabels(nil))); err != nil {
+		return nil, nil, fmt.Errorf("failed to list secrets: %w", err)
+	}
+	previous := slices.DeleteFunc(owned.Items, func(s corev1.Secret) bool {
+		return s.Name == name || !metav1.IsControlledBy(&s, oidcClient)
+	})
+
+	if existing == nil {
+		existing = &corev1.Secret{}
+		if len(previous) > 0 {
+			newest := slices.MaxFunc(previous, func(a, b corev1.Secret) int {
+				return a.CreationTimestamp.Compare(b.CreationTimestamp.Time)
+			})
+			existing = &newest
+		}
+	}
+	return existing, previous, nil
+}
+
+// deleteSecrets deletes the Secrets a rename of spec.secret.name left behind, once the credential
+// is stored under the new name.
+func (r *Reconciler) deleteSecrets(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, secrets []corev1.Secret) error {
+	for _, secret := range secrets {
+		if err := helpers.DeleteSecretIfManaged(ctx, r.Client, oidcClient, secret.Name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // storeClientSecret reports whether the client secret should be stored in the
 // Secret (and therefore regenerated when needed). Defaults to true.
 func storeClientSecret(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) bool {
@@ -1686,28 +1727,28 @@ func storeClientSecret(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) 
 	return true
 }
 
-// checkSecretWritable returns errSecretConflict when the credentials Secret exists but this client
-// cannot write it. The cache holds only managed Secrets, so a miss is confirmed against the API
-// server before treating the name as free.
-func (r *Reconciler) checkSecretWritable(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, name string) error {
+// checkSecretWritable returns the credentials Secret at name, nil when there is none, or
+// errSecretConflict when it exists but this client cannot write it. The cache holds only managed
+// Secrets, so a miss is confirmed against the API server before treating the name as free.
+func (r *Reconciler) checkSecretWritable(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, name string) (*corev1.Secret, error) {
 	key := client.ObjectKey{Namespace: oidcClient.Namespace, Name: name}
 	secret := &corev1.Secret{}
 	err := r.Get(ctx, key, secret)
 	if apierrors.IsNotFound(err) {
 		if err = r.APIReader.Get(ctx, key, secret); apierrors.IsNotFound(err) {
-			return nil
+			return nil, nil
 		}
 		if err == nil && !common.IsManagedByOperator(secret) {
-			return fmt.Errorf("%w: Secret %q exists and is not managed by the operator", errSecretConflict, name)
+			return nil, fmt.Errorf("%w: Secret %q exists and is not managed by the operator", errSecretConflict, name)
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("failed to get secret: %w", err)
+		return nil, fmt.Errorf("failed to get secret: %w", err)
 	}
 	if owner := metav1.GetControllerOf(secret); owner != nil && owner.UID != oidcClient.UID {
-		return fmt.Errorf("%w: Secret %q is controlled by %s %q", errSecretConflict, name, owner.Kind, owner.Name)
+		return nil, fmt.Errorf("%w: Secret %q is controlled by %s %q", errSecretConflict, name, owner.Kind, owner.Name)
 	}
-	return nil
+	return secret, nil
 }
 
 // discardUnstoredMint deletes a minted secret that a failed Secret write didn't store: left behind,

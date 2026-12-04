@@ -589,7 +589,7 @@ func TestReconcileClientSecretData_DeclaredSecretIsMirrored(t *testing.T) {
 
 	// apiClient is nil: the declarative path must never reach the regenerate call.
 	rotatedAt, scheduled, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData)
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, &corev1.Secret{}, keys, secretData)
 	if err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
@@ -610,7 +610,7 @@ func TestReconcileClientSecretData_DeclaredSecretRespectsStoreClientSecret(t *te
 	secretData := map[string][]byte{}
 
 	if _, _, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData); err != nil {
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, &corev1.Secret{}, keys, secretData); err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
 	if _, exists := secretData[keys.ClientSecret]; exists {
@@ -630,7 +630,7 @@ func TestReconcileClientSecretData_DeclaredSecretIgnoresRegenerateAnnotation(t *
 
 	// A nil apiClient makes any regeneration attempt fail loudly instead of passing silently.
 	rotatedAt, _, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData)
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, &corev1.Secret{}, keys, secretData)
 	if err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
@@ -655,7 +655,7 @@ func TestReconcileClientSecretData_DeclaredSecretSuppressesInitialMint(t *testin
 	secretData := map[string][]byte{}
 
 	rotatedAt, _, err := r.reconcileClientSecretData(
-		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, r.GetSecretName(oidcClient), keys, secretData)
+		context.Background(), oidcClient, nil, nil, nil, declaredSecretValue, &corev1.Secret{}, keys, secretData)
 	if err != nil {
 		t.Fatalf("reconcileClientSecretData returned error: %v", err)
 	}
