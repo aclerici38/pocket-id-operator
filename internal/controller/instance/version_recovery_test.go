@@ -68,7 +68,7 @@ func newManagedReconciler(t *testing.T, inst *pocketidinternalv1alpha1.PocketIDI
 	fc := fake.NewClientBuilder().
 		WithScheme(s).
 		WithObjects(inst).
-		WithStatusSubresource(inst).
+		WithStatusSubresource(inst, &appsv1.Deployment{}).
 		Build()
 	srv := versionServer(t, reportedVersion)
 	return &Reconciler{
@@ -116,24 +116,38 @@ func TestReconcile_AppliesImageBeforeHaltingOnOldVersion(t *testing.T) {
 }
 
 // Once the rollout lands and the instance reports a supported version, reconciles proceed
-// without halting. This is the other half of the recovery path.
+// without halting. This is the other half of the recovery path. Mid-rollout an old pod may
+// still answer the version check, so the version is cleared until every pod runs the new template.
 func TestReconcile_NoHaltOnceVersionIsSupported(t *testing.T) {
 	ctx := context.Background()
 
 	inst := managedInstance("ghcr.io/pocket-id/pocket-id:v2.19.3")
 	r := newManagedReconciler(t, inst, "2.14.0")
 
-	if runReconcile(t, r, inst) {
-		t.Error("a supported version must not halt")
+	reconcileWith := func(replicas, updated int32, want string) {
+		t.Helper()
+		deploy := &appsv1.Deployment{}
+		if err := r.Get(ctx, client.ObjectKeyFromObject(inst), deploy); err == nil {
+			deploy.Status.Replicas, deploy.Status.UpdatedReplicas = replicas, updated
+			if err := r.Status().Update(ctx, deploy); err != nil {
+				t.Fatalf("update deployment status: %v", err)
+			}
+		}
+		if runReconcile(t, r, inst) {
+			t.Error("a supported version must not halt")
+		}
+		got := &pocketidinternalv1alpha1.PocketIDInstance{}
+		if err := r.Get(ctx, client.ObjectKeyFromObject(inst), got); err != nil {
+			t.Fatalf("get instance: %v", err)
+		}
+		if got.Status.Version != want {
+			t.Errorf("status.version = %q, want %q", got.Status.Version, want)
+		}
 	}
 
-	got := &pocketidinternalv1alpha1.PocketIDInstance{}
-	if err := r.Get(ctx, client.ObjectKeyFromObject(inst), got); err != nil {
-		t.Fatalf("get instance: %v", err)
-	}
-	if got.Status.Version != "2.14.0" {
-		t.Errorf("status.version = %q, want %q", got.Status.Version, "2.14.0")
-	}
+	reconcileWith(1, 1, "2.14.0")
+	reconcileWith(2, 1, "")
+	reconcileWith(1, 1, "2.14.0")
 }
 
 // External instances have no operator-managed workload, so the halt is the whole story:
