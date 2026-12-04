@@ -252,11 +252,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
 	}
 
-	if err := r.clearRegenerateClientSecretAnnotation(ctx, oidcClient); err != nil {
-		log.Error(err, "Failed to remove regenerate-client-secret annotation")
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-
 	if oidcClient.Spec.SCIM != nil && !oidcClient.Spec.SCIM.Disabled {
 		if err := syncSCIM(ctx, apiClient, oidcClient.Status.SCIMProviderID); err != nil {
 			log.Error(err, "Failed to sync SCIM service provider")
@@ -1115,7 +1110,10 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 
 	if !enabled {
 		// spec.secret.name may point at the user's own Secret, so only delete a managed one.
-		return helpers.DeleteSecretIfManaged(ctx, r.Client, oidcClient, secretName)
+		if err := helpers.DeleteSecretIfManaged(ctx, r.Client, oidcClient, secretName); err != nil {
+			return err
+		}
+		return r.clearRegenerateClientSecretAnnotation(ctx, oidcClient)
 	}
 
 	// Checked before minting: a mint whose Secret write then fails is retried every reconcile.
@@ -1216,6 +1214,12 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	}
 
 	delete(r.pendingInitialMint, client.ObjectKeyFromObject(oidcClient))
+
+	// Cleared as soon as the rotation is stored: every later step recovers without it, and a
+	// failure after the write must not mint again.
+	if err := r.clearRegenerateClientSecretAnnotation(ctx, oidcClient); err != nil {
+		return fmt.Errorf("failed to remove regenerate-client-secret annotation: %w", err)
+	}
 
 	// Retirement waits until the credential is durably stored. The declared-secret path does its
 	// own, since it must also run when spec.secret.enabled is false.
