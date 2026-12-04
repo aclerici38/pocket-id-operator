@@ -200,12 +200,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return r.reconcileExternal(ctx, instance)
 	}
 
-	// Ensure static API key secret exists
-	apiKey, err := r.ensureStaticAPIKeySecret(ctx, instance)
-	if err != nil {
-		return ctrl.Result{}, fmt.Errorf("ensure static API key secret: %w", err)
-	}
-
 	// Run every step so one failure doesn't block the others, and report the first on Ready.
 	var failReason string
 	var errs []error
@@ -215,8 +209,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			errs = append(errs, err)
 		}
 	}
-	draining, err := r.reconcileWorkload(ctx, instance, apiKey)
-	check("WorkloadFailed", err)
+	// The workload hashes the static API key, so it waits for the Secret.
+	var draining bool
+	apiKey, err := r.ensureStaticAPIKeySecret(ctx, instance)
+	check("StaticAPIKeySecretFailed", err)
+	if err == nil {
+		draining, err = r.reconcileWorkload(ctx, instance, apiKey)
+		check("WorkloadFailed", err)
+	}
 	check("ServiceFailed", r.reconcileService(ctx, instance))
 	check("PodDisruptionBudgetFailed", r.reconcilePodDisruptionBudget(ctx, instance))
 	check("HTTPRouteFailed", r.reconcileHTTPRoute(ctx, instance))
