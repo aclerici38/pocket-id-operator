@@ -386,6 +386,8 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			builder.WithPredicates(userPredicate())).
 		Watches(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, handler.EnqueueRequestsFromMapFunc(r.requestsForOIDCClient),
 			builder.WithPredicates(oidcClientPredicate())).
+		Watches(&pocketidinternalv1alpha1.PocketIDInstance{}, common.EnqueueInstanceDependents(r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{}),
+			builder.WithPredicates(common.InstanceBecameUsable())).
 		Named("pocketidusergroup").
 		Complete(r)
 }

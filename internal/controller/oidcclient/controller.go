@@ -33,7 +33,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -1929,34 +1928,11 @@ func credentialsSecretPredicate() predicate.Predicate {
 
 // instancePredicate passes a change to the instance's app URL, which the credentials Secret carries.
 func instancePredicate() predicate.Predicate {
-	return predicate.Funcs{
-		CreateFunc: func(event.CreateEvent) bool { return false },
-		DeleteFunc: func(event.DeleteEvent) bool { return false },
-		UpdateFunc: func(e event.UpdateEvent) bool {
-			oldInstance, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDInstance)
-			newInstance, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDInstance)
-			return okOld && okNew && oldInstance.EffectiveAppURL() != newInstance.EffectiveAppURL()
-		},
-	}
-}
-
-// requestsForInstance enqueues the OIDC clients that select the instance. A nil selector
-// selects every instance, as in common.SelectInstance.
-func (r *Reconciler) requestsForInstance(ctx context.Context, obj client.Object) []reconcile.Request {
-	clients := &pocketidinternalv1alpha1.PocketIDOIDCClientList{}
-	if err := r.List(ctx, clients); err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to list OIDC clients for instance", "instance", client.ObjectKeyFromObject(obj))
-		return nil
-	}
-
-	var requests []reconcile.Request
-	for i := range clients.Items {
-		sel := clients.Items[i].Spec.InstanceSelector
-		if s, err := metav1.LabelSelectorAsSelector(sel); sel == nil || (err == nil && s.Matches(labels.Set(obj.GetLabels()))) {
-			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&clients.Items[i])})
-		}
-	}
-	return requests
+	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+		oldInstance, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDInstance)
+		newInstance, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDInstance)
+		return okOld && okNew && oldInstance.EffectiveAppURL() != newInstance.EffectiveAppURL()
+	}}
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -1984,8 +1960,8 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		).
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDInstance{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForInstance),
-			builder.WithPredicates(instancePredicate()),
+			common.EnqueueInstanceDependents(r.Client, &pocketidinternalv1alpha1.PocketIDOIDCClientList{}),
+			builder.WithPredicates(predicate.Or(common.InstanceBecameUsable(), instancePredicate())),
 		).
 		Named("pocketidoidcclient").
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).

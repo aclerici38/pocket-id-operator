@@ -7,12 +7,17 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/event"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	pocketidv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/metrics"
@@ -287,6 +292,52 @@ func CheckUnmanaged(ctx context.Context, c client.Client, list client.ObjectList
 func SelectsInstance(ctx context.Context, c client.Client, selector *metav1.LabelSelector, instance *pocketidv1alpha1.PocketIDInstance) bool {
 	selected, err := SelectInstance(ctx, c, selector)
 	return err == nil && selected.UID == instance.UID
+}
+
+// instanceDependents returns a request for each object of list's kind whose instanceSelector
+// selects instance. A nil selector selects every instance, as in SelectInstance.
+func instanceDependents(ctx context.Context, c client.Reader, list client.ObjectList, instance client.Object) []reconcile.Request {
+	if err := c.List(ctx, list); err != nil {
+		logf.FromContext(ctx).Error(err, "Failed to list instance dependents", "instance", client.ObjectKeyFromObject(instance))
+		return nil
+	}
+	items, _ := meta.ExtractList(list)
+	var requests []reconcile.Request
+	for _, item := range items {
+		dependent := item.(interface {
+			client.Object
+			GetInstanceSelector() *metav1.LabelSelector
+		})
+		sel := dependent.GetInstanceSelector()
+		if s, err := metav1.LabelSelectorAsSelector(sel); sel == nil || (err == nil && s.Matches(labels.Set(instance.GetLabels()))) {
+			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(dependent)})
+		}
+	}
+	return requests
+}
+
+// EnqueueInstanceDependents enqueues the objects of list's kind that select the changed instance.
+func EnqueueInstanceDependents(c client.Reader, list client.ObjectList) handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, obj client.Object) []reconcile.Request {
+		return instanceDependents(ctx, c, list.DeepCopyObject().(client.ObjectList), obj)
+	})
+}
+
+// InstanceBecameUsable passes an instance update after which dependents may write to it again,
+// so they reconcile at once instead of at their resync: a rollout may bring the instance back
+// with an empty database, as after a recreate or without persistence.
+func InstanceBecameUsable() predicate.Predicate {
+	usable := func(obj client.Object) bool {
+		instance, ok := obj.(*pocketidv1alpha1.PocketIDInstance)
+		if !ok || !meta.IsStatusConditionTrue(instance.Status.Conditions, "Ready") {
+			return false
+		}
+		_, _, blocked := InstanceVersionBlocked(instance)
+		return !blocked
+	}
+	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+		return !usable(e.ObjectOld) && usable(e.ObjectNew)
+	}}
 }
 
 var (

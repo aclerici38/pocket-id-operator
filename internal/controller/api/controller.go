@@ -292,6 +292,8 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDAPI{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(&pocketidinternalv1alpha1.PocketIDInstance{}, common.EnqueueInstanceDependents(r.Client, &pocketidinternalv1alpha1.PocketIDAPIList{}),
+			builder.WithPredicates(common.InstanceBecameUsable())).
 		Named("pocketidapi").
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).
 		Complete(r)

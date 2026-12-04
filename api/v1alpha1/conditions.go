@@ -54,3 +54,33 @@ func (s *PocketIDCustomScope) GetConditions() *[]metav1.Condition {
 func (p *PocketIDClaimMappingPolicy) GetConditions() *[]metav1.Condition {
 	return &p.Status.Conditions
 }
+
+// GetInstanceSelector returns the selector for the PocketIDInstance the PocketIDUser targets
+func (u *PocketIDUser) GetInstanceSelector() *metav1.LabelSelector {
+	return u.Spec.InstanceSelector
+}
+
+// GetInstanceSelector returns the selector for the PocketIDInstance the PocketIDUserGroup targets
+func (g *PocketIDUserGroup) GetInstanceSelector() *metav1.LabelSelector {
+	return g.Spec.InstanceSelector
+}
+
+// GetInstanceSelector returns the selector for the PocketIDInstance the PocketIDOIDCClient targets
+func (c *PocketIDOIDCClient) GetInstanceSelector() *metav1.LabelSelector {
+	return c.Spec.InstanceSelector
+}
+
+// GetInstanceSelector returns the selector for the PocketIDInstance the PocketIDAPI targets
+func (a *PocketIDAPI) GetInstanceSelector() *metav1.LabelSelector {
+	return a.Spec.InstanceSelector
+}
+
+// GetInstanceSelector returns the selector for the PocketIDInstance the PocketIDCustomScope targets
+func (s *PocketIDCustomScope) GetInstanceSelector() *metav1.LabelSelector {
+	return s.Spec.InstanceSelector
+}
+
+// GetInstanceSelector returns the selector for the PocketIDInstance the PocketIDClaimMappingPolicy targets
+func (p *PocketIDClaimMappingPolicy) GetInstanceSelector() *metav1.LabelSelector {
+	return p.Spec.InstanceSelector
+}

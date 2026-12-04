@@ -336,6 +336,8 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.requestsForDefaultPeers),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
 		).
+		Watches(&pocketidinternalv1alpha1.PocketIDInstance{}, common.EnqueueInstanceDependents(r.Client, &pocketidinternalv1alpha1.PocketIDClaimMappingPolicyList{}),
+			builder.WithPredicates(common.InstanceBecameUsable())).
 		Named("pocketidclaimmappingpolicy").
 		WithOptions(controller.Options{MaxConcurrentReconciles: 1}).
 		Complete(r)
