@@ -138,7 +138,7 @@ func newAPIKeyReconciler(user *pocketidinternalv1alpha1.PocketIDUser, objs ...cl
 }
 
 func storedKeySecret(user *pocketidinternalv1alpha1.PocketIDUser) *corev1.Secret {
-	return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "user-key-key", Namespace: user.Namespace, OwnerReferences: []metav1.OwnerReference{{UID: user.UID, Controller: new(true)}}}, Data: map[string][]byte{APIKeySecretKey: []byte("original")}}
+	return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "user-key-key", Namespace: user.Namespace, Annotations: map[string]string{apiKeyIDAnnotation: "key-1"}, OwnerReferences: []metav1.OwnerReference{{UID: user.UID, Controller: new(true)}}}, Data: map[string][]byte{APIKeySecretKey: []byte("original")}}
 }
 
 func TestReconcileAPIKeys(t *testing.T) {
@@ -181,6 +181,11 @@ func TestReconcileAPIKeys(t *testing.T) {
 			wantWrites: []string{"POST " + keysPath, "PATCH /api/api-keys/key-new"},
 			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.ID = "key-new" }),
 			wantToken:  "new-token",
+		},
+		{
+			name:       "adopts the key its token Secret names when status lost the ID",
+			stored:     []pid.APIKeyDto{stored},
+			wantStatus: withStatus(tracked, func(s *pocketidinternalv1alpha1.APIKeyStatus) { s.LastUsedAt = lastUsedAt }),
 		},
 		{
 			name:       "leaves a key in sync alone and records its last use",
