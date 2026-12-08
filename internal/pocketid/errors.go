@@ -90,11 +90,8 @@ func IsReservedKeyError(err error) bool {
 	if apiErr == nil || apiErr.Code != client.CodeValidationFailed {
 		return false
 	}
-	fields, _ := apiErr.Details["fields"].([]any)
-	return slices.ContainsFunc(fields, func(field any) bool {
-		entry, _ := field.(map[string]any)
-		name, _ := entry["field"].(string)
-		return entry["code"] == "reserved" && (name == "key" || strings.HasSuffix(name, ".key"))
+	return slices.ContainsFunc(apiErr.FieldErrors, func(f client.FieldError) bool {
+		return f.Code == "reserved" && (f.Field == "key" || strings.HasSuffix(f.Field, ".key"))
 	})
 }
 

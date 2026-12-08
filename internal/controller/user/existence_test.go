@@ -17,6 +17,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
+
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
@@ -25,14 +27,8 @@ import (
 
 const declaredUserID = "18f3c2f6-2c4b-4f26-9d1c-4b7f6e0a1b2c"
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 func notFound(w http.ResponseWriter) {
-	writeJSON(w, http.StatusNotFound, map[string]string{"error": "User not found", "code": "user_not_found"})
+	pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeUserNotFound, "User not found"))
 }
 
 func pocketIDUser(id, username, email string) map[string]any {
@@ -81,16 +77,16 @@ func (f *fakeUsers) handler() http.Handler {
 				matches = append(matches, u)
 			}
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"data": matches, "pagination": map[string]int{"currentPage": 1, "totalPages": 1}})
+		pocketidtest.WriteJSON(w, http.StatusOK, map[string]any{"data": matches, "pagination": map[string]int{"currentPage": 1, "totalPages": 1}})
 	})
 	mux.HandleFunc("GET /api/admin/users/{id}", func(w http.ResponseWriter, r *http.Request) {
 		f.calls = append(f.calls, "get "+r.PathValue("id"))
 		if f.getStatus != 0 {
-			writeJSON(w, f.getStatus, map[string]string{"error": "failed"})
+			pocketidtest.WriteJSON(w, f.getStatus, pocketidtest.Problem("", "failed"))
 			return
 		}
 		if u := f.find(r.PathValue("id")); u != nil {
-			writeJSON(w, http.StatusOK, u)
+			pocketidtest.WriteJSON(w, http.StatusOK, u)
 			return
 		}
 		notFound(w)
@@ -99,7 +95,7 @@ func (f *fakeUsers) handler() http.Handler {
 		f.calls = append(f.calls, "create")
 		_ = json.NewDecoder(r.Body).Decode(&f.created)
 		if f.createStatus != 0 {
-			writeJSON(w, f.createStatus, map[string]string{"error": "Username is already in use", "code": "already_in_use"})
+			pocketidtest.WriteJSON(w, f.createStatus, pocketidtest.Problem(pid.CodeAlreadyInUse, "Username is already in use"))
 			return
 		}
 		u := maps.Clone(f.created)
@@ -107,7 +103,7 @@ func (f *fakeUsers) handler() http.Handler {
 			u["id"] = "generated-id"
 		}
 		f.users = append(f.users, u)
-		writeJSON(w, http.StatusCreated, u)
+		pocketidtest.WriteJSON(w, http.StatusCreated, u)
 	})
 	mux.HandleFunc("PATCH /api/admin/users/{id}", func(w http.ResponseWriter, r *http.Request) {
 		f.calls = append(f.calls, "patch "+r.PathValue("id"))
@@ -120,20 +116,20 @@ func (f *fakeUsers) handler() http.Handler {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.patches = append(f.patches, body)
 		maps.Copy(u, body)
-		writeJSON(w, http.StatusOK, u)
+		pocketidtest.WriteJSON(w, http.StatusOK, u)
 	})
 	mux.HandleFunc("PUT /api/admin/custom-claims/user/{userId}", func(w http.ResponseWriter, r *http.Request) {
 		f.calls = append(f.calls, "claims "+r.PathValue("userId"))
 		body, _ := io.ReadAll(r.Body)
 		f.claimsBody = append(f.claimsBody, strings.TrimSpace(string(body)))
-		writeJSON(w, http.StatusOK, json.RawMessage(body))
+		pocketidtest.WriteJSON(w, http.StatusOK, json.RawMessage(body))
 	})
 	mux.HandleFunc("POST /api/admin/users/{id}/one-time-access-token", func(w http.ResponseWriter, r *http.Request) {
 		f.calls = append(f.calls, "token "+r.PathValue("id"))
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.tokenTTL = body["ttl"]
-		writeJSON(w, http.StatusCreated, map[string]string{"token": "one-time-token"})
+		pocketidtest.WriteJSON(w, http.StatusCreated, map[string]string{"token": "one-time-token"})
 	})
 	return mux
 }
@@ -155,9 +151,9 @@ func TestFindExistingUserAcrossPages(t *testing.T) {
 		}
 		switch page {
 		case "1":
-			writeJSON(w, http.StatusOK, map[string]any{"data": []any{pocketIDUser("other", "bobby", "")}, "pagination": map[string]int{"currentPage": 1, "totalPages": 3}})
+			pocketidtest.WriteJSON(w, http.StatusOK, map[string]any{"data": []any{pocketIDUser("other", "bobby", "")}, "pagination": map[string]int{"currentPage": 1, "totalPages": 3}})
 		case "2":
-			writeJSON(w, http.StatusOK, map[string]any{"data": []any{pocketIDUser("bob-id", "bob", "")}, "pagination": map[string]int{"currentPage": 2, "totalPages": 3}})
+			pocketidtest.WriteJSON(w, http.StatusOK, map[string]any{"data": []any{pocketIDUser("bob-id", "bob", "")}, "pagination": map[string]int{"currentPage": 2, "totalPages": 3}})
 		default:
 			http.Error(w, "unexpected page", http.StatusBadRequest)
 		}

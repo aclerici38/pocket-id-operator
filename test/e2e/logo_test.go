@@ -98,6 +98,36 @@ var _ = Describe("Logo Auto-Generation", Ordered, func() {
 		})
 	})
 
+	Context("Logo Pocket-ID cannot download", func() {
+		const clientName = "test-logo-unreachable"
+
+		It("should apply the rest of the client and report the logo unreachable", func() {
+			const callbackURL = "https://logo-unreachable.example.com/callback"
+
+			By("creating an OIDC client whose logo URL does not resolve")
+			applyYAML(buildOIDCClientYAML(OIDCClientOptions{
+				Name:         clientName,
+				CallbackURLs: []string{callbackURL},
+				Logo:         &OIDCLogoConfig{AutoGenerate: new(false), LogoURL: "https://logo.invalid/missing.png"},
+			}))
+			waitForReady("pocketidoidcclient", clientName, userNS)
+			oidcClientID := waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
+
+			By("verifying the client was applied without a logo")
+			Expect(getFromPocketID("/api/admin/oidc/clients/" + oidcClientID)).To(ContainSubstring(callbackURL))
+			Expect(getOIDCClientHasLogo(oidcClientID)).To(Equal("false"))
+			Eventually(func(g Gomega) {
+				g.Expect(getField("pocketidoidcclient", clientName, userNS, ".status.logoReachable")).To(Equal("false"))
+				g.Expect(getField("pocketidoidcclient", clientName, userNS, ".status.logoUrl")).To(BeEmpty())
+			}).Should(Succeed())
+		})
+
+		cleanupAfterAll(func() {
+			deleteObject("pocketidoidcclient", clientName, userNS)
+			waitForResourceDeleted("pocketidoidcclient", clientName, userNS)
+		})
+	})
+
 	// Issue #603: a logo the operator never applied is not the operator's to manage, so it
 	// must survive every resync untouched rather than driving an update that cannot converge.
 	Context("Logo uploaded out of band", func() {

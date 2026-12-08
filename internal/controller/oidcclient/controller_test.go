@@ -2470,7 +2470,7 @@ func groupLookup(t *testing.T, groups ...pid.UserGroupMinimalDto) *pocketid.Clie
 					return
 				}
 			}
-			writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found"})
+			pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, ""))
 		},
 	})
 }
@@ -2770,7 +2770,7 @@ func (f *fakeSCIMAPI) serve(t *testing.T) *pocketid.Client {
 			id, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(r.PathValue("id"), "~"))
 			f.getProviderCallIDs = append(f.getProviderCallIDs, string(id))
 			if f.existingProvider == nil {
-				writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found"})
+				pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, ""))
 				return
 			}
 			writeJSON(w, f.existingProvider)
@@ -2779,18 +2779,18 @@ func (f *fakeSCIMAPI) serve(t *testing.T) *pocketid.Client {
 			var body pid.SCIMServiceProviderCreateDTO
 			decodeBody(t, r, &body)
 			f.created = &body
-			writeStatus(w, http.StatusCreated, pid.SCIMServiceProviderDTO{ID: "new-scim-id", Endpoint: body.Endpoint})
+			pocketidtest.WriteJSON(w, http.StatusCreated, pid.SCIMServiceProviderDTO{ID: "new-scim-id", Endpoint: body.Endpoint})
 		},
 		"PATCH /api/admin/scim/service-provider/{id}": func(w http.ResponseWriter, r *http.Request) {
 			if f.existingProvider == nil || f.existingProvider.ID != r.PathValue("id") {
-				writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found"})
+				pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, ""))
 				return
 			}
 			var body pid.SCIMServiceProviderCreateDTO
 			decodeBody(t, r, &body)
 			// Upstream refuses to send a stored token to a new endpoint unless it's given again.
 			if f.storedToken && body.Endpoint != f.existingProvider.Endpoint && !body.Token.IsSpecified() {
-				writeStatus(w, http.StatusBadRequest, map[string]string{"error": "Enter the token again when you change the endpoint"})
+				pocketidtest.WriteJSON(w, http.StatusBadRequest, pocketidtest.Problem(pid.CodeValidationFailed, "Enter the token again when you change the endpoint"))
 				return
 			}
 			if f.updated == nil {

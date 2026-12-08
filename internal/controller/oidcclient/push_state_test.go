@@ -21,6 +21,7 @@ import (
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
 const (
@@ -698,7 +699,7 @@ func TestReconcileLogos_ReportsBothDeleteAndStatusFailures(t *testing.T) {
 func failDarkLogoDelete(message string) func(*http.Request, map[string]any) (int, any) {
 	return func(r *http.Request, _ map[string]any) (int, any) {
 		if r.Method == http.MethodDelete && r.URL.Query().Get("light") == "false" {
-			return http.StatusInternalServerError, map[string]string{"code": "internal_error", "error": message}
+			return http.StatusInternalServerError, pocketidtest.Problem(pid.CodeInternal, message)
 		}
 		return 0, nil
 	}
@@ -847,7 +848,7 @@ func TestOIDCClientWrites_StopOnUnresolvablePublicKeys(t *testing.T) {
 			if req.Method != http.MethodGet {
 				writes++
 			}
-			writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found"})
+			pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, ""))
 		},
 	})
 
@@ -957,7 +958,7 @@ func TestUpdateAllowedGroups_Retries500(t *testing.T) {
 			f.fail = func(*http.Request, map[string]any) (int, any) {
 				calls++
 				if calls <= tc.failures {
-					return tc.status, map[string]string{"error": "boom"}
+					return tc.status, pocketidtest.Problem("", "boom")
 				}
 				return 0, nil
 			}

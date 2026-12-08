@@ -34,7 +34,7 @@ func refreshAPI(t *testing.T, status int) (*pocketid.Client, *[]string) {
 		"POST /api/admin/oidc/clients/{id}/refresh": func(w http.ResponseWriter, r *http.Request) {
 			id, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(r.PathValue("id"), "~"))
 			calls = append(calls, string(id))
-			writeStatus(w, status, map[string]string{"id": string(id)})
+			pocketidtest.WriteJSON(w, status, map[string]string{"id": string(id)})
 		},
 	}), &calls
 }

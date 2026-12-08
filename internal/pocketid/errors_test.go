@@ -59,8 +59,8 @@ func TestClassification(t *testing.T) {
 // Pocket-ID commits the client update before it fetches the logo, so these codes have to be
 // separable from a failure that rejected the configuration itself.
 func TestIsLogoError(t *testing.T) {
-	blames := func(field string) map[string]any {
-		return map[string]any{"fields": []any{map[string]any{"field": field, "message": "invalid"}}}
+	blames := func(field string) []client.FieldError {
+		return []client.FieldError{{Field: field, Message: "invalid"}}
 	}
 	tests := []struct {
 		name string
@@ -71,9 +71,9 @@ func TestIsLogoError(t *testing.T) {
 		{name: "unsupported type", err: &APIError{StatusCode: 422, Code: client.CodeLogoTypeNotSupported}, want: true},
 		{name: "too large", err: &APIError{StatusCode: 422, Code: client.CodeLogoTooLarge}, want: true},
 		// An unusable URL has no code of its own; the blamed field is the only signal.
-		{name: "invalid URL blamed on logoUrl", err: &APIError{StatusCode: 400, Code: client.CodeValidationFailed, Details: blames("logoUrl")}, want: true},
-		{name: "invalid URL blamed on darkLogoUrl", err: &APIError{StatusCode: 400, Code: client.CodeValidationFailed, Details: blames("darkLogoUrl")}, want: true},
-		{name: "validation failure on another field", err: &APIError{StatusCode: 400, Code: client.CodeValidationFailed, Details: blames("callbackURLs")}},
+		{name: "invalid URL blamed on logoUrl", err: &APIError{StatusCode: 400, Code: client.CodeValidationFailed, FieldErrors: blames("logoUrl")}, want: true},
+		{name: "invalid URL blamed on darkLogoUrl", err: &APIError{StatusCode: 400, Code: client.CodeValidationFailed, FieldErrors: blames("darkLogoUrl")}, want: true},
+		{name: "validation failure on another field", err: &APIError{StatusCode: 400, Code: client.CodeValidationFailed, FieldErrors: blames("callbackURLs")}},
 		{name: "validation failure with no details", err: &APIError{StatusCode: 400, Code: client.CodeValidationFailed}},
 		// No error body means no attribution, so the whole update has to be treated as failed.
 		{name: "proxy error page", err: &APIError{StatusCode: http.StatusBadGateway}},

@@ -23,6 +23,7 @@ import (
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
 const declaredSecretValue = "declared-secret-value"
@@ -48,7 +49,7 @@ func (f *fakeSecretServer) serve(tb testing.TB) *pocketid.Client {
 		return f.api
 	}
 	fail := func(w http.ResponseWriter, err error) {
-		writeStatus(w, http.StatusInternalServerError, map[string]string{"code": "internal_error", "error": err.Error()})
+		pocketidtest.WriteJSON(w, http.StatusInternalServerError, pocketidtest.Problem(pid.CodeInternal, err.Error()))
 	}
 	f.api = fakeAPI(tb, map[string]http.HandlerFunc{
 		"POST /api/admin/oidc/clients/{id}/secrets": func(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +82,7 @@ func (f *fakeSecretServer) serve(tb testing.TB) *pocketid.Client {
 				IsActive:  true,
 			}
 			f.secrets = append(f.secrets, created)
-			writeStatus(w, http.StatusCreated, pid.OIDCClientSecretCreatedDto{
+			pocketidtest.WriteJSON(w, http.StatusCreated, pid.OIDCClientSecretCreatedDto{
 				ID: created.ID, Prefix: created.Prefix, CreatedAt: created.CreatedAt, IsActive: true, Secret: stored,
 			})
 		},
@@ -558,7 +559,7 @@ func TestSyncDeclaredClientSecret_PropagatesAPIError(t *testing.T) {
 	api := &fakeSecretServer{err: errors.New("boom")}
 
 	_, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), nil)
-	if err == nil || !strings.Contains(err.Error(), "boom") {
+	if !pocketid.IsServerError(err) {
 		t.Fatalf("expected the API error to propagate, got %v", err)
 	}
 	if oidcClient.Status.ClientSecretSourceVersion != "" {

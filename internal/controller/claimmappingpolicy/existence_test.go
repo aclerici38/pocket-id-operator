@@ -2,7 +2,6 @@ package claimmappingpolicy
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -20,12 +19,6 @@ import (
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
-}
-
 // policyServer serves the given policies with Pocket-ID's substring search, and answers a
 // create with ID "created". It returns how many creates it answered.
 func policyServer(t *testing.T, policies ...pid.OIDCClaimMappingPolicyMetadataDto) (*pocketid.Client, *int) {
@@ -39,11 +32,11 @@ func policyServer(t *testing.T, policies ...pid.OIDCClaimMappingPolicyMetadataDt
 				data = append(data, policy)
 			}
 		}
-		writeJSON(w, http.StatusOK, pid.PaginatedClaimmappingpolicyOIDCClaimMappingPolicyMetadataDto{Data: data})
+		pocketidtest.WriteJSON(w, http.StatusOK, pid.PaginatedClaimmappingpolicyOIDCClaimMappingPolicyMetadataDto{Data: data})
 	})
 	mux.HandleFunc("POST /api/admin/oidc/claim-mapping-policies", func(w http.ResponseWriter, _ *http.Request) {
 		*creates++
-		writeJSON(w, http.StatusCreated, pid.OIDCClaimMappingPolicyDto{ID: "created"})
+		pocketidtest.WriteJSON(w, http.StatusCreated, pid.OIDCClaimMappingPolicyDto{ID: "created"})
 	})
 	return pocketidtest.NewClient(t, mux), creates
 }
