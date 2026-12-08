@@ -198,10 +198,10 @@ url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/84
 provenance = "github-attestations"
 
 [[tools."pypi:zensical"]]
-version = "0.1.5"
+version = "0.1.6"
 backend = "pypi:zensical"
-specifiers = ["0.1.5"]
-uv = { path = ".mise/locks/pypi-zensical/0.1.5~c5f7d834", digest = "sha256:6cfe9cb660d1f322134b56fcfd1f7c1177886f5c79d8d058a40d280549f50439" }
+specifiers = ["0.1.6"]
+uv = { path = ".mise/locks/pypi-zensical/0.1.6~c5f7d834", digest = "sha256:77b895ebef11189258fd1cecad0ad04e5197f358845feb043c882c5dff71e466" }
 
 [tools."pypi:zensical".options]
 python = "3.15"

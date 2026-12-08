@@ -43,7 +43,7 @@ helm = "4.3.3"
 
 # Docs site. uv installs zensical into its own venv with a private Python.
 uv = "0.13.13"
-"pypi:zensical" = { version = "0.1.5", python = "3.15" }
+"pypi:zensical" = { version = "0.1.6", python = "3.15" }
 
 # Git hooks
 lefthook = "2.3.2"
