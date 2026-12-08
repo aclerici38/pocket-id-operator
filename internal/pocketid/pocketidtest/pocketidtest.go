@@ -2,6 +2,7 @@
 package pocketidtest
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -23,4 +24,20 @@ func NewClient(tb testing.TB, handler http.Handler) *pocketid.Client {
 		tb.Fatalf("pocketid.NewClient: %v", err)
 	}
 	return c
+}
+
+// Problem is the body Pocket-ID answers a failed request with.
+func Problem(code client.Code, detail string) client.ProblemDto {
+	return client.ProblemDto{Code: string(code), Detail: detail}
+}
+
+// WriteJSON answers with v, as problem details when v is a Problem.
+func WriteJSON(w http.ResponseWriter, status int, v any) {
+	contentType := "application/json"
+	if _, ok := v.(client.ProblemDto); ok {
+		contentType = "application/problem+json"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
 }

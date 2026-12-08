@@ -2,7 +2,6 @@ package helpers
 
 import (
 	"context"
-	"encoding/json"
 	stderrors "errors"
 	"net/http"
 	"strings"
@@ -33,24 +32,18 @@ func userGroupServer(t *testing.T, groups ...pid.UserGroupMinimalDto) (*pocketid
 				data = append(data, group)
 			}
 		}
-		writeJSON(w, http.StatusOK, pid.PaginatedDtoUserGroupMinimalDto{Data: data})
+		pocketidtest.WriteJSON(w, http.StatusOK, pid.PaginatedDtoUserGroupMinimalDto{Data: data})
 	})
 	mux.HandleFunc("GET /api/admin/user-groups/{id}", func(w http.ResponseWriter, r *http.Request) {
 		for _, group := range groups {
 			if group.ID == r.PathValue("id") {
-				writeJSON(w, http.StatusOK, pid.UserGroupDto{ID: group.ID, Name: group.Name})
+				pocketidtest.WriteJSON(w, http.StatusOK, pid.UserGroupDto{ID: group.ID, Name: group.Name})
 				return
 			}
 		}
-		writeJSON(w, http.StatusNotFound, map[string]string{"code": "not_found"})
+		pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, ""))
 	})
 	return pocketidtest.NewClient(t, mux), searches
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
 }
 
 func readyConditions() []metav1.Condition {
@@ -300,7 +293,7 @@ func TestResolveUserGroupReferences_ByGroupNameListError(t *testing.T) {
 	ctx := context.Background()
 	fc := fake.NewClientBuilder().WithScheme(newScheme(t)).Build()
 	lookup := pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"code": "internal_error"})
+		pocketidtest.WriteJSON(w, http.StatusInternalServerError, pocketidtest.Problem(pid.CodeInternal, ""))
 	}))
 
 	// A failed lookup is transient and must not be reported as a missing group.
@@ -518,7 +511,7 @@ func claimMappingPolicyServer(t *testing.T, policies ...pid.OIDCClaimMappingPoli
 				data = append(data, policy)
 			}
 		}
-		writeJSON(w, http.StatusOK, pid.PaginatedClaimmappingpolicyOIDCClaimMappingPolicyMetadataDto{Data: data})
+		pocketidtest.WriteJSON(w, http.StatusOK, pid.PaginatedClaimmappingpolicyOIDCClaimMappingPolicyMetadataDto{Data: data})
 	})
 	return pocketidtest.NewClient(t, mux)
 }

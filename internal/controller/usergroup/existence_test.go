@@ -16,17 +16,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
+
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
 
 func page(data any) map[string]any {
 	return map[string]any{"data": data, "pagination": map[string]int{"currentPage": 1, "totalPages": 1}}
@@ -63,7 +59,7 @@ func (f *fakeGroups) write(w http.ResponseWriter, r *http.Request, call string) 
 	f.bodies[call] = strings.TrimSpace(string(body))
 	g := f.find(r.PathValue("id"))
 	if g == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "User group not found", "code": "not_found"})
+		pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, "User group not found"))
 	}
 	return g, string(body), g != nil
 }
@@ -79,19 +75,19 @@ func (f *fakeGroups) handler() http.Handler {
 				matches = append(matches, g)
 			}
 		}
-		writeJSON(w, http.StatusOK, page(matches))
+		pocketidtest.WriteJSON(w, http.StatusOK, page(matches))
 	})
 	mux.HandleFunc("POST /api/admin/user-groups", func(w http.ResponseWriter, r *http.Request) {
 		f.calls = append(f.calls, "create")
 		if f.createStatus != 0 {
-			writeJSON(w, f.createStatus, map[string]string{"error": "Name is already in use", "code": "already_in_use"})
+			pocketidtest.WriteJSON(w, f.createStatus, pocketidtest.Problem(pid.CodeAlreadyInUse, "Name is already in use"))
 			return
 		}
 		var g map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&g)
 		g["id"] = "new-group-id"
 		f.groups = append(f.groups, g)
-		writeJSON(w, http.StatusCreated, g)
+		pocketidtest.WriteJSON(w, http.StatusCreated, g)
 	})
 	mux.HandleFunc("PATCH /api/admin/user-groups/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if g, body, ok := f.write(w, r, "patch"); ok {
@@ -99,12 +95,12 @@ func (f *fakeGroups) handler() http.Handler {
 			_ = json.Unmarshal([]byte(body), &patch)
 			f.patches = append(f.patches, patch)
 			maps.Copy(g, patch)
-			writeJSON(w, http.StatusOK, g)
+			pocketidtest.WriteJSON(w, http.StatusOK, g)
 		}
 	})
 	mux.HandleFunc("PUT /api/admin/custom-claims/user-group/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if _, body, ok := f.write(w, r, "claims"); ok {
-			writeJSON(w, http.StatusOK, json.RawMessage(body))
+			pocketidtest.WriteJSON(w, http.StatusOK, json.RawMessage(body))
 		}
 	})
 	mux.HandleFunc("PUT /api/admin/user-groups/{id}/users", func(w http.ResponseWriter, r *http.Request) {
@@ -118,14 +114,14 @@ func (f *fakeGroups) handler() http.Handler {
 				users = append(users, map[string]any{"id": id})
 			}
 			g["users"] = users
-			writeJSON(w, http.StatusOK, g)
+			pocketidtest.WriteJSON(w, http.StatusOK, g)
 		}
 	})
 	mux.HandleFunc("GET /api/admin/users", func(w http.ResponseWriter, r *http.Request) {
 		search := r.URL.Query().Get("search")
 		f.calls = append(f.calls, "list users "+search)
 		if f.listUsersStatus != 0 {
-			writeJSON(w, f.listUsersStatus, map[string]string{"error": "failed"})
+			pocketidtest.WriteJSON(w, f.listUsersStatus, pocketidtest.Problem("", "failed"))
 			return
 		}
 		matches := []map[string]any{}
@@ -134,7 +130,7 @@ func (f *fakeGroups) handler() http.Handler {
 				matches = append(matches, u)
 			}
 		}
-		writeJSON(w, http.StatusOK, page(matches))
+		pocketidtest.WriteJSON(w, http.StatusOK, page(matches))
 	})
 	return mux
 }

@@ -14,9 +14,12 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
+
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
 // reconcileFixture builds a reconciler whose whole dependency chain — instance, API key,
@@ -43,7 +46,7 @@ func reconcileFixture(t *testing.T, oidcClient *pocketidinternalv1alpha1.PocketI
 	}
 	// Anything else, the SCIM provider lookup included, is missing.
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found"})
+		pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, ""))
 	})
 	ts := httptest.NewTestServer(t, mux)
 	ts.Start()
@@ -164,7 +167,7 @@ func TestReconcile_ClientDeletedExternallyClearsStatus(t *testing.T) {
 	oidcClient := adoptedClient(1)
 	r, f, _ := reconcileFixture(t, oidcClient, nil)
 	f.fail = func(r *http.Request, _ map[string]any) (int, any) {
-		return http.StatusNotFound, map[string]string{"code": "not_found"}
+		return http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, "")
 	}
 
 	result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(oidcClient)})

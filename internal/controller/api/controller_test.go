@@ -47,14 +47,14 @@ func newAPIServer(t *testing.T, apis ...pid.APIResponseDto) (*apiServer, *pocket
 				page.Data = append(page.Data, *api)
 			}
 		}
-		writeJSON(w, http.StatusOK, page)
+		pocketidtest.WriteJSON(w, http.StatusOK, page)
 	})
 	mux.HandleFunc("POST /api/admin/apis", func(w http.ResponseWriter, r *http.Request) {
 		var body pid.APICreateDto
 		srv.decode(r, &body)
 		api := &pid.APIResponseDto{ID: "api-new", Name: body.Name, Resource: body.Resource, CreatedAt: time.Now()}
 		srv.apis[api.ID] = api
-		writeJSON(w, http.StatusCreated, api)
+		pocketidtest.WriteJSON(w, http.StatusCreated, api)
 	})
 	mux.HandleFunc("PATCH /api/admin/apis/{id}", srv.withAPI(func(api *pid.APIResponseDto, r *http.Request) {
 		var body pid.PatchAPIJSONRequestBody
@@ -100,11 +100,11 @@ func (s *apiServer) withAPI(update func(*pid.APIResponseDto, *http.Request)) htt
 	return func(w http.ResponseWriter, r *http.Request) {
 		api, ok := s.apis[r.PathValue("id")]
 		if !ok {
-			writeJSON(w, http.StatusNotFound, map[string]string{"code": "not_found"})
+			pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, ""))
 			return
 		}
 		update(api, r)
-		writeJSON(w, http.StatusOK, api)
+		pocketidtest.WriteJSON(w, http.StatusOK, api)
 	}
 }
 
@@ -113,12 +113,6 @@ func (s *apiServer) decode(r *http.Request, v any) {
 	_ = json.NewDecoder(r.Body).Decode(&raw)
 	s.bodies[r.Method+" "+r.URL.Path] = string(raw)
 	_ = json.Unmarshal(raw, v)
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
 }
 
 func apiScheme(t *testing.T) *runtime.Scheme {

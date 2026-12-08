@@ -15,9 +15,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 
+	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
+
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
 func TestReconcileDelete_RemovesFinalizersWhenUnreferenced(t *testing.T) {
@@ -206,10 +209,8 @@ func deletedInPocketIDServer(t *testing.T, calls *int) *httptest.Server {
 	t.Helper()
 	ts := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		*calls++
-		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Request-ID", "req-gone")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"error":"User not found","code":"user_not_found","request_id":"req-gone"}`))
+		pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeUserNotFound, "User not found"))
 	}))
 	ts.Start()
 	return ts

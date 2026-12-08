@@ -270,6 +270,9 @@ func TestAPIKeyValid(t *testing.T) {
 					t.Errorf("request = %s with key %q, want /api/features with only the token", r.URL.Path, r.Header.Get(client.APIKeyHeader))
 				}
 				w.Header().Set("Content-Type", "application/json")
+				if tt.status >= http.StatusBadRequest {
+					w.Header().Set("Content-Type", "application/problem+json")
+				}
 				w.WriteHeader(tt.status)
 				_, _ = w.Write([]byte(tt.body))
 			}))
@@ -288,9 +291,10 @@ func TestWithUserSession_WaitsOutRateLimit(t *testing.T) {
 		calls++
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/one-time-access-token" {
+			w.Header().Set("Content-Type", "application/problem+json")
 			w.Header().Set("Retry-After", "10")
 			w.WriteHeader(http.StatusTooManyRequests)
-			_, _ = w.Write([]byte(`{"error":"Too many requests","code":"rate_limited"}`))
+			_, _ = w.Write([]byte(`{"detail":"Too many requests","code":"rate_limited"}`))
 			return
 		}
 		w.WriteHeader(http.StatusCreated)

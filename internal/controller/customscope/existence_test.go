@@ -20,12 +20,6 @@ import (
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
-}
-
 // scopeServer serves the given scopes with Pocket-ID's substring search over key and name.
 // A create for a key it already has answers already_in_use, like Pocket-ID's unique key.
 func scopeServer(t *testing.T, scopes ...pid.CustomScopeDto) *pocketid.Client {
@@ -39,18 +33,18 @@ func scopeServer(t *testing.T, scopes ...pid.CustomScopeDto) *pocketid.Client {
 				data = append(data, scope)
 			}
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"data": data})
+		pocketidtest.WriteJSON(w, http.StatusOK, map[string]any{"data": data})
 	})
 	mux.HandleFunc("POST /api/admin/oidc/custom-scopes", func(w http.ResponseWriter, r *http.Request) {
 		var input pid.CustomScopeInputDto
 		_ = json.NewDecoder(r.Body).Decode(&input)
 		for _, scope := range scopes {
 			if scope.Key == input.Key {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"code": string(pid.CodeAlreadyInUse)})
+				pocketidtest.WriteJSON(w, http.StatusBadRequest, pocketidtest.Problem(pid.CodeAlreadyInUse, ""))
 				return
 			}
 		}
-		writeJSON(w, http.StatusCreated, pid.CustomScopeDto{ID: "created", Key: input.Key})
+		pocketidtest.WriteJSON(w, http.StatusCreated, pid.CustomScopeDto{ID: "created", Key: input.Key})
 	})
 	return pocketidtest.NewClient(t, mux)
 }

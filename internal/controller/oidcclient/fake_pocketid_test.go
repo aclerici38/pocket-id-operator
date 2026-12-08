@@ -23,20 +23,14 @@ func fakeAPI(tb testing.TB, routes map[string]http.HandlerFunc) *pocketid.Client
 	}
 	if _, ok := routes["/"]; !ok {
 		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-			writeStatus(w, http.StatusNotFound, map[string]string{"code": "not_found", "error": "not found"})
+			pocketidtest.WriteJSON(w, http.StatusNotFound, pocketidtest.Problem(pid.CodeNotFound, "not found"))
 		})
 	}
 	return pocketidtest.NewClient(tb, mux)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
-	writeStatus(w, http.StatusOK, v)
-}
-
-func writeStatus(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	pocketidtest.WriteJSON(w, http.StatusOK, v)
 }
 
 // encodedID is an OIDC client ID as it appears in a path.
@@ -86,7 +80,7 @@ func (f *fakeOIDCClient) routes() map[string]http.HandlerFunc {
 			}
 			if f.fail != nil {
 				if status, resp := f.fail(r, body); status != 0 {
-					writeStatus(w, status, resp)
+					pocketidtest.WriteJSON(w, status, resp)
 					return
 				}
 			}
@@ -175,7 +169,7 @@ func logoRejected(rejected ...string) func(*http.Request, map[string]any) (int, 
 	return func(r *http.Request, body map[string]any) (int, any) {
 		for _, key := range []string{"logoUrl", "darkLogoUrl"} {
 			if url, ok := body[key].(string); ok && r.Method == http.MethodPatch && slices.Contains(rejected, url) {
-				return http.StatusUnprocessableEntity, map[string]string{"code": "logo_download_failed", "error": "Logo could not be downloaded"}
+				return http.StatusUnprocessableEntity, pocketidtest.Problem(pid.CodeLogoDownloadFailed, "Logo could not be downloaded")
 			}
 		}
 		return 0, nil
