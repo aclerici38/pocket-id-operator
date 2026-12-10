@@ -26,7 +26,7 @@ import (
 // version, so the halting Exit also proves the API steps are skipped.
 func TestReconcile_FailedStepRunsTheRestAndSetsNotReady(t *testing.T) {
 	ctx := context.Background()
-	inst := managedInstance("ghcr.io/pocket-id/pocket-id:v2.19.3")
+	inst := managedInstance("ghcr.io/pocket-id/pocket-id:v3.0.0")
 	inst.Spec.Persistence.Enabled = true
 	inst.Spec.Route = &pocketidinternalv1alpha1.HTTPRouteConfig{Enabled: true}
 	r := newManagedReconciler(t, inst, "2.13.0")
@@ -77,7 +77,7 @@ func TestReconcileHTTPRoute_RestartsOnceTheCRDIsInstalled(t *testing.T) {
 			Client: fake.NewClientBuilder().WithRESTMapper(mapper).Build(),
 			Exit:   func(int) { panic(errHalted) },
 		}
-		inst := managedInstance("ghcr.io/pocket-id/pocket-id:v2.19.3")
+		inst := managedInstance("ghcr.io/pocket-id/pocket-id:v3.0.0")
 		inst.Spec.Route = &pocketidinternalv1alpha1.HTTPRouteConfig{Enabled: true}
 
 		halted := func() (halted bool) {
