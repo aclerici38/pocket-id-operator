@@ -19,13 +19,14 @@ var _ = Describe("OIDC Client Token Lifetimes", Ordered, func() {
 		probeClientID = "token-default-probe"
 	)
 
-	It("should propagate the token lifetimes to Pocket-ID", func() {
-		By("creating a PocketIDOIDCClient with custom token lifetimes")
+	It("should propagate the token lifetimes and signing algorithm to Pocket-ID", func() {
+		By("creating a PocketIDOIDCClient with custom token lifetimes and signing algorithm")
 		createOIDCClient(OIDCClientOptions{
 			Name:                        clientName,
 			CallbackURLs:                []string{"https://tokens.example.com/callback"},
 			AccessTokenDurationMinutes:  15,
 			RefreshTokenDurationMinutes: 1440,
+			TokenSigningAlg:             "ES256",
 		})
 
 		By("waiting for the client to be ready")
@@ -34,10 +35,11 @@ var _ = Describe("OIDC Client Token Lifetimes", Ordered, func() {
 		By("capturing the client ID from status")
 		clientID := waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 
-		By("verifying Pocket-ID reports the configured lifetimes")
+		By("verifying Pocket-ID reports the configured lifetimes and signing algorithm")
 		body := getOIDCClientFromPocketID(clientID)
 		Expect(body).To(ContainSubstring(`"accessTokenDurationMinutes":15`))
 		Expect(body).To(ContainSubstring(`"refreshTokenDurationMinutes":1440`))
+		Expect(body).To(ContainSubstring(`"tokenSigningAlg":"ES256"`))
 	})
 
 	// The CRD carries Pocket-ID's own defaults so that an unset spec field is still

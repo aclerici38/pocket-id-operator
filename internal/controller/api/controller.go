@@ -186,12 +186,16 @@ func (r *Reconciler) createOrAdoptAPI(ctx context.Context, api *pocketidinternal
 	return true, r.setAPIID(ctx, api, created.ID)
 }
 
-// pushAPIState writes the spec's name, permissions and CIMD access, and returns the API as it
-// stands afterwards. The operator is the sole owner: the permission set is replaced with
-// exactly the spec's permissions, so permissions added out-of-band are removed.
+// pushAPIState writes the spec's name, signing algorithm, permissions and CIMD access, and
+// returns the API as it stands afterwards. The operator is the sole owner: the permission set is
+// replaced with exactly the spec's permissions, so permissions added out-of-band are removed.
 func (r *Reconciler) pushAPIState(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI, apiClient *pocketid.Client) (pid.APIResponseDto, error) {
 	id := api.Status.APIID
-	if err := pid.Check(apiClient.PatchAPI(ctx, id, pid.PatchAPIJSONRequestBody{Name: new(apiName(api))})); err != nil {
+	if err := pid.Check(apiClient.PatchAPI(ctx, id, pid.PatchAPIJSONRequestBody{
+		Name: new(apiName(api)),
+		// An unset algorithm sends "", which moves the API back to the default key.
+		AccessTokenSigningAlg: new(pid.PatchAPIJSONBodyAccessTokenSigningAlg(api.Spec.AccessTokenSigningAlg)),
+	})); err != nil {
 		return pid.APIResponseDto{}, fmt.Errorf("update API: %w", err)
 	}
 

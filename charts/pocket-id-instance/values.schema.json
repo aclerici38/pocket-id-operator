@@ -6725,6 +6725,13 @@
                   "boolean",
                   "null"
                 ]
+              },
+              "tokenSigningAlg": {
+                "description": "Algorithm that signs this client's tokens, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "type": [
@@ -6814,6 +6821,13 @@
             "additionalProperties": false,
             "description": "spec defines the desired state of PocketIDAPI",
             "properties": {
+              "accessTokenSigningAlg": {
+                "description": "Algorithm that signs access tokens for this API, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "cimdAccess": {
                 "description": "CIMDAccess grants every client registered through an OAuth Client ID Metadata Document access to this API.\nSee the documentation for a more in-depth breakdown of the configuration https://pocket-id-operator.pages.dev/guides/pocketidapi/#granting-metadata-document-clients",
                 "type": [

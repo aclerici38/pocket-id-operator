@@ -57,6 +57,7 @@ func TestOIDCClientPatch_MapsSpec(t *testing.T) {
 			DeviceCodeEnabled:                   new(false),
 			AccessTokenDurationMinutes:          15,
 			RefreshTokenDurationMinutes:         1440,
+			TokenSigningAlg:                     "ML-DSA-65",
 			FederatedIdentities: []pocketidinternalv1alpha1.OIDCClientFederatedIdentity{{
 				Issuer:           "https://issuer.example.com",
 				Subject:          "subject",
@@ -78,13 +79,14 @@ func TestOIDCClientPatch_MapsSpec(t *testing.T) {
 		`"replayProtection":true,"subject":"subject"}]},"deviceCodeEnabled":false,"isGroupRestricted":true,"isPublic":true,` +
 		`"launchURL":"https://example.com","logoutCallbackURLs":["https://example.com/logout"],"name":"fallback-name",` +
 		`"notes":"a test client","pkceEnabled":true,"refreshTokenDurationMinutes":1440,` +
-		`"requiresPushedAuthorizationRequests":true,"requiresReauthentication":true,"skipConsent":true}`
+		`"requiresPushedAuthorizationRequests":true,"requiresReauthentication":true,"skipConsent":true,"tokenSigningAlg":"ML-DSA-65"}`
 	if got, _ := json.Marshal(patch); string(got) != want {
 		t.Errorf("patch:\n got %s\nwant %s", got, want)
 	}
 
 	create := oidcClientCreate(oidc, patch)
-	if create.ID == nil || *create.ID != "client-id" || create.Name != "fallback-name" || !*create.IsGroupRestricted {
+	if create.ID == nil || *create.ID != "client-id" || create.Name != "fallback-name" || !*create.IsGroupRestricted ||
+		*create.TokenSigningAlg != "ML-DSA-65" {
 		t.Errorf("create body = %+v", create)
 	}
 	oidc.Spec.ClientID = ""

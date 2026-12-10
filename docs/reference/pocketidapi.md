@@ -20,6 +20,7 @@ PocketIDAPISpec defines the desired state of PocketIDAPI
 | `resource` | string | yes |  | Resource is the audience identifier for tokens issued against this API (typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.<br />_MaxLength: 350_<br />_MinLength: 1_ |
 | [`permissions`](#pocketidapispecpermissions) | []object |  |  | Permissions are the scoped permissions offered by this API.<br />_MaxItems: 100_ |
 | `cimdAccess` | boolean |  |  | CIMDAccess grants every client registered through an OAuth Client ID Metadata Document access to this API.<br />See the documentation for a more in-depth breakdown of the configuration https://pocket-id-operator.pages.dev/guides/pocketidapi/#granting-metadata-document-clients |
+| `accessTokenSigningAlg` | string |  |  | Algorithm that signs access tokens for this API, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them. |
 
 ## `PocketIDAPI.spec.permissions[]`
 

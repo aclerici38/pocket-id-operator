@@ -694,6 +694,11 @@ spec:
                 description: Skips the consent screen on initial authorization for
                   this client.
                 type: boolean
+              tokenSigningAlg:
+                description: Algorithm that signs this client's tokens, for example
+                  RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset,
+                  the instance's default key signs them.
+                type: string
             type: object
             x-kubernetes-validations:
             - message: clientID is immutable

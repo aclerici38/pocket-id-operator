@@ -659,6 +659,8 @@ func oidcClientPatch(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, gr
 		DeviceCodeEnabled:                   nullable.NewNullableWithValue(ptr.Deref(spec.DeviceCodeEnabled, true)),
 		AccessTokenDurationMinutes:          &spec.AccessTokenDurationMinutes,
 		RefreshTokenDurationMinutes:         &spec.RefreshTokenDurationMinutes,
+		// An unset algorithm sends "", which moves the client back to the default key.
+		TokenSigningAlg: new(pid.PatchClientJSONBodyTokenSigningAlg(spec.TokenSigningAlg)),
 		// Unset callback URLs clear any set in Pocket-ID. It no longer registers them on first
 		// login, so clients with no callbacks (client credentials, device code) stay valid.
 		CallbackURLs:       nullable.NewNullableWithValue(orEmpty(spec.CallbackURLs)),
@@ -696,6 +698,7 @@ func oidcClientCreate(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, p
 		DeviceCodeEnabled:                   patch.DeviceCodeEnabled,
 		AccessTokenDurationMinutes:          patch.AccessTokenDurationMinutes,
 		RefreshTokenDurationMinutes:         patch.RefreshTokenDurationMinutes,
+		TokenSigningAlg:                     (*pid.ClientCreateDtoTokenSigningAlg)(patch.TokenSigningAlg),
 		Credentials:                         patch.Credentials,
 	}
 	if oidcClient.Spec.ClientID != "" {

@@ -58,11 +58,12 @@ var _ = Describe("PocketIDAPI", Ordered, func() {
 	var apiID string
 
 	BeforeAll(func() {
-		By("creating a PocketIDAPI with a display name and two permissions")
+		By("creating a PocketIDAPI with a display name, signing algorithm and two permissions")
 		createAPIAndWaitReady(APIOptions{
-			Name:     apiName,
-			SpecName: "Orders API",
-			Resource: resource,
+			Name:                  apiName,
+			SpecName:              "Orders API",
+			Resource:              resource,
+			AccessTokenSigningAlg: "ES384",
 			Permissions: []APIPermissionOption{
 				{Key: "read:orders", Name: "Read orders", Description: "Read access to orders", Icon: "eye"},
 				{Key: "write:orders", Name: "Write orders"},
@@ -90,6 +91,7 @@ var _ = Describe("PocketIDAPI", Ordered, func() {
 			Expect(body).To(ContainSubstring("Read access to orders"))
 			Expect(body).To(ContainSubstring(`"icon":"eye"`))
 			Expect(body).To(ContainSubstring("write:orders"))
+			Expect(body).To(ContainSubstring(`"accessTokenSigningAlg":"ES384"`))
 		})
 	})
 
@@ -114,6 +116,9 @@ var _ = Describe("PocketIDAPI", Ordered, func() {
 			By("confirming Pocket-ID's database contains the new permission")
 			body := getFromPocketID("/api/admin/apis/" + apiID)
 			Expect(body).To(ContainSubstring("delete:orders"))
+
+			// The re-apply also dropped accessTokenSigningAlg, which moves the API back to the default key.
+			Expect(body).To(ContainSubstring(`"accessTokenSigningAlg":""`))
 		})
 
 		It("should remove a permission when it is dropped from spec", func() {

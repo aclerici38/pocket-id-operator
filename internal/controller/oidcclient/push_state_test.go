@@ -48,8 +48,8 @@ func TestOIDCClientPatch_SendsEveryManagedField(t *testing.T) {
 	managed := []string{
 		"name", "notes", "backchannelLogoutURL", "launchURL", "isPublic", "isGroupRestricted", "pkceEnabled",
 		"requiresReauthentication", "requiresPushedAuthorizationRequests", "skipConsent",
-		"deviceCodeEnabled", "accessTokenDurationMinutes", "refreshTokenDurationMinutes", "callbackURLs", "logoutCallbackURLs",
-		"credentials",
+		"deviceCodeEnabled", "accessTokenDurationMinutes", "refreshTokenDurationMinutes", "tokenSigningAlg", "callbackURLs",
+		"logoutCallbackURLs", "credentials",
 	}
 	full := &pocketidinternalv1alpha1.PocketIDOIDCClient{
 		ObjectMeta: metav1.ObjectMeta{Name: "app"},
@@ -57,7 +57,7 @@ func TestOIDCClientPatch_SendsEveryManagedField(t *testing.T) {
 			Name: "App", Notes: "notes", BackchannelLogoutURL: "https://app.example.com/bc",
 			LaunchURL: "https://app.example.com", IsPublic: true, PKCEEnabled: true,
 			RequiresReauthentication: true, RequiresPushedAuthorizationRequests: true, SkipConsent: true,
-			AccessTokenDurationMinutes: 5, RefreshTokenDurationMinutes: 10,
+			AccessTokenDurationMinutes: 5, RefreshTokenDurationMinutes: 10, TokenSigningAlg: "ES256",
 			CallbackURLs: []string{"https://app.example.com/cb"}, LogoutCallbackURLs: []string{"https://app.example.com/out"},
 		},
 	}
