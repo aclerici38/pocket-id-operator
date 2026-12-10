@@ -22,14 +22,6 @@ var _ = Describe("OIDC Client Declarative Client Secret", Ordered, func() {
 		rotatedValue     = "declared-secret-value-2"
 	)
 
-	apply := func(yaml string) (string, error) {
-		err := applyYAMLErr(yaml)
-		if err != nil {
-			return err.Error(), err
-		}
-		return "", nil
-	}
-
 	sourceSecretYAML := func(value string) string {
 		return fmt.Sprintf(`apiVersion: v1
 kind: Secret
@@ -69,7 +61,7 @@ spec:
 
 	BeforeAll(func() {
 		By("creating the Secret holding the declared client secret")
-		_, err := apply(sourceSecretYAML(declaredValue))
+		err := applyYAMLErr(sourceSecretYAML(declaredValue))
 		Expect(err).NotTo(HaveOccurred())
 	})
 
@@ -83,7 +75,7 @@ spec:
 
 		It("should push the declared secret and store it in the generated Secret", func() {
 			By("creating a PocketIDOIDCClient with clientSecretRef")
-			_, err := apply(declaredClientYAML(clientName, false, false))
+			err := applyYAMLErr(declaredClientYAML(clientName, false, false))
 			Expect(err).NotTo(HaveOccurred())
 
 			By("waiting for the client to be ready")
@@ -118,7 +110,7 @@ spec:
 			before := getField("pocketidoidcclient", clientName, userNS, ".status.clientSecretSourceVersion")
 
 			By("updating the value in the source Secret")
-			_, err := apply(sourceSecretYAML(rotatedValue))
+			err := applyYAMLErr(sourceSecretYAML(rotatedValue))
 			Expect(err).NotTo(HaveOccurred())
 
 			By("verifying the new value reaches the generated Secret")
