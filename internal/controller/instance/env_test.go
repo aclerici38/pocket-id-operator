@@ -436,12 +436,12 @@ func TestBuildEnvVars_SMTPMinimal(t *testing.T) {
 func TestBuildEnvVars_EmailNotifications(t *testing.T) {
 	inst := minimalInstance()
 	inst.Spec.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{
-		OneTimeAccessAsUnauthenticated: new(true),
-		VerificationMode:               "required",
+		LoginCodes:       "optIn",
+		VerificationMode: "required",
 	}
 
 	env := buildEnvVars(inst)
-	requireEnv(t, env, "EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED", "true")
+	requireEnv(t, env, "EMAIL_LOGIN_CODES", "optIn")
 	requireEnv(t, env, "EMAIL_VERIFICATION", "required")
 }
 
@@ -450,6 +450,7 @@ func TestBuildEnvVars_EmailNotificationsAllFalse(t *testing.T) {
 	inst.Spec.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{}
 
 	env := buildEnvVars(inst)
+	requireEnvAbsent(t, env, "EMAIL_LOGIN_CODES")
 	requireEnvAbsent(t, env, "EMAIL_VERIFICATION")
 }
 
@@ -826,8 +827,8 @@ func TestBuildEnvVars_OptionalBools(t *testing.T) {
 		{"SMTP_SKIP_CERT_VERIFY", func(s *spec, v *bool) {
 			s.SMTP = &pocketidinternalv1alpha1.SMTPConfig{SkipCertVerify: v}
 		}},
-		{"EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED", func(s *spec, v *bool) {
-			s.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{OneTimeAccessAsUnauthenticated: v}
+		{"EMAIL_LOGIN_CODES_FOR_ADMINS", func(s *spec, v *bool) {
+			s.EmailNotifications = &pocketidinternalv1alpha1.EmailNotificationsConfig{LoginCodesForAdmins: v}
 		}},
 		{"LDAP_SKIP_CERT_VERIFY", func(s *spec, v *bool) {
 			s.LDAP = &pocketidinternalv1alpha1.LDAPConfig{SkipCertVerify: v}

@@ -180,10 +180,16 @@ type SMTPConfig struct {
 
 // EmailNotificationsConfig controls which email notifications Pocket-ID sends. Requires smtp.
 type EmailNotificationsConfig struct {
-	// Email login codes for unauthenticated users.
-	// Sets EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
+	// Whether users can request a login code by email.
+	// Sets EMAIL_LOGIN_CODES. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +kubebuilder:validation:Enum=disabled;enabled;optIn
 	// +optional
-	OneTimeAccessAsUnauthenticated *bool `json:"oneTimeAccessAsUnauthenticated,omitempty"`
+	LoginCodes string `json:"loginCodes,omitempty"`
+
+	// Whether admins can request a login code by email.
+	// Sets EMAIL_LOGIN_CODES_FOR_ADMINS. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	LoginCodesForAdmins *bool `json:"loginCodesForAdmins,omitempty"`
 
 	// Email verification mode.
 	// With required, non-admin users (including operator-managed ones) must verify their email before using Pocket-ID.

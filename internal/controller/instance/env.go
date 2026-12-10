@@ -211,8 +211,11 @@ func buildEmailNotificationsEnv(instance *pocketidinternalv1alpha1.PocketIDInsta
 	}
 	en := instance.Spec.EmailNotifications
 	var env []corev1.EnvVar
-	if en.OneTimeAccessAsUnauthenticated != nil {
-		env = append(env, corev1.EnvVar{Name: "EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED", Value: fmt.Sprintf("%t", *en.OneTimeAccessAsUnauthenticated)})
+	if en.LoginCodes != "" {
+		env = append(env, corev1.EnvVar{Name: "EMAIL_LOGIN_CODES", Value: en.LoginCodes})
+	}
+	if en.LoginCodesForAdmins != nil {
+		env = append(env, corev1.EnvVar{Name: "EMAIL_LOGIN_CODES_FOR_ADMINS", Value: fmt.Sprintf("%t", *en.LoginCodesForAdmins)})
 	}
 	if en.VerificationMode != "" {
 		env = append(env, corev1.EnvVar{Name: "EMAIL_VERIFICATION", Value: en.VerificationMode})

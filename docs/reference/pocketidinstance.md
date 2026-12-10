@@ -356,7 +356,8 @@ EmailNotificationsConfig controls which email notifications Pocket-ID sends. Req
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `oneTimeAccessAsUnauthenticated` | boolean |  |  | Email login codes for unauthenticated users.<br />Sets EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `loginCodes` | string |  |  | Whether users can request a login code by email.<br />Sets EMAIL_LOGIN_CODES. See https://pocket-id.org/docs/configuration/environment-variables.<br />_Enum: [disabled enabled optIn]_ |
+| `loginCodesForAdmins` | boolean |  |  | Whether admins can request a login code by email.<br />Sets EMAIL_LOGIN_CODES_FOR_ADMINS. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `verificationMode` | string |  |  | Email verification mode.<br />With required, non-admin users (including operator-managed ones) must verify their email before using Pocket-ID.<br />Sets EMAIL_VERIFICATION. See https://pocket-id.org/docs/configuration/environment-variables.<br />_Enum: [disabled optional required]_ |
 
 ## `PocketIDInstance.spec.ldap`
