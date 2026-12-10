@@ -1,6 +1,6 @@
 module github.com/aclerici38/pocket-id-operator
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/aclerici38/pocket-id-go-client/v3 v3.0.0-20261208034642-7625b8ccf269
