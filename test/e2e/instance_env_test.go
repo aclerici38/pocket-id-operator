@@ -187,6 +187,7 @@ spec:
       groupName: "cn"
   cimdUrlAllowlist:
   - "%[4]s"
+  allowInsecureCallbackUrls: true
   enabledFeatures: ["scim", "apiKeys"]
   outboundAllowedHosts:
     clientLogo: ["logos.example.com", "*.cdn.example.com"]

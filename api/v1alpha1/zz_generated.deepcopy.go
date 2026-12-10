@@ -1395,6 +1395,11 @@ func (in *PocketIDInstanceSpec) DeepCopyInto(out *PocketIDInstanceSpec) {
 		*out = make([]string, len(*in))
 		copy(*out, *in)
 	}
+	if in.AllowInsecureCallbackURLs != nil {
+		in, out := &in.AllowInsecureCallbackURLs, &out.AllowInsecureCallbackURLs
+		*out = new(bool)
+		**out = **in
+	}
 	if in.EnabledFeatures != nil {
 		in, out := &in.EnabledFeatures, &out.EnabledFeatures
 		*out = make([]string, len(*in))

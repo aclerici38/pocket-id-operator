@@ -66,6 +66,11 @@ spec:
                 required:
                 - minSpacing
                 type: object
+              allowInsecureCallbackUrls:
+                description: |-
+                  Allow callback URLs that use plain HTTP.
+                  Sets ALLOW_INSECURE_CALLBACK_URLS. See https://pocket-id.org/docs/configuration/environment-variables.
+                type: boolean
               analyticsDisabled:
                 description: |-
                   Disable anonymous usage analytics.
