@@ -409,15 +409,19 @@ func buildWebAuthnEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []cor
 	return env
 }
 
-// buildOIDCEnv emits the OAuth Client ID Metadata Document allowlist. Pocket-ID reads
-// CIMD_URL_ALLOWLIST as a JSON-encoded array of strings.
+// buildOIDCEnv emits the OAuth Client ID Metadata Document allowlist and the insecure
+// callback URL toggle. Pocket-ID reads CIMD_URL_ALLOWLIST as a JSON-encoded array of strings.
 func buildOIDCEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1.EnvVar {
-	if len(instance.Spec.CIMDURLAllowlist) == 0 {
-		return nil
+	var env []corev1.EnvVar
+	if len(instance.Spec.CIMDURLAllowlist) > 0 {
+		// Marshalling a []string cannot fail.
+		allowlist, _ := json.Marshal(instance.Spec.CIMDURLAllowlist)
+		env = append(env, corev1.EnvVar{Name: "CIMD_URL_ALLOWLIST", Value: string(allowlist)})
 	}
-	// Marshalling a []string cannot fail.
-	allowlist, _ := json.Marshal(instance.Spec.CIMDURLAllowlist)
-	return []corev1.EnvVar{{Name: "CIMD_URL_ALLOWLIST", Value: string(allowlist)}}
+	if instance.Spec.AllowInsecureCallbackURLs != nil {
+		env = append(env, corev1.EnvVar{Name: "ALLOW_INSECURE_CALLBACK_URLS", Value: fmt.Sprintf("%t", *instance.Spec.AllowInsecureCallbackURLs)})
+	}
+	return env
 }
 
 func buildOutboundAllowedHostsEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1.EnvVar {

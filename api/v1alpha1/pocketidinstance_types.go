@@ -852,6 +852,11 @@ type PocketIDInstanceSpec struct {
 	// +optional
 	CIMDURLAllowlist []string `json:"cimdUrlAllowlist,omitempty"`
 
+	// Allow callback URLs that use plain HTTP.
+	// Sets ALLOW_INSECURE_CALLBACK_URLS. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	AllowInsecureCallbackURLs *bool `json:"allowInsecureCallbackUrls,omitempty"`
+
 	// Optional features to show in the admin UI.
 	// JSON-encoded into ENABLED_FEATURES. Requires a Pocket-ID release that supports it. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
