@@ -235,7 +235,7 @@ A `PocketIDOIDCClient` targeting the external instance can also manage the clien
 
 The API key in `spec.external.apiKeySecretRef`, or the client in `spec.external.clientCredentials`, only needs the scopes of the resources the operator manages, listed in [API Scopes](../reference/api-scopes.md). Some scopes are only used by optional fields:
 
-- `PocketIDOIDCClient`: `oidc-clients:read` and `oidc-clients:write` manage the client. `groups:read` resolves `spec.allowedUserGroups`, `apis:read` and `apis:write` grant `spec.apiAccess`, and `oidc-claim-mapping-policies:read` resolves a `spec.claimMappingPolicyRef.policyName`.
+- `PocketIDOIDCClient`: `clients:read` and `clients:write` manage the client. `groups:read` resolves `spec.allowedUserGroups`, `apis:read` and `apis:write` grant `spec.apiAccess`, and `claim-mapping-policies:read` resolves a `spec.claimMappingPolicyRef.policyName`.
 - `PocketIDUser`: `users:login-codes` creates the first login code and opens the user session that manages `spec.apiKeys`.
 - `PocketIDInstance`: `apis:read` and `apis:write` are only used by `spec.builtInAPI`.
 

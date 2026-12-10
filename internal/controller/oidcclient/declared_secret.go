@@ -70,7 +70,7 @@ func (r *Reconciler) resolveDeclaredClientSecret(ctx context.Context, oidcClient
 // of ReconcileSecret so the declared secret still reaches Pocket-ID when spec.secret.enabled is
 // false, which is also why it handles its own retirement. Returns the declared value for
 // ReconcileSecret to mirror, so both see the same read.
-func (r *Reconciler) SyncDeclaredClientSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, observed []pid.OIDCClientSecretDto) (string, error) {
+func (r *Reconciler) SyncDeclaredClientSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, observed []pid.ClientSecretDto) (string, error) {
 	if !hasDeclaredClientSecret(oidcClient) {
 		// The ref was removed; drop the stale record so re-adding it pushes again.
 		if oidcClient.Status.ClientSecretSourceVersion != "" {
@@ -93,7 +93,7 @@ func (r *Reconciler) SyncDeclaredClientSecret(ctx context.Context, oidcClient *p
 	// deleted out-of-band leaves the client unable to authenticate. Push again to restore it.
 	missing := !clientSecretPresent(secret, observed)
 
-	var minted *pid.OIDCClientSecretDto
+	var minted *pid.ClientSecretDto
 	var versionErr error
 	if version != oidcClient.Status.ClientSecretSourceVersion || missing {
 		logf.FromContext(ctx).Info("Setting declared client secret",

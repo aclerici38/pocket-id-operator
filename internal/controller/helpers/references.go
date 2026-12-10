@@ -230,8 +230,8 @@ func ResolveClaimMappingPolicyID(ctx context.Context, c client.Client, lookup *p
 // exactly name, which needn't be unique. The search is server-side and paginated.
 func ClaimMappingPolicyIDsNamed(ctx context.Context, lookup *pocketid.Client, name string) ([]string, error) {
 	var ids []string
-	for policy, err := range pid.All[pid.OIDCClaimMappingPolicyMetadataDto](func(page int) (*http.Response, error) {
-		return lookup.ListOIDCClaimMappingPolicies(ctx, &pid.ListOIDCClaimMappingPoliciesParams{Search: &name, PaginationPage: &page})
+	for policy, err := range pid.All[pid.ClaimMappingPolicyMetadataDto](func(page int) (*http.Response, error) {
+		return lookup.ListClaimMappingPolicies(ctx, &pid.ListClaimMappingPoliciesParams{Search: &name, PaginationPage: &page})
 	}) {
 		if err != nil {
 			return nil, fmt.Errorf("list claim mapping policies matching %q: %w", name, err)

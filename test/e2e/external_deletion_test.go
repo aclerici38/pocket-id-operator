@@ -121,7 +121,7 @@ var _ = Describe("External Deletion Recovery", Ordered, func() {
 			originalClientID := waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 
 			By("deleting the client directly from Pocket-ID via API")
-			deleteFromPocketID(fmt.Sprintf("/api/admin/oidc/clients/%s", originalClientID))
+			deleteFromPocketID(fmt.Sprintf("/api/admin/clients/%s", originalClientID))
 
 			By("waiting for the operator to detect deletion and recreate the client")
 			Eventually(func(g Gomega) {

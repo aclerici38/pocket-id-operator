@@ -103,7 +103,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 
 	input := scopeInput(scope)
-	current, err := pid.Decode[pid.CustomScopeDto](apiClient.PatchCustomOIDCScope(ctx, scope.Status.ScopeID, pid.PatchCustomOIDCScopeJSONRequestBody{
+	current, err := pid.Decode[pid.CustomScopeDto](apiClient.PatchCustomScope(ctx, scope.Status.ScopeID, pid.PatchCustomScopeJSONRequestBody{
 		Name: &input.Name, Description: &input.Description, Icon: input.Icon,
 	}))
 	if err != nil {
@@ -139,11 +139,11 @@ func (r *Reconciler) createOrAdoptScope(ctx context.Context, scope *pocketidinte
 	key := scope.Spec.Key
 	created, _, err := common.CreateOrAdopt(ctx, "PocketIDCustomScope", key,
 		func() (*pid.CustomScopeDto, error) {
-			return pid.Decode[*pid.CustomScopeDto](apiClient.CreateCustomOIDCScope(ctx, scopeInput(scope)))
+			return pid.Decode[*pid.CustomScopeDto](apiClient.CreateCustomScope(ctx, scopeInput(scope)))
 		},
 		func() (*pid.CustomScopeDto, error) {
 			for candidate, err := range pid.All[pid.CustomScopeDto](func(page int) (*http.Response, error) {
-				return apiClient.ListCustomOIDCScopes(ctx, &pid.ListCustomOIDCScopesParams{Search: &key, PaginationPage: &page})
+				return apiClient.ListCustomScopes(ctx, &pid.ListCustomScopesParams{Search: &key, PaginationPage: &page})
 			}) {
 				if err != nil {
 					return nil, fmt.Errorf("list custom scopes: %w", err)
@@ -220,7 +220,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, scope *pocketidinterna
 		scope.Spec.InstanceSelector,
 		[]string{CustomScopeFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
-			if err := pid.Check(apiClient.DeleteCustomOIDCScope(ctx, id)); err != nil {
+			if err := pid.Check(apiClient.DeleteCustomScope(ctx, id)); err != nil {
 				return err
 			}
 			metrics.ResourceOperations.WithLabelValues("PocketIDCustomScope", "deleted").Inc()

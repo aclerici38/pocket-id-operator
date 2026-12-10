@@ -33,7 +33,7 @@ const declaredSecretValue = "declared-secret-value"
 type fakeSecretServer struct {
 	calls     []string // values asked for by each create, "" for a generated one
 	deleted   []string // IDs of deleted secrets
-	secrets   []pid.OIDCClientSecretDto
+	secrets   []pid.ClientSecretDto
 	returns   string   // when non-empty, stored instead of the requested value
 	generated []string // values to hand out for generated mints, in order
 	err       error    // fails every create
@@ -52,8 +52,8 @@ func (f *fakeSecretServer) serve(tb testing.TB) *pocketid.Client {
 		pocketidtest.WriteJSON(w, http.StatusInternalServerError, pocketidtest.Problem(pid.CodeInternal, err.Error()))
 	}
 	f.api = fakeAPI(tb, map[string]http.HandlerFunc{
-		"POST /api/admin/oidc/clients/{id}/secrets": func(w http.ResponseWriter, r *http.Request) {
-			var body pid.OIDCClientSecretCreateDto
+		"POST /api/admin/clients/{id}/secrets": func(w http.ResponseWriter, r *http.Request) {
+			var body pid.ClientSecretCreateDto
 			decodeBody(tb, r, &body)
 			requested := ""
 			if body.Secret != nil {
@@ -75,25 +75,25 @@ func (f *fakeSecretServer) serve(tb testing.TB) *pocketid.Client {
 				stored = fmt.Sprintf("generated-secret-%d", f.nextID+1)
 			}
 			f.nextID++
-			created := pid.OIDCClientSecretDto{
+			created := pid.ClientSecretDto{
 				ID:        fmt.Sprintf("created-%d", f.nextID),
 				Prefix:    pocketid.SecretPrefix(stored),
 				CreatedAt: time.Now(),
 				IsActive:  true,
 			}
 			f.secrets = append(f.secrets, created)
-			pocketidtest.WriteJSON(w, http.StatusCreated, pid.OIDCClientSecretCreatedDto{
+			pocketidtest.WriteJSON(w, http.StatusCreated, pid.ClientSecretCreatedDto{
 				ID: created.ID, Prefix: created.Prefix, CreatedAt: created.CreatedAt, IsActive: true, Secret: stored,
 			})
 		},
-		"DELETE /api/admin/oidc/clients/{id}/secrets/{secretId}": func(w http.ResponseWriter, r *http.Request) {
+		"DELETE /api/admin/clients/{id}/secrets/{secretId}": func(w http.ResponseWriter, r *http.Request) {
 			if f.deleteErr != nil {
 				fail(w, f.deleteErr)
 				return
 			}
 			id := r.PathValue("secretId")
 			f.deleted = append(f.deleted, id)
-			f.secrets = slices.DeleteFunc(f.secrets, func(s pid.OIDCClientSecretDto) bool { return s.ID == id })
+			f.secrets = slices.DeleteFunc(f.secrets, func(s pid.ClientSecretDto) bool { return s.ID == id })
 			w.WriteHeader(http.StatusNoContent)
 		},
 	})
@@ -116,10 +116,10 @@ func declaredSecretReconciler(t *testing.T, objs ...client.Object) *Reconciler {
 
 // declaredSecretsAtCap fills a client with secrets that all carry the declared value's prefix, the
 // shape repeated pushes of one value produce.
-func declaredSecretsAtCap() []pid.OIDCClientSecretDto {
-	secrets := make([]pid.OIDCClientSecretDto, 0, pocketid.MaxOIDCClientSecrets)
+func declaredSecretsAtCap() []pid.ClientSecretDto {
+	secrets := make([]pid.ClientSecretDto, 0, pocketid.MaxOIDCClientSecrets)
 	for i := range pocketid.MaxOIDCClientSecrets {
-		secrets = append(secrets, pid.OIDCClientSecretDto{
+		secrets = append(secrets, pid.ClientSecretDto{
 			ID:        fmt.Sprintf("held-%d", i),
 			Prefix:    pocketid.SecretPrefix(declaredSecretValue),
 			CreatedAt: time.Now().Add(-time.Duration(i) * time.Hour),
@@ -178,7 +178,7 @@ func TestSyncDeclaredClientSecret_StopsWhenRetirementFails(t *testing.T) {
 		r := declaredSecretReconciler(t, oidcClient, src)
 		api := &fakeSecretServer{
 			deleteErr: errors.New("pocket-id unavailable"),
-			secrets:   []pid.OIDCClientSecretDto{secretWithPrefix("superseded", "zzzz", time.Hour)},
+			secrets:   []pid.ClientSecretDto{secretWithPrefix("superseded", "zzzz", time.Hour)},
 		}
 
 		if _, err := r.SyncDeclaredClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err == nil {
@@ -196,7 +196,7 @@ func TestSyncDeclaredClientSecret_FullClientKeepsTheLiveCopy(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient, src)
 
 	// The declared copy is the oldest, so an oldest-first rule alone would take it first.
-	secrets := []pid.OIDCClientSecretDto{
+	secrets := []pid.ClientSecretDto{
 		secretWithPrefix("live", pocketid.SecretPrefix(declaredSecretValue), 90*24*time.Hour),
 	}
 	for i := range pocketid.MaxOIDCClientSecrets - 1 {
@@ -219,7 +219,7 @@ func TestSyncDeclaredClientSecret_RetiresEvenWhenTheVersionWriteFails(t *testing
 	oidcClient := declaredClient("app-creds", "secret")
 	src := sourceSecret("app-creds", map[string][]byte{"secret": []byte(declaredSecretValue)})
 	r := declaredSecretReconcilerWithFailingStatus(t, oidcClient, src)
-	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{
 		secretWithPrefix("superseded", "zzzz", time.Hour),
 	}}
 
@@ -649,7 +649,7 @@ func TestReconcileClientSecretData_DeclaredSecretSuppressesInitialMint(t *testin
 	oidcClient := declaredClient("app-creds", "secret")
 	src := sourceSecret("app-creds", map[string][]byte{"secret": []byte(declaredSecretValue)})
 	r := declaredSecretReconciler(t, oidcClient, src)
-	r.pendingInitialMint = map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto{
+	r.pendingInitialMint = map[types.NamespacedName]*pid.ClientSecretCreatedDto{
 		client.ObjectKeyFromObject(oidcClient): nil,
 	}
 	keys := r.GetSecretKeys(oidcClient)
@@ -693,15 +693,15 @@ func TestSyncDeclaredClientSecret_RetiresTheReplacedSecret(t *testing.T) {
 	src := sourceSecret("app-creds", map[string][]byte{"secret": []byte(declaredSecretValue)})
 	r := declaredSecretReconciler(t, oidcClient, src)
 
-	previous := pid.OIDCClientSecretDto{
+	previous := pid.ClientSecretDto{
 		ID:        "previous",
 		Prefix:    "oldp",
 		CreatedAt: time.Now().Add(-24 * time.Hour),
 		IsActive:  true,
 	}
-	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{previous}}
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{previous}}
 
-	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), []pid.OIDCClientSecretDto{previous}); err != nil {
+	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), []pid.ClientSecretDto{previous}); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret: %v", err)
 	}
 	if len(api.calls) != 1 || api.calls[0] != declaredSecretValue {
@@ -720,14 +720,14 @@ func TestSyncDeclaredClientSecret_FinishesRetirementWithoutPushing(t *testing.T)
 	src := sourceSecret("app-creds", map[string][]byte{"secret": []byte(declaredSecretValue)})
 	r := declaredSecretReconciler(t, oidcClient, src)
 
-	current := pid.OIDCClientSecretDto{
+	current := pid.ClientSecretDto{
 		ID:        "current",
 		Prefix:    pocketid.SecretPrefix(declaredSecretValue),
 		CreatedAt: time.Now().Add(-2 * time.Hour),
 		IsActive:  true,
 	}
-	superseded := pid.OIDCClientSecretDto{ID: "superseded", Prefix: "oldp", CreatedAt: time.Now().Add(-24 * time.Hour), IsActive: true}
-	held := []pid.OIDCClientSecretDto{superseded, current}
+	superseded := pid.ClientSecretDto{ID: "superseded", Prefix: "oldp", CreatedAt: time.Now().Add(-24 * time.Hour), IsActive: true}
+	held := []pid.ClientSecretDto{superseded, current}
 	api := &fakeSecretServer{secrets: held}
 
 	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), held); err != nil {
@@ -739,7 +739,7 @@ func TestSyncDeclaredClientSecret_FinishesRetirementWithoutPushing(t *testing.T)
 
 	api.calls = nil
 	api.deleted = nil
-	api.secrets = []pid.OIDCClientSecretDto{superseded, current}
+	api.secrets = []pid.ClientSecretDto{superseded, current}
 	if _, err := r.SyncDeclaredClientSecret(ctx, oidcClient, api.serve(t), api.secrets); err != nil {
 		t.Fatalf("SyncDeclaredClientSecret second pass: %v", err)
 	}
@@ -783,7 +783,7 @@ func TestSyncDeclaredClientSecret_PrefixCollisionDoesNotRepush(t *testing.T) {
 	r := declaredSecretReconciler(t, oidcClient, src)
 
 	prefix := pocketid.SecretPrefix(declaredSecretValue)
-	collides := []pid.OIDCClientSecretDto{
+	collides := []pid.ClientSecretDto{
 		{ID: "a", Prefix: prefix, CreatedAt: time.Now().Add(-time.Hour), IsActive: true},
 		{ID: "b", Prefix: prefix, CreatedAt: time.Now().Add(-time.Hour), IsActive: true},
 	}

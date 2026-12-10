@@ -13,7 +13,7 @@ import (
 	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
-// fakeAPI serves routes, keyed by method pattern such as "PATCH /api/admin/oidc/clients/{id}".
+// fakeAPI serves routes, keyed by method pattern such as "PATCH /api/admin/clients/{id}".
 // Anything else answers 404, as Pocket-ID does for a missing resource.
 func fakeAPI(tb testing.TB, routes map[string]http.HandlerFunc) *pocketid.Client {
 	tb.Helper()
@@ -35,13 +35,13 @@ func writeJSON(w http.ResponseWriter, v any) {
 
 // encodedID is an OIDC client ID as it appears in a path.
 func encodedID(id string) string {
-	encoded, _ := pid.OIDCClientID(id).MarshalText()
+	encoded, _ := pid.ClientID(id).MarshalText()
 	return string(encoded)
 }
 
 // clientPath is the admin path of an OIDC client.
 func clientPath(id string) string {
-	return "/api/admin/oidc/clients/" + encodedID(id)
+	return "/api/admin/clients/" + encodedID(id)
 }
 
 // decodeBody decodes a request body into v, failing the test on error.
@@ -56,7 +56,7 @@ func decodeBody(tb testing.TB, r *http.Request, v any) {
 // applies PATCHes to the stored client and answers with the result, as Pocket-ID does.
 type fakeOIDCClient struct {
 	t       testing.TB
-	client  pid.OIDCClientWithAllowedUserGroupsDto
+	client  pid.ClientWithAllowedUserGroupsDto
 	calls   []string
 	patches []map[string]any
 	// fail, when set, answers a request with status and body instead of serving it; a zero
@@ -66,7 +66,7 @@ type fakeOIDCClient struct {
 
 func newFakeOIDCClient(tb testing.TB, id, name string) *fakeOIDCClient {
 	tb.Helper()
-	return &fakeOIDCClient{t: tb, client: pid.OIDCClientWithAllowedUserGroupsDto{ID: id, Name: name}}
+	return &fakeOIDCClient{t: tb, client: pid.ClientWithAllowedUserGroupsDto{ID: id, Name: name}}
 }
 
 // routes serves the client's endpoints, for combining with others in fakeAPI.
@@ -143,7 +143,7 @@ func (f *fakeOIDCClient) merge(body map[string]any) {
 		}
 	}
 	raw, _ = json.Marshal(stored)
-	f.client = pid.OIDCClientWithAllowedUserGroupsDto{}
+	f.client = pid.ClientWithAllowedUserGroupsDto{}
 	_ = json.Unmarshal(raw, &f.client)
 	if !f.client.IsGroupRestricted {
 		f.client.AllowedUserGroups = nil
@@ -177,8 +177,8 @@ func logoRejected(rejected ...string) func(*http.Request, map[string]any) (int, 
 }
 
 // createdSecret is secret as Pocket-ID returns it from the create that disclosed value.
-func createdSecret(secret pid.OIDCClientSecretDto, value string) *pid.OIDCClientSecretCreatedDto {
-	return &pid.OIDCClientSecretCreatedDto{
+func createdSecret(secret pid.ClientSecretDto, value string) *pid.ClientSecretCreatedDto {
+	return &pid.ClientSecretCreatedDto{
 		ID: secret.ID, Prefix: secret.Prefix, CreatedAt: secret.CreatedAt, ExpiresAt: secret.ExpiresAt, IsActive: secret.IsActive, Secret: value,
 	}
 }

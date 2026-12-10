@@ -105,7 +105,7 @@ spec:
   apiKeys:
     - name: deploy
       description: "CI deploy key"
-      scopes: ["oidc-clients:read", "oidc-clients:write"]
+      scopes: ["clients:read", "clients:write"]
     - name: ops
       expiresAt: "2030-01-01T00:00:00Z"
       scopes: ["users:read", "groups:read"]

@@ -1011,7 +1011,7 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 			reconciler := &PocketIDOIDCClientReconciler{
 				BaseReconciler: common.BaseReconciler{Client: k8sClient},
 			}
-			current := pid.OIDCClientWithAllowedUserGroupsDto{
+			current := pid.ClientWithAllowedUserGroupsDto{
 				ID:                "client-id",
 				Name:              "Test OIDC Client",
 				AllowedUserGroups: []pid.UserGroupMinimalDto{{ID: "group-2"}, {ID: "group-1"}},
@@ -1043,7 +1043,7 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 			}
 			// Pocket-ID leaves PKCESupported set once a client has used PKCE, even
 			// after PKCE is enabled, so this must not be surfaced as "can enable".
-			current := pid.OIDCClientWithAllowedUserGroupsDto{
+			current := pid.ClientWithAllowedUserGroupsDto{
 				ID:            "client-id",
 				Name:          "Test OIDC Client",
 				PKCESupported: true,

@@ -122,8 +122,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.RequeueImmediate}, nil
 	}
 
-	current, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](apiClient.PatchOIDCClaimMappingPolicy(ctx, policy.Status.PolicyID,
-		pid.PatchOIDCClaimMappingPolicyJSONRequestBody{Name: &input.Name, IsDefault: input.IsDefault, ClaimMappings: input.ClaimMappings}))
+	current, err := pid.Decode[pid.ClaimMappingPolicyDto](apiClient.PatchClaimMappingPolicy(ctx, policy.Status.PolicyID,
+		pid.PatchClaimMappingPolicyJSONRequestBody{Name: &input.Name, IsDefault: input.IsDefault, ClaimMappings: input.ClaimMappings}))
 	if err != nil {
 		if pocketid.IsNotFoundError(err) {
 			log.Info("Claim mapping policy was deleted externally, will recreate", "policyID", policy.Status.PolicyID)
@@ -181,7 +181,7 @@ func (r *Reconciler) checkDefaultConflict(ctx context.Context, policy *pocketidi
 
 // createOrAdoptPolicy adopts the one policy Pocket-ID has under the policy's name, or creates
 // it. Names aren't unique in Pocket-ID, so several matches are an error rather than a guess.
-func (r *Reconciler) createOrAdoptPolicy(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy, apiClient *pocketid.Client, input pid.OIDCClaimMappingPolicyInputDto) error {
+func (r *Reconciler) createOrAdoptPolicy(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy, apiClient *pocketid.Client, input pid.ClaimMappingPolicyInputDto) error {
 	log := logf.FromContext(ctx)
 	name := policyName(policy)
 
@@ -195,7 +195,7 @@ func (r *Reconciler) createOrAdoptPolicy(ctx context.Context, policy *pocketidin
 	var id string
 	switch len(matches) {
 	case 0:
-		created, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](apiClient.CreateOIDCClaimMappingPolicy(ctx, input))
+		created, err := pid.Decode[pid.ClaimMappingPolicyDto](apiClient.CreateClaimMappingPolicy(ctx, input))
 		if err != nil {
 			return fmt.Errorf("create claim mapping policy: %w", err)
 		}
@@ -231,20 +231,20 @@ func policyName(policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy) str
 
 // policyInput returns the policy to write: its own mappings and, with inheritBuiltIn, the
 // built-in policy's mappings for every claim it doesn't map itself.
-func policyInput(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy, apiClient *pocketid.Client) (pid.OIDCClaimMappingPolicyInputDto, error) {
-	mappings := []pid.OIDCClaimMappingInputDto{}
+func policyInput(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDClaimMappingPolicy, apiClient *pocketid.Client) (pid.ClaimMappingPolicyInputDto, error) {
+	mappings := []pid.ClaimMappingInputDto{}
 	if policy.Spec.InheritBuiltIn {
-		builtIn, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](apiClient.GetOIDCClaimMappingPolicy(ctx, pocketid.BuiltInClaimMappingPolicyID))
+		builtIn, err := pid.Decode[pid.ClaimMappingPolicyDto](apiClient.GetClaimMappingPolicy(ctx, pocketid.BuiltInClaimMappingPolicyID))
 		if err != nil {
-			return pid.OIDCClaimMappingPolicyInputDto{}, fmt.Errorf("get built-in claim mapping policy: %w", err)
+			return pid.ClaimMappingPolicyInputDto{}, fmt.Errorf("get built-in claim mapping policy: %w", err)
 		}
 		for _, m := range builtIn.ClaimMappings {
 			if slices.ContainsFunc(policy.Spec.ClaimMappings, func(own pocketidinternalv1alpha1.ClaimMapping) bool { return own.ClaimName == m.ClaimName }) {
 				continue
 			}
-			mappings = append(mappings, pid.OIDCClaimMappingInputDto{
+			mappings = append(mappings, pid.ClaimMappingInputDto{
 				ClaimName:   m.ClaimName,
-				SourceType:  pid.OIDCClaimMappingInputDtoSourceType(m.SourceType),
+				SourceType:  pid.ClaimMappingInputDtoSourceType(m.SourceType),
 				SourceValue: m.SourceValue,
 				Scope:       &m.Scope,
 				AccessToken: &m.AccessToken,
@@ -255,9 +255,9 @@ func policyInput(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDC
 	}
 
 	for _, m := range policy.Spec.ClaimMappings {
-		mappings = append(mappings, pid.OIDCClaimMappingInputDto{
+		mappings = append(mappings, pid.ClaimMappingInputDto{
 			ClaimName:   m.ClaimName,
-			SourceType:  pid.OIDCClaimMappingInputDtoSourceType(m.SourceType),
+			SourceType:  pid.ClaimMappingInputDtoSourceType(m.SourceType),
 			SourceValue: m.SourceValue,
 			Scope:       &m.Scopes,
 			AccessToken: &m.AccessToken,
@@ -265,7 +265,7 @@ func policyInput(ctx context.Context, policy *pocketidinternalv1alpha1.PocketIDC
 			UserInfo:    &m.UserInfo,
 		})
 	}
-	return pid.OIDCClaimMappingPolicyInputDto{
+	return pid.ClaimMappingPolicyInputDto{
 		Name:          policyName(policy),
 		IsDefault:     &policy.Spec.IsDefault,
 		ClaimMappings: nullable.NewNullableWithValue(mappings),
@@ -293,7 +293,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, policy *pocketidintern
 		policy.Spec.InstanceSelector,
 		[]string{ClaimMappingPolicyFinalizer},
 		func(ctx context.Context, apiClient *pocketid.Client, id string) error {
-			if err := pid.Check(apiClient.DeleteOIDCClaimMappingPolicy(ctx, id)); err != nil {
+			if err := pid.Check(apiClient.DeleteClaimMappingPolicy(ctx, id)); err != nil {
 				return err
 			}
 			metrics.ResourceOperations.WithLabelValues("PocketIDClaimMappingPolicy", "deleted").Inc()

@@ -307,8 +307,8 @@ func (r *Reconciler) clearGroupStatus(ctx context.Context, userGroup *pocketidin
 }
 
 func (r *Reconciler) updateUserGroupStatus(ctx context.Context, userGroup *pocketidinternalv1alpha1.PocketIDUserGroup, current pid.UserGroupDto) error {
-	clientIDs := make([]string, 0, len(current.AllowedOIDCClients))
-	for _, c := range current.AllowedOIDCClients {
+	clientIDs := make([]string, 0, len(current.AllowedClients))
+	for _, c := range current.AllowedClients {
 		clientIDs = append(clientIDs, c.ID)
 	}
 	// Pocket-ID returns relations unordered; sort so status stays stable.

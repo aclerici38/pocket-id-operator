@@ -464,11 +464,11 @@ type FederatedIdentity struct {
 
 // federatedIdentitiesFromPocketID returns a client's federated identities, with no public keys
 // read as nil so an identity compares equal however Pocket-ID encodes an empty list.
-func federatedIdentitiesFromPocketID(clientID string) []pid.OIDCClientFederatedIdentityDto {
+func federatedIdentitiesFromPocketID(clientID string) []pid.ClientFederatedIdentityDto {
 	GinkgoHelper()
 	ctx, cancel := testCtx()
 	defer cancel()
-	oidcClient, err := pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](pocketID.GetOIDCClient(ctx, pid.OIDCClientID(clientID)))
+	oidcClient, err := pid.Decode[pid.ClientWithAllowedUserGroupsDto](pocketID.GetClient(ctx, pid.ClientID(clientID)))
 	Expect(err).NotTo(HaveOccurred())
 	identities := oidcClient.Credentials.FederatedIdentities
 	for i := range identities {
@@ -1252,7 +1252,7 @@ func createCustomScopeInPocketID(key, description string) string {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	scope, err := pid.Decode[pid.CustomScopeDto](pocketID.CreateCustomOIDCScope(ctx, pid.CustomScopeInputDto{Key: key, Name: key, Description: description}))
+	scope, err := pid.Decode[pid.CustomScopeDto](pocketID.CreateCustomScope(ctx, pid.CustomScopeInputDto{Key: key, Name: key, Description: description}))
 	Expect(err).NotTo(HaveOccurred(), "creating custom scope %q", key)
 	return scope.ID
 }
@@ -1265,11 +1265,11 @@ func createClaimMappingPolicyInPocketID(name, scope string) string {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	policy, err := pid.Decode[pid.OIDCClaimMappingPolicyDto](pocketID.CreateOIDCClaimMappingPolicy(ctx, pid.OIDCClaimMappingPolicyInputDto{
+	policy, err := pid.Decode[pid.ClaimMappingPolicyDto](pocketID.CreateClaimMappingPolicy(ctx, pid.ClaimMappingPolicyInputDto{
 		Name: name,
-		ClaimMappings: nullable.NewNullableWithValue([]pid.OIDCClaimMappingInputDto{{
+		ClaimMappings: nullable.NewNullableWithValue([]pid.ClaimMappingInputDto{{
 			ClaimName:   "ui_claim",
-			SourceType:  pid.OIDCClaimMappingInputDtoSourceTypeStatic,
+			SourceType:  pid.ClaimMappingInputDtoSourceTypeStatic,
 			SourceValue: "ui",
 			Scope:       &[]string{scope},
 			IDToken:     new(true),
@@ -1286,7 +1286,7 @@ func grantAPIAccessInPocketID(apiID, clientID string, permissionIDs ...string) {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	Expect(pid.Check(pocketID.UpdateClientAccessToAPI(ctx, apiID, pid.OIDCClientID(clientID), pid.APIClientGrantUpdateDto{
+	Expect(pid.Check(pocketID.UpdateClientAccessToAPI(ctx, apiID, pid.ClientID(clientID), pid.APIClientGrantUpdateDto{
 		ClientAccess:               new(false),
 		ClientPermissionIDs:        nullable.NewNullableWithValue([]string{}),
 		UserDelegatedAccess:        new(true),
@@ -1305,7 +1305,7 @@ func deleteUserGroupInPocketID(groupID string) {
 }
 
 func clientSecretsSectionFromPocketID(clientID string) string {
-	body := getFromPocketID("/api/admin/oidc/clients/" + clientID)
+	body := getFromPocketID("/api/admin/clients/" + clientID)
 	section := regexp.MustCompile(`"secrets":\[[^\]]*\]`).FindString(body)
 	Expect(section).NotTo(BeEmpty(),
 		"a client read must carry credentials.secrets; the operator has no other source for them: %s", body)
@@ -1340,7 +1340,7 @@ func deleteClientSecretInPocketID(clientID, secretID string) {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	Expect(pid.Check(pocketID.DeleteClientSecret(ctx, pid.OIDCClientID(clientID), secretID))).
+	Expect(pid.Check(pocketID.DeleteClientSecret(ctx, pid.ClientID(clientID), secretID))).
 		To(Succeed(), "deleting secret %s of client %s", secretID, clientID)
 }
 

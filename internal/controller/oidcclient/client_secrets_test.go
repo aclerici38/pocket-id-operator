@@ -34,8 +34,8 @@ import (
 
 const storedSecretValue = "stored-secret-value"
 
-func secretWithPrefix(id, prefix string, age time.Duration) pid.OIDCClientSecretDto {
-	return pid.OIDCClientSecretDto{
+func secretWithPrefix(id, prefix string, age time.Duration) pid.ClientSecretDto {
+	return pid.ClientSecretDto{
 		ID:        id,
 		Prefix:    prefix,
 		CreatedAt: time.Now().Add(-age),
@@ -45,15 +45,15 @@ func secretWithPrefix(id, prefix string, age time.Duration) pid.OIDCClientSecret
 
 // expiredSecret marks a secret Pocket-ID no longer accepts. The operator never asks for an expiry,
 // so this only happens when one is set out of band.
-func expiredSecret(secret pid.OIDCClientSecretDto) pid.OIDCClientSecretDto {
+func expiredSecret(secret pid.ClientSecretDto) pid.ClientSecretDto {
 	secret.IsActive = false
 	return secret
 }
 
 // observedSecretFor returns the steady-state secret set for a client whose stored credential is
 // value: present, with nothing to retire.
-func observedSecretFor(value string) []pid.OIDCClientSecretDto {
-	return []pid.OIDCClientSecretDto{{
+func observedSecretFor(value string) []pid.ClientSecretDto {
+	return []pid.ClientSecretDto{{
 		ID:        "existing-" + value,
 		Prefix:    pocketid.SecretPrefix(value),
 		CreatedAt: time.Now().Add(-24 * time.Hour),
@@ -70,54 +70,54 @@ func TestResolveClientSecret(t *testing.T) {
 	tests := []struct {
 		name    string
 		stored  string
-		secrets []pid.OIDCClientSecretDto
+		secrets []pid.ClientSecretDto
 		wantID  string
 	}{
 		{
 			name:    "matches the secret carrying the stored value's prefix",
 			stored:  storedSecretValue,
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("other", "abcd", 0), secretWithPrefix("ours", prefix, 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "abcd", 0), secretWithPrefix("ours", prefix, 0)},
 			wantID:  "ours",
 		},
 		{
 			name:    "adopts the lone prefixless secret left by the upgrade",
 			stored:  storedSecretValue,
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("migrated", "", time.Hour)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("migrated", "", time.Hour)},
 			wantID:  "migrated",
 		},
 		{
 			name:    "adopts the migrated secret even beside one an admin added",
 			stored:  storedSecretValue,
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("migrated", "", time.Hour), secretWithPrefix("admin", "zzzz", 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("migrated", "", time.Hour), secretWithPrefix("admin", "zzzz", 0)},
 			wantID:  "migrated",
 		},
 		{
 			name:    "refuses to guess between colliding prefixes",
 			stored:  storedSecretValue,
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("a", prefix, 0), secretWithPrefix("b", prefix, 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("a", prefix, 0), secretWithPrefix("b", prefix, 0)},
 			wantID:  "",
 		},
 		{
 			name:    "ignores an expired secret that shares the prefix",
 			stored:  storedSecretValue,
-			secrets: []pid.OIDCClientSecretDto{expiredSecret(secretWithPrefix("stale", prefix, time.Hour)), secretWithPrefix("ours", prefix, 0)},
+			secrets: []pid.ClientSecretDto{expiredSecret(secretWithPrefix("stale", prefix, time.Hour)), secretWithPrefix("ours", prefix, 0)},
 			wantID:  "ours",
 		},
 		{
 			name:    "reports nothing when the only match expired",
 			stored:  storedSecretValue,
-			secrets: []pid.OIDCClientSecretDto{expiredSecret(secretWithPrefix("ours", prefix, time.Hour))},
+			secrets: []pid.ClientSecretDto{expiredSecret(secretWithPrefix("ours", prefix, time.Hour))},
 			wantID:  "",
 		},
 		{
 			name:    "reports nothing when the stored value matches none",
 			stored:  storedSecretValue,
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("other", "abcd", 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "abcd", 0)},
 			wantID:  "",
 		},
 		{
 			name:    "reports nothing without a stored value",
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("other", "abcd", 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "abcd", 0)},
 			wantID:  "",
 		},
 	}
@@ -145,32 +145,32 @@ func TestClientSecretPresent(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		secrets []pid.OIDCClientSecretDto
+		secrets []pid.ClientSecretDto
 		want    bool
 	}{
 		{
 			name:    "present when a secret carries the prefix",
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("other", "abcd", 0), secretWithPrefix("ours", prefix, 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "abcd", 0), secretWithPrefix("ours", prefix, 0)},
 			want:    true,
 		},
 		{
 			name:    "present when secrets share the prefix and none can be singled out",
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("a", prefix, 0), secretWithPrefix("b", prefix, 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("a", prefix, 0), secretWithPrefix("b", prefix, 0)},
 			want:    true,
 		},
 		{
 			name:    "present when a prefixless secret could still be it",
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("migrated", "", time.Hour)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("migrated", "", time.Hour)},
 			want:    true,
 		},
 		{
 			name:    "absent once the matching secret expires",
-			secrets: []pid.OIDCClientSecretDto{expiredSecret(secretWithPrefix("ours", prefix, time.Hour))},
+			secrets: []pid.ClientSecretDto{expiredSecret(secretWithPrefix("ours", prefix, time.Hour))},
 			want:    false,
 		},
 		{
 			name:    "absent when nothing matches",
-			secrets: []pid.OIDCClientSecretDto{secretWithPrefix("other", "abcd", 0)},
+			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "abcd", 0)},
 			want:    false,
 		},
 		{
@@ -221,7 +221,7 @@ func TestReconcileClientSecretRetention_RetiresEverythingElse(t *testing.T) {
 	oidcClient := retentionClient(nil)
 	r := retentionReconciler(t, oidcClient)
 	prefix := pocketid.SecretPrefix(storedSecretValue)
-	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{
 		secretWithPrefix("old", "aaaa", 30*24*time.Hour),
 		secretWithPrefix("older", "bbbb", 60*24*time.Hour),
 		secretWithPrefix("ours", prefix, 0),
@@ -242,7 +242,7 @@ func TestReconcileClientSecretRetention_HoldsSupersededSecretForOverlap(t *testi
 	r := retentionReconciler(t, oidcClient)
 	prefix := pocketid.SecretPrefix(storedSecretValue)
 	// The replacement is 10 minutes old, so the hour of overlap has not run out.
-	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{
 		secretWithPrefix("superseded", "aaaa", 30*24*time.Hour),
 		secretWithPrefix("ours", prefix, 10*time.Minute),
 	}}
@@ -270,7 +270,7 @@ func TestReconcileClientSecretRetention_OverlapMeasuredFromReplacement(t *testin
 	oidcClient := retentionClient(&metav1.Duration{Duration: time.Hour})
 	r := retentionReconciler(t, oidcClient)
 	prefix := pocketid.SecretPrefix(storedSecretValue)
-	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{
 		secretWithPrefix("superseded", "aaaa", 30*24*time.Hour),
 		secretWithPrefix("ours", prefix, time.Minute),
 	}}
@@ -286,7 +286,7 @@ func TestReconcileClientSecretRetention_OverlapMeasuredFromReplacement(t *testin
 func TestReconcileClientSecretRetention_LeavesSecretsAloneWhenUnidentifiable(t *testing.T) {
 	oidcClient := retentionClient(nil)
 	r := retentionReconciler(t, oidcClient)
-	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{
 		secretWithPrefix("a", "aaaa", time.Hour),
 		secretWithPrefix("b", "bbbb", time.Hour),
 	}}
@@ -304,7 +304,7 @@ func TestReconcileClientSecretRetention_LeavesSecretsAloneWhenUnidentifiable(t *
 func TestReconcileClientSecretRetention_NoStoredValueRetiresNothing(t *testing.T) {
 	oidcClient := retentionClient(nil)
 	r := retentionReconciler(t, oidcClient)
-	api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{secretWithPrefix("external", "aaaa", time.Hour)}}
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{secretWithPrefix("external", "aaaa", time.Hour)}}
 
 	if err := r.reconcileClientSecretRetention(context.Background(), oidcClient, api.serve(t), api.secrets, nil, ""); err != nil {
 		t.Fatalf("reconcileClientSecretRetention: %v", err)
@@ -321,7 +321,7 @@ func TestReconcileClientSecretRetention_TrustsTheMintedSecret(t *testing.T) {
 	oidcClient := retentionClient(nil)
 	r := retentionReconciler(t, oidcClient)
 	prefix := pocketid.SecretPrefix(storedSecretValue)
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("superseded", prefix, time.Hour)}
+	observed := []pid.ClientSecretDto{secretWithPrefix("superseded", prefix, time.Hour)}
 	minted := secretWithPrefix("replacement", prefix, 0)
 	api := &fakeSecretServer{secrets: append(slices.Clone(observed), minted)}
 
@@ -342,7 +342,7 @@ func TestMintClientSecret(t *testing.T) {
 	t.Run("keeps a mint whose prefix is free", func(t *testing.T) {
 		oidcClient := retentionClient(nil)
 		r := retentionReconciler(t, oidcClient)
-		api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{secretWithPrefix("ours", prefix, time.Hour)}}
+		api := &fakeSecretServer{secrets: []pid.ClientSecretDto{secretWithPrefix("ours", prefix, time.Hour)}}
 
 		created, value, err := r.mintClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets)
 		if err != nil {
@@ -365,7 +365,7 @@ func TestMintClientSecret(t *testing.T) {
 		// The first generated value shares the held secret's prefix; the second does not.
 		api := &fakeSecretServer{
 			generated: []string{storedSecretValue + "-collides", "zzzz-distinct-value"},
-			secrets:   []pid.OIDCClientSecretDto{secretWithPrefix("held", prefix, time.Hour)},
+			secrets:   []pid.ClientSecretDto{secretWithPrefix("held", prefix, time.Hour)},
 		}
 
 		created, value, err := r.mintClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets)
@@ -393,7 +393,7 @@ func TestMintClientSecret(t *testing.T) {
 		r := retentionReconciler(t, oidcClient)
 		api := &fakeSecretServer{
 			generated: []string{storedSecretValue + "-collides"},
-			secrets:   []pid.OIDCClientSecretDto{expiredSecret(secretWithPrefix("stale", prefix, time.Hour))},
+			secrets:   []pid.ClientSecretDto{expiredSecret(secretWithPrefix("stale", prefix, time.Hour))},
 		}
 
 		if _, _, err := r.mintClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err != nil {
@@ -408,10 +408,10 @@ func TestMintClientSecret(t *testing.T) {
 		oidcClient := retentionClient(nil)
 		r := retentionReconciler(t, oidcClient)
 		generated := secretWithPrefix("generated", prefix, time.Hour)
-		r.pendingInitialMint = map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto{
+		r.pendingInitialMint = map[types.NamespacedName]*pid.ClientSecretCreatedDto{
 			client.ObjectKeyFromObject(oidcClient): createdSecret(generated, storedSecretValue),
 		}
-		api := &fakeSecretServer{secrets: []pid.OIDCClientSecretDto{generated}}
+		api := &fakeSecretServer{secrets: []pid.ClientSecretDto{generated}}
 
 		created, value, err := r.mintClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets)
 		if err != nil {
@@ -428,7 +428,7 @@ func TestMintClientSecret(t *testing.T) {
 	t.Run("mints when the generated secret is gone", func(t *testing.T) {
 		oidcClient := retentionClient(nil)
 		r := retentionReconciler(t, oidcClient)
-		r.pendingInitialMint = map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto{
+		r.pendingInitialMint = map[types.NamespacedName]*pid.ClientSecretCreatedDto{
 			client.ObjectKeyFromObject(oidcClient): createdSecret(secretWithPrefix("generated", prefix, time.Hour), storedSecretValue),
 		}
 		api := &fakeSecretServer{}
@@ -459,7 +459,7 @@ func TestMintClientSecret(t *testing.T) {
 		api := &fakeSecretServer{
 			deleteErr: errors.New("pocket-id unavailable"),
 			generated: []string{storedSecretValue + "-collides", "zzzz-distinct-value"},
-			secrets:   []pid.OIDCClientSecretDto{secretWithPrefix("held", prefix, time.Hour)},
+			secrets:   []pid.ClientSecretDto{secretWithPrefix("held", prefix, time.Hour)},
 		}
 
 		if _, _, err := r.mintClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err == nil {
@@ -475,7 +475,7 @@ func TestMintClientSecret(t *testing.T) {
 		r := retentionReconciler(t, oidcClient)
 		api := &fakeSecretServer{
 			generated: []string{storedSecretValue + "-1", storedSecretValue + "-2", storedSecretValue + "-3", storedSecretValue + "-4"},
-			secrets:   []pid.OIDCClientSecretDto{secretWithPrefix("held", prefix, time.Hour)},
+			secrets:   []pid.ClientSecretDto{secretWithPrefix("held", prefix, time.Hour)},
 		}
 
 		if _, _, err := r.mintClientSecret(context.Background(), oidcClient, api.serve(t), api.secrets); err == nil {
@@ -499,7 +499,7 @@ func TestReconcileClientSecretRetention_SurfacesAFailedRetirement(t *testing.T) 
 	prefix := pocketid.SecretPrefix(storedSecretValue)
 	api := &fakeSecretServer{
 		deleteErr: errors.New("pocket-id unavailable"),
-		secrets: []pid.OIDCClientSecretDto{
+		secrets: []pid.ClientSecretDto{
 			secretWithPrefix("old", "aaaa", 30*24*time.Hour),
 			secretWithPrefix("older", "bbbb", 60*24*time.Hour),
 			secretWithPrefix("ours", prefix, 0),
@@ -525,7 +525,7 @@ func TestDeleteClientSecrets_CountsRetirementsByReason(t *testing.T) {
 	before := testutil.ToFloat64(
 		metrics.OIDCClientSecretsRetired.WithLabelValues(testNamespace, oidcClient.Name, "superseded"))
 
-	secrets := []pid.OIDCClientSecretDto{secretWithPrefix("a", "aaaa", time.Hour), secretWithPrefix("b", "bbbb", 0)}
+	secrets := []pid.ClientSecretDto{secretWithPrefix("a", "aaaa", time.Hour), secretWithPrefix("b", "bbbb", 0)}
 	if err := r.deleteClientSecrets(context.Background(), oidcClient, api.serve(t), secrets, "superseded"); err != nil {
 		t.Fatalf("deleteClientSecrets: %v", err)
 	}
@@ -540,8 +540,8 @@ func TestDeleteClientSecrets_CountsRetirementsByReason(t *testing.T) {
 func TestMakeRoomForClientSecret(t *testing.T) {
 	prefix := pocketid.SecretPrefix(storedSecretValue)
 
-	atCap := func() []pid.OIDCClientSecretDto {
-		secrets := []pid.OIDCClientSecretDto{secretWithPrefix("ours", prefix, 0)}
+	atCap := func() []pid.ClientSecretDto {
+		secrets := []pid.ClientSecretDto{secretWithPrefix("ours", prefix, 0)}
 		for i := range pocketid.MaxOIDCClientSecrets - 1 {
 			secrets = append(secrets, secretWithPrefix("stale-"+string(rune('a'+i)), "aaaa", time.Duration(i+1)*time.Hour))
 		}
@@ -573,7 +573,7 @@ func TestMakeRoomForClientSecret(t *testing.T) {
 	t.Run("refuses when no secret can be ruled out", func(t *testing.T) {
 		oidcClient := retentionClient(nil)
 		r := retentionReconciler(t, oidcClient)
-		secrets := make([]pid.OIDCClientSecretDto, 0, pocketid.MaxOIDCClientSecrets)
+		secrets := make([]pid.ClientSecretDto, 0, pocketid.MaxOIDCClientSecrets)
 		for i := range pocketid.MaxOIDCClientSecrets {
 			secrets = append(secrets, secretWithPrefix("collides-"+string(rune('a'+i)), prefix, time.Duration(i)*time.Hour))
 		}
@@ -606,7 +606,7 @@ func TestMakeRoomForClientSecret(t *testing.T) {
 		oidcClient := retentionClient(nil)
 		r := retentionReconciler(t, oidcClient)
 		// The oldest secret is a candidate, so an oldest-first rule alone would take it.
-		secrets := []pid.OIDCClientSecretDto{secretWithPrefix("in-use", prefix, 90*24*time.Hour)}
+		secrets := []pid.ClientSecretDto{secretWithPrefix("in-use", prefix, 90*24*time.Hour)}
 		for i := range pocketid.MaxOIDCClientSecrets - 1 {
 			secrets = append(secrets, secretWithPrefix("other-"+string(rune('a'+i)), "aaaa", time.Duration(i)*time.Hour))
 		}
@@ -624,7 +624,7 @@ func TestMakeRoomForClientSecret(t *testing.T) {
 	t.Run("retires a candidate as a last resort when the value can be restored", func(t *testing.T) {
 		oidcClient := retentionClient(nil)
 		r := retentionReconciler(t, oidcClient)
-		secrets := make([]pid.OIDCClientSecretDto, 0, pocketid.MaxOIDCClientSecrets)
+		secrets := make([]pid.ClientSecretDto, 0, pocketid.MaxOIDCClientSecrets)
 		for i := range pocketid.MaxOIDCClientSecrets {
 			secrets = append(secrets, secretWithPrefix("collides-"+string(rune('a'+i)), prefix, time.Duration(i)*time.Hour))
 		}
@@ -641,7 +641,7 @@ func TestMakeRoomForClientSecret(t *testing.T) {
 	t.Run("does nothing below the cap", func(t *testing.T) {
 		oidcClient := retentionClient(nil)
 		r := retentionReconciler(t, oidcClient)
-		secrets := []pid.OIDCClientSecretDto{secretWithPrefix("ours", prefix, 0)}
+		secrets := []pid.ClientSecretDto{secretWithPrefix("ours", prefix, 0)}
 		api := &fakeSecretServer{secrets: secrets}
 
 		if err := r.makeRoomForClientSecret(context.Background(), oidcClient, api.serve(t), storedSecretValue, false, secrets); err != nil {
@@ -686,7 +686,7 @@ func TestReconcileSecret_AdoptsMigratedSecretWithoutRotating(t *testing.T) {
 	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
 
 	// The migrated secret is the one Pocket-ID carried over, so it has no prefix to match on.
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("migrated", "", 90*24*time.Hour)}
+	observed := []pid.ClientSecretDto{secretWithPrefix("migrated", "", 90*24*time.Hour)}
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
@@ -723,7 +723,7 @@ func TestReconcileSecret_RenameCarriesTheCredentialOver(t *testing.T) {
 	creates := 0
 	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
 
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("ours", pocketid.SecretPrefix(storedSecretValue), time.Hour)}
+	observed := []pid.ClientSecretDto{secretWithPrefix("ours", pocketid.SecretPrefix(storedSecretValue), time.Hour)}
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
@@ -757,7 +757,7 @@ func TestReconcileSecret_MintsWhenStoredSecretNoLongerExists(t *testing.T) {
 	creates := 0
 	apiClient := clientSecretClient(t, "minted-secret", &creates)
 
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("someone-elses", "zzzz", time.Hour)}
+	observed := []pid.ClientSecretDto{secretWithPrefix("someone-elses", "zzzz", time.Hour)}
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
@@ -787,7 +787,7 @@ func TestReconcileSecret_ConfirmsDriftPastAStaleCache(t *testing.T) {
 	creates := 0
 	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
 
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("rotated", pocketid.SecretPrefix("rotated-secret"), 0)}
+	observed := []pid.ClientSecretDto{secretWithPrefix("rotated", pocketid.SecretPrefix("rotated-secret"), 0)}
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
@@ -809,7 +809,7 @@ func TestReconcileSecret_KeepsAnAmbiguousButPresentSecret(t *testing.T) {
 	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
 
 	prefix := pocketid.SecretPrefix(storedSecretValue)
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("a", prefix, time.Hour), secretWithPrefix("b", prefix, 0)}
+	observed := []pid.ClientSecretDto{secretWithPrefix("a", prefix, time.Hour), secretWithPrefix("b", prefix, 0)}
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
@@ -837,7 +837,7 @@ func TestReconcileSecret_MintsWhenTheStoredSecretExpired(t *testing.T) {
 	creates := 0
 	apiClient := clientSecretClient(t, "minted-secret", &creates)
 
-	observed := []pid.OIDCClientSecretDto{expiredSecret(secretWithPrefix("ours", pocketid.SecretPrefix(storedSecretValue), time.Hour))}
+	observed := []pid.ClientSecretDto{expiredSecret(secretWithPrefix("ours", pocketid.SecretPrefix(storedSecretValue), time.Hour))}
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
@@ -908,7 +908,7 @@ func TestReconcileSecret_KeepsWorkingCredentialAfterAnUnstoredMint(t *testing.T)
 	var deleted []string
 	apiClient := mintSequenceClient(t, "in-use", prefix, []string{"unreachable"}, &deleted)
 
-	observed := []pid.OIDCClientSecretDto{
+	observed := []pid.ClientSecretDto{
 		secretWithPrefix("in-use", prefix, 24*time.Hour),
 		secretWithPrefix("orphan", prefix, time.Minute),
 	}
@@ -965,7 +965,7 @@ func TestReconcileSecret_DiscardsAMintTheSecretWriteDidNotStore(t *testing.T) {
 			var deleted []string
 			apiClient := mintSequenceClient(t, "in-use", prefix, []string{"zzzz-secret-replacement"}, &deleted)
 
-			observed := []pid.OIDCClientSecretDto{secretWithPrefix("in-use", prefix, time.Hour)}
+			observed := []pid.ClientSecretDto{secretWithPrefix("in-use", prefix, time.Hour)}
 			if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err == nil {
 				t.Fatal("expected the failed Secret write to fail the reconcile")
 			}
@@ -994,7 +994,7 @@ func TestReconcileSecret_RotationRetriesACollidingMint(t *testing.T) {
 	var deleted []string
 	apiClient := mintSequenceClient(t, "superseded", prefix, []string{collidingValue, distinctValue}, &deleted)
 
-	observed := []pid.OIDCClientSecretDto{secretWithPrefix("superseded", prefix, time.Hour)}
+	observed := []pid.ClientSecretDto{secretWithPrefix("superseded", prefix, time.Hour)}
 	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
@@ -1080,7 +1080,7 @@ func TestReconcileSecret_RotationRetiresThePreviousSecret(t *testing.T) {
 	// supersede.
 	previous := secretWithPrefix("previous", pocketid.SecretPrefix(storedSecretValue), 24*time.Hour)
 	var deleted []string
-	held := []pid.OIDCClientSecretDto{previous}
+	held := []pid.ClientSecretDto{previous}
 	apiClient := pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		switch req.Method {
 		case http.MethodPost:
@@ -1089,7 +1089,7 @@ func TestReconcileSecret_RotationRetiresThePreviousSecret(t *testing.T) {
 		case http.MethodDelete:
 			id := path.Base(req.URL.Path)
 			deleted = append(deleted, id)
-			held = slices.DeleteFunc(held, func(s pid.OIDCClientSecretDto) bool { return s.ID == id })
+			held = slices.DeleteFunc(held, func(s pid.ClientSecretDto) bool { return s.ID == id })
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			entries := make([]string, 0, len(held))
@@ -1101,7 +1101,7 @@ func TestReconcileSecret_RotationRetiresThePreviousSecret(t *testing.T) {
 		}
 	}))
 
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, []pid.OIDCClientSecretDto{previous}, ""); err != nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, []pid.ClientSecretDto{previous}, ""); err != nil {
 		t.Fatalf("ReconcileSecret: %v", err)
 	}
 
@@ -1142,7 +1142,7 @@ func TestReconcileSecret_ManualRotationClearsRequestBeforeRetirement(t *testing.
 		}
 	}))
 
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, []pid.OIDCClientSecretDto{previous}, ""); err == nil {
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, []pid.ClientSecretDto{previous}, ""); err == nil {
 		t.Fatal("expected the failed retirement to surface")
 	}
 
@@ -1155,7 +1155,7 @@ func TestReconcileSecret_ManualRotationClearsRequestBeforeRetirement(t *testing.
 	}
 
 	rotated := secretWithPrefix("rotated", pocketid.SecretPrefix("rotated-secret"), 0)
-	_ = r.ReconcileSecret(ctx, live, instance, apiClient, []pid.OIDCClientSecretDto{previous, rotated}, "")
+	_ = r.ReconcileSecret(ctx, live, instance, apiClient, []pid.ClientSecretDto{previous, rotated}, "")
 	if creates != 1 {
 		t.Fatalf("expected exactly one mint across the failed pass and its retry, got %d", creates)
 	}

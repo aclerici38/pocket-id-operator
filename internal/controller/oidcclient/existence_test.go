@@ -13,12 +13,12 @@ import (
 
 func TestFindExistingOIDCClient(t *testing.T) {
 	const cimdID = "https://apps.example.com/meta.json"
-	byID := map[string]pid.OIDCClientWithAllowedUserGroupsDto{
+	byID := map[string]pid.ClientWithAllowedUserGroupsDto{
 		"my-app-id": {ID: "my-app-id", Name: "My Application"},
 		// An explicit spec.clientID is the opt-in for CIMD management, so a by-ID lookup adopts.
 		cimdID: {ID: cimdID, Name: "metadata-app", ClientType: pocketid.ClientTypeCIMD},
 	}
-	listed := []pid.OIDCClientWithAllowedGroupsDto{
+	listed := []pid.ClientWithAllowedGroupsDto{
 		{ID: "grafana-dev-id", Name: "grafana-dev"},
 		{ID: "grafana-id", Name: "grafana", ClientType: "standard"},
 		// A name match is not an opt-in: a document-supplied client_name colliding with a CR
@@ -28,14 +28,14 @@ func TestFindExistingOIDCClient(t *testing.T) {
 	}
 
 	routes := map[string]http.HandlerFunc{
-		"GET /api/admin/oidc/clients": func(w http.ResponseWriter, r *http.Request) {
-			var matches []pid.OIDCClientWithAllowedGroupsDto
+		"GET /api/admin/clients": func(w http.ResponseWriter, r *http.Request) {
+			var matches []pid.ClientWithAllowedGroupsDto
 			for _, c := range listed {
 				if strings.HasPrefix(c.Name, r.URL.Query().Get("search")) {
 					matches = append(matches, c)
 				}
 			}
-			writeJSON(w, pid.PaginatedDtoOIDCClientWithAllowedGroupsDto{Data: matches})
+			writeJSON(w, pid.PaginatedDtoClientWithAllowedGroupsDto{Data: matches})
 		},
 	}
 	for id, c := range byID {

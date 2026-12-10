@@ -46,7 +46,7 @@ var _ = Describe("OIDC Client Federated Identity", Ordered, func() {
 		})
 		clientID = waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 
-		Expect(federatedIdentities(clientID)).To(Equal([]pid.OIDCClientFederatedIdentityDto{{
+		Expect(federatedIdentities(clientID)).To(Equal([]pid.ClientFederatedIdentityDto{{
 			Issuer:           "https://issuer.example.com",
 			Subject:          "test-subject",
 			Audience:         "test-audience",
@@ -61,7 +61,7 @@ var _ = Describe("OIDC Client Federated Identity", Ordered, func() {
 		Expect(patchObject("pocketidoidcclient", clientName, userNS,
 			`{"spec":{"federatedIdentities":null}}`)).To(Succeed())
 
-		Eventually(func() []pid.OIDCClientFederatedIdentityDto {
+		Eventually(func() []pid.ClientFederatedIdentityDto {
 			return federatedIdentities(clientID)
 		}).Should(BeEmpty())
 	})
@@ -83,12 +83,12 @@ var _ = Describe("OIDC Client Federated Identity", Ordered, func() {
 			By("creating a client with a federated identity directly in Pocket-ID")
 			ctx, cancel := testCtx()
 			defer cancel()
-			err := pid.Check(pocketID.CreateOIDCClient(ctx, pid.OIDCClientCreateDto{
+			err := pid.Check(pocketID.CreateClient(ctx, pid.ClientCreateDto{
 				ID:           new(adoptClientID),
 				Name:         "Federated Identity Adopt",
 				CallbackURLs: nullable.NewNullableWithValue([]string{"https://federated-identity-adopt.example.com/callback"}),
-				Credentials: &pid.OIDCClientCredentialsInputDto{FederatedIdentities: nullable.NewNullableWithValue(
-					[]pid.OIDCClientFederatedIdentityInputDto{{
+				Credentials: &pid.ClientCredentialsInputDto{FederatedIdentities: nullable.NewNullableWithValue(
+					[]pid.ClientFederatedIdentityInputDto{{
 						Issuer: new("https://issuer.example.com"),
 						PublicKeys: nullable.NewNullableWithValue([]any{json.RawMessage(
 							`{"kty":"OKP","crv":"Ed25519","kid":"e2e-key","use":"sig","x":"fxAuz6i2oJCZM8blM5bge1smljJn8qL-yysBgwHBnDA"}`)}),
@@ -105,7 +105,7 @@ var _ = Describe("OIDC Client Federated Identity", Ordered, func() {
 				CallbackURLs: []string{"https://federated-identity-adopt.example.com/callback"},
 			})
 
-			Eventually(func() []pid.OIDCClientFederatedIdentityDto {
+			Eventually(func() []pid.ClientFederatedIdentityDto {
 				return federatedIdentities(adoptClientID)
 			}).Should(BeEmpty())
 		})
