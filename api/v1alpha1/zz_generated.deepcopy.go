@@ -1380,6 +1380,11 @@ func (in *PocketIDInstanceSpec) DeepCopyInto(out *PocketIDInstanceSpec) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.DeviceLoginEnabled != nil {
+		in, out := &in.DeviceLoginEnabled, &out.DeviceLoginEnabled
+		*out = new(bool)
+		**out = **in
+	}
 	if in.LocalIPv6Ranges != nil {
 		in, out := &in.LocalIPv6Ranges, &out.LocalIPv6Ranges
 		*out = make([]string, len(*in))

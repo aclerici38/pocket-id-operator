@@ -61,6 +61,7 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | `analyticsDisabled` | boolean |  |  | Disable anonymous usage analytics.<br />Sets ANALYTICS_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `versionCheckDisabled` | boolean |  |  | Disable version checks.<br />Sets VERSION_CHECK_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `rateLimitingDisabled` | boolean |  |  | Disable rate limiting. Pocket-ID's rate limits are permissive enough for the operator, so keeping them is recommended.<br />Sets DISABLE_RATE_LIMITING. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `deviceLoginEnabled` | boolean |  |  | Allow signing in with another device.<br />Sets DEVICE_LOGIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `internalAppUrl` | string |  |  | Internal base URL for split-horizon DNS.<br />Sets INTERNAL_APP_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `localIPv6Ranges` | string array |  |  | Local IPv6 ranges (CIDRs).<br />Sets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables. |
 | [`trustedProxies`](#pocketidinstancespectrustedproxies) | object |  |  | TrustedProxies configures which proxies Pocket-ID trusts for X-Forwarded-* headers. When unset, the operator trusts the private/loopback ranges if spec.route.enabled is set.<br />Sets TRUST_PROXY. See https://pocket-id.org/docs/configuration/environment-variables#trust_proxy. |

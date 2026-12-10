@@ -478,6 +478,9 @@ func buildStandaloneEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []c
 	if instance.Spec.VersionCheckDisabled != nil {
 		env = append(env, corev1.EnvVar{Name: "VERSION_CHECK_DISABLED", Value: fmt.Sprintf("%t", *instance.Spec.VersionCheckDisabled)})
 	}
+	if instance.Spec.DeviceLoginEnabled != nil {
+		env = append(env, corev1.EnvVar{Name: "DEVICE_LOGIN_ENABLED", Value: fmt.Sprintf("%t", *instance.Spec.DeviceLoginEnabled)})
+	}
 	if instance.Spec.InternalAppURL != "" {
 		env = append(env, corev1.EnvVar{Name: "INTERNAL_APP_URL", Value: instance.Spec.InternalAppURL})
 	}

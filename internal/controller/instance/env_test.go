@@ -849,6 +849,7 @@ func TestBuildEnvVars_OptionalBools(t *testing.T) {
 		{"VERSION_CHECK_DISABLED", func(s *spec, v *bool) { s.VersionCheckDisabled = v }},
 		{"DISABLE_RATE_LIMITING", func(s *spec, v *bool) { s.RateLimitingDisabled = v }},
 		{"ALLOW_INSECURE_CALLBACK_URLS", func(s *spec, v *bool) { s.AllowInsecureCallbackURLs = v }},
+		{"DEVICE_LOGIN_ENABLED", func(s *spec, v *bool) { s.DeviceLoginEnabled = v }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.env, func(t *testing.T) {
