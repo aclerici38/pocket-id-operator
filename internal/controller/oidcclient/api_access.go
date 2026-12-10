@@ -44,7 +44,7 @@ const builtInAPIKeySuffix = "pocket_id"
 func (r *Reconciler) ReconcileAPIAccess(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client) error {
 	log := logf.FromContext(ctx)
 
-	id := pid.OIDCClientID(oidcClient.Status.ClientID)
+	id := pid.ClientID(oidcClient.Status.ClientID)
 	current, err := pid.Decode[[]pid.ClientAPIGrantDto](apiClient.ListAPIsClientMayAccess(ctx, id))
 	if err != nil {
 		return fmt.Errorf("list API client grants: %w", err)

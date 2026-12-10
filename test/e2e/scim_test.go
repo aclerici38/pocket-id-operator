@@ -428,7 +428,7 @@ func getSCIMProvider(oidcClientID string) scimProvider {
 	GinkgoHelper()
 
 	var provider scimProvider
-	body, code := pocketIDRequest(http.MethodGet, "/api/admin/oidc/clients/"+oidcClientID+"/scim-service-provider")
+	body, code := pocketIDRequest(http.MethodGet, "/api/admin/clients/"+oidcClientID+"/scim-service-provider")
 	if code == http.StatusNotFound {
 		return provider
 	}
@@ -446,7 +446,7 @@ func getSCIMProviderEndpoint(oidcClientID string) string {
 // checkSCIMProviderExists reports whether a SCIM service provider exists for the client.
 func checkSCIMProviderExists(oidcClientID string) bool {
 	GinkgoHelper()
-	return getStatusFromPocketID("/api/admin/oidc/clients/"+oidcClientID+"/scim-service-provider") == http.StatusOK
+	return getStatusFromPocketID("/api/admin/clients/"+oidcClientID+"/scim-service-provider") == http.StatusOK
 }
 
 // checkSCIMProviderGone reports whether the SCIM service provider for the given OIDC
@@ -455,7 +455,7 @@ func checkSCIMProviderExists(oidcClientID string) bool {
 // whether or not the record existed.
 func checkSCIMProviderGone(oidcClientID string) bool {
 	GinkgoHelper()
-	return getStatusFromPocketID("/api/admin/oidc/clients/"+oidcClientID+"/scim-service-provider") == http.StatusNotFound
+	return getStatusFromPocketID("/api/admin/clients/"+oidcClientID+"/scim-service-provider") == http.StatusNotFound
 }
 
 // createSCIMProviderInPocketID creates a SCIM service provider directly in Pocket-ID and
@@ -466,7 +466,7 @@ func createSCIMProviderInPocketID(oidcClientID, endpoint string) string {
 	defer cancel()
 
 	provider, err := pid.Decode[pid.SCIMServiceProviderDTO](pocketID.CreateSCIMServiceProvider(ctx,
-		pid.SCIMServiceProviderCreateDTO{OIDCClientID: oidcClientID, Endpoint: endpoint}))
+		pid.SCIMServiceProviderCreateDTO{ClientID: oidcClientID, Endpoint: endpoint}))
 	Expect(err).NotTo(HaveOccurred(), "creating SCIM provider for client %s", oidcClientID)
 	Expect(provider.ID).NotTo(BeEmpty())
 	return provider.ID

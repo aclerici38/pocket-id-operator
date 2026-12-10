@@ -224,9 +224,9 @@ func TestUpdateUserGroupStatus(t *testing.T) {
 	createdAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	current := pid.UserGroupDto{
 		ID: groupID, Name: "name", FriendlyName: "Friendly", LDAPID: "ldap", CreatedAt: createdAt,
-		Users:              []pid.UserDto{{ID: "a"}, {ID: "b"}},
-		CustomClaims:       []pid.CustomClaimDto{{Key: "z", Value: "1"}, {Key: "a", Value: "2"}},
-		AllowedOIDCClients: []pid.OIDCClientMetaDataDto{{ID: "client-b"}, {ID: "client-a"}},
+		Users:          []pid.UserDto{{ID: "a"}, {ID: "b"}},
+		CustomClaims:   []pid.CustomClaimDto{{Key: "z", Value: "1"}, {Key: "a", Value: "2"}},
+		AllowedClients: []pid.ClientMetaDataDto{{ID: "client-b"}, {ID: "client-a"}},
 	}
 	if err := (&Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}).updateUserGroupStatus(ctx, group, current); err != nil {
 		t.Fatalf("updateUserGroupStatus: %v", err)

@@ -976,8 +976,8 @@ func TestReconcileSecret_StoreClientSecretDisabled(t *testing.T) {
 		existingSecret  *corev1.Secret
 		regenAnnotation bool
 		pendingMint     bool
-		generated       *pid.OIDCClientSecretCreatedDto // secret Pocket-ID generated with the client
-		wantKey         string                          // expected client_secret value; empty means the key must be absent
+		generated       *pid.ClientSecretCreatedDto // secret Pocket-ID generated with the client
+		wantKey         string                      // expected client_secret value; empty means the key must be absent
 		wantRegenCalls  int
 	}{
 		{name: "adopted client never mints"},
@@ -987,7 +987,7 @@ func TestReconcileSecret_StoreClientSecretDisabled(t *testing.T) {
 		{
 			name:        "newly created client stores the secret Pocket-ID generated",
 			pendingMint: true,
-			generated: createdSecret(pid.OIDCClientSecretDto{ID: "generated", Prefix: pocketid.SecretPrefix("generated-secret"), IsActive: true},
+			generated: createdSecret(pid.ClientSecretDto{ID: "generated", Prefix: pocketid.SecretPrefix("generated-secret"), IsActive: true},
 				"generated-secret"),
 			wantKey: "generated-secret",
 		},
@@ -1040,7 +1040,7 @@ func TestReconcileSecret_StoreClientSecretDisabled(t *testing.T) {
 
 			key := client.ObjectKeyFromObject(oidcClient)
 			if tc.pendingMint {
-				reconciler.pendingInitialMint = map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto{key: tc.generated}
+				reconciler.pendingInitialMint = map[types.NamespacedName]*pid.ClientSecretCreatedDto{key: tc.generated}
 			}
 
 			// Only the pending-mint case gets a working API client; the others use nil,
@@ -1051,9 +1051,9 @@ func TestReconcileSecret_StoreClientSecretDisabled(t *testing.T) {
 				apiClient = clientSecretClient(t, "rotated-secret", &regenCalls)
 			}
 
-			var observed []pid.OIDCClientSecretDto
+			var observed []pid.ClientSecretDto
 			if tc.generated != nil {
-				observed = []pid.OIDCClientSecretDto{secretOf(*tc.generated)}
+				observed = []pid.ClientSecretDto{secretOf(*tc.generated)}
 			}
 			if err := reconciler.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
 				t.Fatalf("ReconcileSecret returned error: %v", err)
@@ -1162,10 +1162,10 @@ func TestCreateOrAdoptOIDCClient_PendingInitialMint(t *testing.T) {
 			name: "created client is marked for initial mint",
 			handler: func(w http.ResponseWriter, req *http.Request) {
 				switch {
-				case req.Method == http.MethodGet && req.URL.Path == "/api/admin/oidc/clients":
+				case req.Method == http.MethodGet && req.URL.Path == "/api/admin/clients":
 					w.Header().Set("Content-Type", "application/json")
 					_, _ = w.Write([]byte(`{"data":[]}`))
-				case req.Method == http.MethodPost && req.URL.Path == "/api/admin/oidc/clients":
+				case req.Method == http.MethodPost && req.URL.Path == "/api/admin/clients":
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusCreated)
 					_, _ = w.Write([]byte(`{"id":"new-id","name":"mint-client","callbackURLs":[],"logoutCallbackURLs":[],"createdSecret":{"id":"generated","secret":"generated-value"}}`))
@@ -1181,9 +1181,9 @@ func TestCreateOrAdoptOIDCClient_PendingInitialMint(t *testing.T) {
 			handler: func(w http.ResponseWriter, req *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				switch {
-				case req.Method == http.MethodGet && req.URL.Path == "/api/admin/oidc/clients":
+				case req.Method == http.MethodGet && req.URL.Path == "/api/admin/clients":
 					_, _ = w.Write([]byte(`{"data":[]}`))
-				case req.Method == http.MethodPost && req.URL.Path == "/api/admin/oidc/clients":
+				case req.Method == http.MethodPost && req.URL.Path == "/api/admin/clients":
 					w.WriteHeader(http.StatusCreated)
 					_, _ = w.Write([]byte(`{"id":"new-id","name":"mint-client","createdSecret":{"id":"generated","secret":""}}`))
 				default:
@@ -1195,7 +1195,7 @@ func TestCreateOrAdoptOIDCClient_PendingInitialMint(t *testing.T) {
 		{
 			name: "adopted client is not marked for initial mint",
 			handler: func(w http.ResponseWriter, req *http.Request) {
-				if req.Method == http.MethodGet && req.URL.Path == "/api/admin/oidc/clients" {
+				if req.Method == http.MethodGet && req.URL.Path == "/api/admin/clients" {
 					w.Header().Set("Content-Type", "application/json")
 					_, _ = w.Write([]byte(`{"data":[{"id":"existing-id","name":"mint-client","callbackURLs":[],"logoutCallbackURLs":[]}]}`))
 					return
@@ -2766,7 +2766,7 @@ type fakeSCIMAPI struct {
 func (f *fakeSCIMAPI) serve(t *testing.T) *pocketid.Client {
 	t.Helper()
 	return fakeAPI(t, map[string]http.HandlerFunc{
-		"GET /api/admin/oidc/clients/{id}/scim-service-provider": func(w http.ResponseWriter, r *http.Request) {
+		"GET /api/admin/clients/{id}/scim-service-provider": func(w http.ResponseWriter, r *http.Request) {
 			id, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(r.PathValue("id"), "~"))
 			f.getProviderCallIDs = append(f.getProviderCallIDs, string(id))
 			if f.existingProvider == nil {
@@ -2931,8 +2931,8 @@ func TestReconcileSCIM_WithSpec_NoTrackedID_NoExisting_Creates(t *testing.T) {
 	if api.created.Endpoint != "https://scim.example.com/v2" {
 		t.Errorf("expected endpoint %q, got %q", "https://scim.example.com/v2", api.created.Endpoint)
 	}
-	if api.created.OIDCClientID != "oidc-client-id" {
-		t.Errorf("expected OIDCClientID %q, got %q", "oidc-client-id", api.created.OIDCClientID)
+	if api.created.ClientID != "oidc-client-id" {
+		t.Errorf("expected ClientID %q, got %q", "oidc-client-id", api.created.ClientID)
 	}
 	if oidcClient.Status.SCIMProviderID != "new-scim-id" {
 		t.Errorf("expected SCIMProviderID %q, got %q", "new-scim-id", oidcClient.Status.SCIMProviderID)

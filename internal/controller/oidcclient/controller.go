@@ -113,7 +113,7 @@ type Reconciler struct {
 	// initial mint for brand-new clients while never regenerating pre-existing credentials.
 	// The value is the secret Pocket-ID generated with the client, if any, which the initial
 	// mint adopts rather than minting another.
-	pendingInitialMint map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto
+	pendingInitialMint map[types.NamespacedName]*pid.ClientSecretCreatedDto
 }
 
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients,verbs=get;list;watch;create;update;patch;delete
@@ -303,7 +303,7 @@ func (r *Reconciler) refreshClientMetadata(ctx context.Context, oidcClient *pock
 		return stderrors.New("cannot refresh client metadata: the client has not been adopted yet")
 	}
 
-	if err := pid.Check(apiClient.RefreshClientMetadataDocument(ctx, pid.OIDCClientID(id))); err != nil {
+	if err := pid.Check(apiClient.RefreshClientMetadataDocument(ctx, pid.ClientID(id))); err != nil {
 		return fmt.Errorf("refresh client metadata document: %w", err)
 	}
 
@@ -321,7 +321,7 @@ func (r *Reconciler) findExistingOIDCClient(ctx context.Context, apiClient *pock
 
 	if specClientID != "" {
 		log.Info("Looking up OIDC client by ID", "clientID", specClientID)
-		existing, err := pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](apiClient.GetOIDCClient(ctx, pid.OIDCClientID(specClientID)))
+		existing, err := pid.Decode[pid.ClientWithAllowedUserGroupsDto](apiClient.GetClient(ctx, pid.ClientID(specClientID)))
 		if err != nil {
 			if pocketid.IsNotFoundError(err) {
 				log.Info("OIDC client not found in Pocket-ID", "clientID", specClientID)
@@ -334,8 +334,8 @@ func (r *Reconciler) findExistingOIDCClient(ctx context.Context, apiClient *pock
 	}
 
 	log.Info("Searching for OIDC client by name", "name", name)
-	for c, err := range pid.All[pid.OIDCClientWithAllowedGroupsDto](func(page int) (*http.Response, error) {
-		return apiClient.ListOIDCClients(ctx, &pid.ListOIDCClientsParams{Search: &name, PaginationPage: &page})
+	for c, err := range pid.All[pid.ClientWithAllowedGroupsDto](func(page int) (*http.Response, error) {
+		return apiClient.ListClients(ctx, &pid.ListClientsParams{Search: &name, PaginationPage: &page})
 	}) {
 		if err != nil {
 			return "", fmt.Errorf("list OIDC clients: %w", err)
@@ -421,17 +421,17 @@ func (r *Reconciler) createOrAdoptOIDCClient(ctx context.Context, oidcClient *po
 	}
 
 	resource, created, err := common.CreateOrAdopt(ctx, "PocketIDOIDCClient", resourceID,
-		func() (*pid.OIDCClientCreatedDto, error) {
-			return pid.Decode[*pid.OIDCClientCreatedDto](apiClient.CreateOIDCClient(ctx,
+		func() (*pid.ClientCreatedDto, error) {
+			return pid.Decode[*pid.ClientCreatedDto](apiClient.CreateClient(ctx,
 				oidcClientCreate(oidcClient, oidcClientPatch(oidcClient, len(groupIDs) > 0, identities))))
 		},
 		// Only the ID of an adopted client is used.
-		func() (*pid.OIDCClientCreatedDto, error) {
+		func() (*pid.ClientCreatedDto, error) {
 			id, err := r.findExistingOIDCClient(ctx, apiClient, oidcClient.Spec.ClientID, name)
 			if id == "" {
 				return nil, err
 			}
-			return &pid.OIDCClientCreatedDto{ID: id}, nil
+			return &pid.ClientCreatedDto{ID: id}, nil
 		},
 	)
 	if err != nil {
@@ -443,7 +443,7 @@ func (r *Reconciler) createOrAdoptOIDCClient(ctx context.Context, oidcClient *po
 	// by SyncDeclaredClientSecret instead, so one must never be minted for it.
 	if created && !hasDeclaredClientSecret(oidcClient) {
 		if r.pendingInitialMint == nil {
-			r.pendingInitialMint = make(map[types.NamespacedName]*pid.OIDCClientSecretCreatedDto)
+			r.pendingInitialMint = make(map[types.NamespacedName]*pid.ClientSecretCreatedDto)
 		}
 		// The generated secret is only adopted when its value came back with it.
 		initial := resource.CreatedSecret
@@ -462,28 +462,28 @@ func (r *Reconciler) createOrAdoptOIDCClient(ctx context.Context, oidcClient *po
 // pushOIDCClientState writes the spec's configuration, allowed groups and logos, and returns
 // the client as it stands afterwards. A CIMD client gets the same update: Pocket-ID ignores
 // the columns its metadata document owns.
-func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client) (pid.OIDCClientWithAllowedUserGroupsDto, error) {
+func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client) (pid.ClientWithAllowedUserGroupsDto, error) {
 	groupIDs, err := r.aggregateAllowedUserGroupIDs(ctx, oidcClient, apiClient)
 	if err != nil {
-		return pid.OIDCClientWithAllowedUserGroupsDto{}, fmt.Errorf("aggregate allowed user groups: %w", err)
+		return pid.ClientWithAllowedUserGroupsDto{}, fmt.Errorf("aggregate allowed user groups: %w", err)
 	}
 	metrics.OIDCClientAllowedGroupCount.WithLabelValues(oidcClient.Namespace, oidcClient.Name).Set(float64(len(groupIDs)))
 
 	identities, err := r.federatedIdentities(ctx, oidcClient)
 	if err != nil {
-		return pid.OIDCClientWithAllowedUserGroupsDto{}, err
+		return pid.ClientWithAllowedUserGroupsDto{}, err
 	}
 
 	policyID, err := helpers.ResolveClaimMappingPolicyID(ctx, r.Client, apiClient, oidcClient)
 	if err != nil {
-		return pid.OIDCClientWithAllowedUserGroupsDto{}, err
+		return pid.ClientWithAllowedUserGroupsDto{}, err
 	}
 
 	// Pocket-ID clears groups when a PATCH leaves the client unrestricted. Write the
 	// desired groups before enabling restriction so allowed users stay signed in.
 	// For an already restricted client, skip a matching groups write because even
 	// an unchanged write logs out users outside the allowed groups.
-	id := pid.OIDCClientID(oidcClient.Status.ClientID)
+	id := pid.ClientID(oidcClient.Status.ClientID)
 	restricted := len(groupIDs) > 0
 	patch := oidcClientPatch(oidcClient, restricted, identities)
 	// An unset ref sends "", which moves the client to the default policy.
@@ -491,7 +491,7 @@ func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocket
 	if restricted {
 		patch.IsGroupRestricted = nil
 	}
-	current, err := pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](apiClient.PatchOIDCClient(ctx, id, patch))
+	current, err := pid.Decode[pid.ClientWithAllowedUserGroupsDto](apiClient.PatchClient(ctx, id, patch))
 	if err != nil {
 		return current, fmt.Errorf("update OIDC client: %w", err)
 	}
@@ -501,8 +501,8 @@ func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocket
 			return current, err
 		}
 		// The groups write doesn't answer with the groups; restricting afterwards does.
-		current, err = pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](apiClient.PatchOIDCClient(ctx, id,
-			pid.PatchOIDCClientJSONRequestBody{IsGroupRestricted: new(true)}))
+		current, err = pid.Decode[pid.ClientWithAllowedUserGroupsDto](apiClient.PatchClient(ctx, id,
+			pid.PatchClientJSONRequestBody{IsGroupRestricted: new(true)}))
 		if err != nil {
 			return current, fmt.Errorf("restrict OIDC client: %w", err)
 		}
@@ -513,7 +513,7 @@ func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocket
 
 // hasAllowedGroups reports whether the client allows exactly groupIDs, which must be sorted and
 // unique, as aggregateAllowedUserGroupIDs returns them.
-func hasAllowedGroups(c pid.OIDCClientWithAllowedUserGroupsDto, groupIDs []string) bool {
+func hasAllowedGroups(c pid.ClientWithAllowedUserGroupsDto, groupIDs []string) bool {
 	return len(c.AllowedUserGroups) == len(groupIDs) && !slices.ContainsFunc(c.AllowedUserGroups, func(g pid.UserGroupMinimalDto) bool {
 		_, found := slices.BinarySearch(groupIDs, g.ID)
 		return !found
@@ -522,7 +522,7 @@ func hasAllowedGroups(c pid.OIDCClientWithAllowedUserGroupsDto, groupIDs []strin
 
 // updateAllowedGroups replaces the client's allowed groups, retrying a 500, which is usually
 // transient.
-func updateAllowedGroups(ctx context.Context, apiClient *pocketid.Client, id pid.OIDCClientID, groupIDs []string) error {
+func updateAllowedGroups(ctx context.Context, apiClient *pocketid.Client, id pid.ClientID, groupIDs []string) error {
 	var err error
 	for _, delay := range []time.Duration{0, 150 * time.Millisecond, 350 * time.Millisecond} {
 		select {
@@ -530,7 +530,7 @@ func updateAllowedGroups(ctx context.Context, apiClient *pocketid.Client, id pid
 			return ctx.Err()
 		case <-time.After(delay):
 		}
-		err = pid.Check(apiClient.UpdateAllowedUserGroups(ctx, id, pid.OIDCUpdateAllowedUserGroupsDto{UserGroupIDs: groupIDs}))
+		err = pid.Check(apiClient.UpdateAllowedUserGroups(ctx, id, pid.ClientUpdateAllowedUserGroupsDto{UserGroupIDs: groupIDs}))
 		if !pocketid.IsServerError(err) {
 			break
 		}
@@ -643,9 +643,9 @@ func oidcClientName(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) str
 
 // oidcClientPatch is every client field the operator manages but the claim mapping policy, which
 // pushOIDCClientState resolves, and logos, which reconcileLogos pushes. Disabled is left to Pocket-ID.
-func oidcClientPatch(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, groupRestricted bool, identities []pid.OIDCClientFederatedIdentityInputDto) pid.PatchOIDCClientJSONRequestBody {
+func oidcClientPatch(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, groupRestricted bool, identities []pid.ClientFederatedIdentityInputDto) pid.PatchClientJSONRequestBody {
 	spec := oidcClient.Spec
-	return pid.PatchOIDCClientJSONRequestBody{
+	return pid.PatchClientJSONRequestBody{
 		Name:                                new(oidcClientName(oidcClient)),
 		Notes:                               &spec.Notes,
 		BackchannelLogoutURL:                &spec.BackchannelLogoutURL,
@@ -664,7 +664,7 @@ func oidcClientPatch(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, gr
 		CallbackURLs:       nullable.NewNullableWithValue(orEmpty(spec.CallbackURLs)),
 		LogoutCallbackURLs: nullable.NewNullableWithValue(orEmpty(spec.LogoutCallbackURLs)),
 		// Secrets are left out, since they have their own endpoints.
-		Credentials: &pid.OIDCClientCredentialsInputDto{FederatedIdentities: nullable.NewNullableWithValue(identities)},
+		Credentials: &pid.ClientCredentialsInputDto{FederatedIdentities: nullable.NewNullableWithValue(identities)},
 	}
 }
 
@@ -679,8 +679,8 @@ func orEmpty(s []string) []string {
 // oidcClientCreate is the patch as a new client, with the spec's client ID when it sets one.
 // No logo is sent at creation: Pocket-ID downloads it only after the client row is committed,
 // so a rejected URL would fail the response that carries the new client's ID.
-func oidcClientCreate(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, patch pid.PatchOIDCClientJSONRequestBody) pid.OIDCClientCreateDto {
-	create := pid.OIDCClientCreateDto{
+func oidcClientCreate(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, patch pid.PatchClientJSONRequestBody) pid.ClientCreateDto {
+	create := pid.ClientCreateDto{
 		Name:                                *patch.Name,
 		Notes:                               patch.Notes,
 		CallbackURLs:                        patch.CallbackURLs,
@@ -725,7 +725,7 @@ func logoReachable(resolved, applied string) *bool {
 // a URL resolves for it, so a logo uploaded through the UI — which never gets an applied
 // record — is never deleted, and a client that resolves only a light URL keeps its uploaded
 // dark logo.
-func (r *Reconciler) reconcileLogos(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, current pid.OIDCClientWithAllowedUserGroupsDto) (pid.OIDCClientWithAllowedUserGroupsDto, error) {
+func (r *Reconciler) reconcileLogos(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, current pid.ClientWithAllowedUserGroupsDto) (pid.ClientWithAllowedUserGroupsDto, error) {
 	r.expireFailedLogoURLs()
 	light, dark := r.resolveLogoURLs(oidcClient)
 
@@ -756,15 +756,15 @@ func (r *Reconciler) reconcileLogos(ctx context.Context, oidcClient *pocketidint
 	for _, side := range []struct {
 		url     string
 		applied *string
-		patch   pid.PatchOIDCClientJSONRequestBody
+		patch   pid.PatchClientJSONRequestBody
 	}{
-		{plan.pushLight, &plan.appliedLight, pid.PatchOIDCClientJSONRequestBody{LogoURL: nullable.NewNullableWithValue(plan.pushLight)}},
-		{plan.pushDark, &plan.appliedDark, pid.PatchOIDCClientJSONRequestBody{DarkLogoURL: nullable.NewNullableWithValue(plan.pushDark)}},
+		{plan.pushLight, &plan.appliedLight, pid.PatchClientJSONRequestBody{LogoURL: nullable.NewNullableWithValue(plan.pushLight)}},
+		{plan.pushDark, &plan.appliedDark, pid.PatchClientJSONRequestBody{DarkLogoURL: nullable.NewNullableWithValue(plan.pushDark)}},
 	} {
 		if side.url == "" {
 			continue
 		}
-		updated, err := pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](apiClient.PatchOIDCClient(ctx, pid.OIDCClientID(current.ID), side.patch))
+		updated, err := pid.Decode[pid.ClientWithAllowedUserGroupsDto](apiClient.PatchClient(ctx, pid.ClientID(current.ID), side.patch))
 		switch {
 		case err == nil:
 			current, *side.applied = updated, side.url
@@ -796,7 +796,7 @@ func (r *Reconciler) reconcileLogoSide(ctx context.Context, apiClient *pocketid.
 		}
 		logf.FromContext(ctx).Info("Removing logo the spec no longer asks for", "url", applied, "light", light)
 		// One already gone counts as deleted, so a retried removal converges.
-		err := pid.Check(apiClient.DeleteClientLogo(ctx, pid.OIDCClientID(clientID), &pid.DeleteClientLogoParams{Light: &light}))
+		err := pid.Check(apiClient.DeleteClientLogo(ctx, pid.ClientID(clientID), &pid.DeleteClientLogoParams{Light: &light}))
 		if err != nil && !pocketid.IsNotFoundError(err) {
 			return "", applied, fmt.Errorf("delete OIDC client logo: %w", err)
 		}
@@ -944,13 +944,13 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 	// Always send the token: the spec owns it, and upstream rejects an endpoint change that omits a stored one.
 	body := pid.SCIMServiceProviderCreateDTO{
 		Endpoint:       oidcClient.Spec.SCIM.Endpoint,
-		OIDCClientID:   oidcClient.Status.ClientID,
+		ClientID:       oidcClient.Status.ClientID,
 		Token:          nullable.NewNullableWithValue(token),
 		SkipCertVerify: &oidcClient.Spec.SCIM.SkipCertVerify,
 		Disabled:       &oidcClient.Spec.SCIM.Disabled,
 	}
 	patch := pid.PatchSCIMServiceProviderJSONRequestBody{
-		Endpoint: &body.Endpoint, OIDCClientID: &body.OIDCClientID, Token: body.Token, SkipCertVerify: body.SkipCertVerify, Disabled: body.Disabled,
+		Endpoint: &body.Endpoint, ClientID: &body.ClientID, Token: body.Token, SkipCertVerify: body.SkipCertVerify, Disabled: body.Disabled,
 	}
 
 	if id := oidcClient.Status.SCIMProviderID; id != "" {
@@ -996,7 +996,7 @@ func syncSCIM(ctx context.Context, apiClient *pocketid.Client, id string) error 
 
 // getSCIMProvider returns the client's SCIM service provider, or nil if it has none.
 func getSCIMProvider(ctx context.Context, apiClient *pocketid.Client, clientID string) (*pid.SCIMServiceProviderDTO, error) {
-	provider, err := pid.Decode[*pid.SCIMServiceProviderDTO](apiClient.GetSCIMServiceProvider(ctx, pid.OIDCClientID(clientID)))
+	provider, err := pid.Decode[*pid.SCIMServiceProviderDTO](apiClient.GetSCIMServiceProvider(ctx, pid.ClientID(clientID)))
 	if pocketid.IsNotFoundError(err) {
 		return nil, nil
 	}
@@ -1027,7 +1027,7 @@ func (r *Reconciler) clearSCIMProviderID(ctx context.Context, oidcClient *pocket
 }
 
 // UpdateOIDCClientStatus updates the OIDCClient status with values returned from pocket-id
-func (r *Reconciler) UpdateOIDCClientStatus(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, current pid.OIDCClientWithAllowedUserGroupsDto) error {
+func (r *Reconciler) UpdateOIDCClientStatus(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, current pid.ClientWithAllowedUserGroupsDto) error {
 	var groupIDs []string
 	for _, group := range current.AllowedUserGroups {
 		groupIDs = append(groupIDs, group.ID)
@@ -1084,7 +1084,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 				logf.FromContext(ctx).Info("Leaving the client its instance authenticates with in Pocket-ID", "clientID", id)
 				return nil
 			}
-			if err := pid.Check(apiClient.DeleteOIDCClient(ctx, pid.OIDCClientID(id))); err != nil {
+			if err := pid.Check(apiClient.DeleteClient(ctx, pid.ClientID(id))); err != nil {
 				return err
 			}
 			metrics.ResourceOperations.WithLabelValues("PocketIDOIDCClient", "deleted").Inc()
@@ -1100,7 +1100,7 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 	return result, err
 }
 
-func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client, observed []pid.OIDCClientSecretDto, declared string) error {
+func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client, observed []pid.ClientSecretDto, declared string) error {
 	enabled := true
 	if oidcClient.Spec.Secret != nil && oidcClient.Spec.Secret.Enabled != nil {
 		enabled = *oidcClient.Spec.Secret.Enabled
@@ -1154,7 +1154,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 
 	// Include client_secret for non-public clients that store it.
 	// Only regenerate if the secret doesn't exist yet or if explicitly requested via annotation.
-	var minted *pid.OIDCClientSecretDto
+	var minted *pid.ClientSecretDto
 	var scheduledRotation bool
 	if !isPublicClient(oidcClient) && oidcClient.Status.ClientID != "" {
 		minted, scheduledRotation, err = r.reconcileClientSecretData(ctx, oidcClient, instance, apiClient, observed, declared, existing, keys, secretData)
@@ -1382,12 +1382,12 @@ func (r *Reconciler) reconcileClientSecretData(
 	oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient,
 	instance *pocketidinternalv1alpha1.PocketIDInstance,
 	apiClient *pocketid.Client,
-	observed []pid.OIDCClientSecretDto,
+	observed []pid.ClientSecretDto,
 	declared string,
 	existing *corev1.Secret,
 	keys pocketidinternalv1alpha1.OIDCClientSecretKeys,
 	secretData map[string][]byte,
-) (minted *pid.OIDCClientSecretDto, scheduledRotation bool, err error) {
+) (minted *pid.ClientSecretDto, scheduledRotation bool, err error) {
 	if hasDeclaredClientSecret(oidcClient) {
 		// SyncDeclaredClientSecret owns the value in Pocket-ID; here it only needs mirroring
 		// into the managed Secret. Rotation never applies, so report the schedule as disabled
@@ -1489,7 +1489,7 @@ func (r *Reconciler) reconcileClientSecretData(
 
 // rotationTimestamp stamps a rotation for the Secret's annotations and the instance aggregate. A
 // rotation is exactly a mint, so there is nothing to record when the stored credential was reused.
-func rotationTimestamp(minted *pid.OIDCClientSecretDto) *metav1.Time {
+func rotationTimestamp(minted *pid.ClientSecretDto) *metav1.Time {
 	if minted == nil {
 		return nil
 	}
@@ -1754,7 +1754,7 @@ func (r *Reconciler) checkSecretWritable(ctx context.Context, oidcClient *pocket
 // discardUnstoredMint deletes a minted secret that a failed Secret write didn't store: left behind,
 // each retry adds one until Pocket-ID's cap forces out the credential in use. It is kept when the
 // Secret can't be read back, as the write may have landed.
-func (r *Reconciler) discardUnstoredMint(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, minted *pid.OIDCClientSecretDto, key client.ObjectKey, dataKey string, value []byte) {
+func (r *Reconciler) discardUnstoredMint(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, apiClient *pocketid.Client, minted *pid.ClientSecretDto, key client.ObjectKey, dataKey string, value []byte) {
 	if minted == nil {
 		return
 	}

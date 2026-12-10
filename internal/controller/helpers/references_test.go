@@ -501,17 +501,17 @@ func TestResolveUserGroupReferences_KeepsDuplicates(t *testing.T) {
 
 // claimMappingPolicyServer serves claim mapping policies from a fixed set, mimicking
 // Pocket-ID's substring search.
-func claimMappingPolicyServer(t *testing.T, policies ...pid.OIDCClaimMappingPolicyMetadataDto) *pocketid.Client {
+func claimMappingPolicyServer(t *testing.T, policies ...pid.ClaimMappingPolicyMetadataDto) *pocketid.Client {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/admin/oidc/claim-mapping-policies", func(w http.ResponseWriter, r *http.Request) {
-		var data []pid.OIDCClaimMappingPolicyMetadataDto
+	mux.HandleFunc("GET /api/admin/claim-mapping-policies", func(w http.ResponseWriter, r *http.Request) {
+		var data []pid.ClaimMappingPolicyMetadataDto
 		for _, policy := range policies {
 			if strings.Contains(policy.Name, r.URL.Query().Get("search")) {
 				data = append(data, policy)
 			}
 		}
-		pocketidtest.WriteJSON(w, http.StatusOK, pid.PaginatedClaimmappingpolicyOIDCClaimMappingPolicyMetadataDto{Data: data})
+		pocketidtest.WriteJSON(w, http.StatusOK, pid.PaginatedClaimmappingpolicyClaimMappingPolicyMetadataDto{Data: data})
 	})
 	return pocketidtest.NewClient(t, mux)
 }
@@ -549,10 +549,10 @@ func TestResolveClaimMappingPolicyID_ByPolicyName(t *testing.T) {
 	fc := fake.NewClientBuilder().WithScheme(newScheme(t)).Build()
 	// "orders" is a substring of "orders-v2", so only the exact name may resolve.
 	lookup := claimMappingPolicyServer(t,
-		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-orders", Name: "orders"},
-		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-orders-v2", Name: "orders-v2"},
-		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-dup-1", Name: "dup"},
-		pid.OIDCClaimMappingPolicyMetadataDto{ID: "pid-dup-2", Name: "dup"},
+		pid.ClaimMappingPolicyMetadataDto{ID: "pid-orders", Name: "orders"},
+		pid.ClaimMappingPolicyMetadataDto{ID: "pid-orders-v2", Name: "orders-v2"},
+		pid.ClaimMappingPolicyMetadataDto{ID: "pid-dup-1", Name: "dup"},
+		pid.ClaimMappingPolicyMetadataDto{ID: "pid-dup-2", Name: "dup"},
 	)
 
 	got, err := ResolveClaimMappingPolicyID(ctx, fc, lookup, clientWithPolicyRef(&pocketidv1alpha1.NamespacedClaimMappingPolicyReference{PolicyName: "orders"}))

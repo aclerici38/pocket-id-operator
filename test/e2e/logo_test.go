@@ -114,7 +114,7 @@ var _ = Describe("Logo Auto-Generation", Ordered, func() {
 			oidcClientID := waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 
 			By("verifying the client was applied without a logo")
-			Expect(getFromPocketID("/api/admin/oidc/clients/" + oidcClientID)).To(ContainSubstring(callbackURL))
+			Expect(getFromPocketID("/api/admin/clients/" + oidcClientID)).To(ContainSubstring(callbackURL))
 			Expect(getOIDCClientHasLogo(oidcClientID)).To(Equal("false"))
 			Eventually(func(g Gomega) {
 				g.Expect(getField("pocketidoidcclient", clientName, userNS, ".status.logoReachable")).To(Equal("false"))
@@ -189,7 +189,7 @@ func uploadLogoToPocketID(oidcClientID string, light bool) {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	apiPath := fmt.Sprintf("/api/admin/oidc/clients/%s/logo?light=%t", oidcClientID, light)
+	apiPath := fmt.Sprintf("/api/admin/clients/%s/logo?light=%t", oidcClientID, light)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pocketIDBaseURL()+apiPath, &buf)
 	Expect(err).NotTo(HaveOccurred(), "building logo upload request")
 	req.Header.Set("X-API-KEY", staticAPIKey())
@@ -208,7 +208,7 @@ func uploadLogoToPocketID(oidcClientID string, light bool) {
 func getOIDCClientHasLogo(oidcClientID string) string {
 	GinkgoHelper()
 
-	body := getFromPocketID("/api/admin/oidc/clients/" + oidcClientID)
+	body := getFromPocketID("/api/admin/clients/" + oidcClientID)
 
 	var client map[string]any
 	Expect(json.Unmarshal([]byte(body), &client)).To(Succeed(), "decoding OIDC client")

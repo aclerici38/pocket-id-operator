@@ -61,13 +61,13 @@ func TestOIDCClientPatch_SendsEveryManagedField(t *testing.T) {
 			CallbackURLs: []string{"https://app.example.com/cb"}, LogoutCallbackURLs: []string{"https://app.example.com/out"},
 		},
 	}
-	identities := []pid.OIDCClientFederatedIdentityInputDto{{Issuer: new("https://issuer.example.com")}}
+	identities := []pid.ClientFederatedIdentityInputDto{{Issuer: new("https://issuer.example.com")}}
 
 	for _, tc := range []struct {
 		name       string
 		oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient
 		restricted bool
-		identities []pid.OIDCClientFederatedIdentityInputDto
+		identities []pid.ClientFederatedIdentityInputDto
 		want       []string
 		wantEmpty  bool
 	}{
@@ -962,7 +962,7 @@ func TestUpdateAllowedGroups_Retries500(t *testing.T) {
 				}
 				return 0, nil
 			}
-			err := updateAllowedGroups(context.Background(), f.api(), pid.OIDCClientID("client-id"), []string{"gid"})
+			err := updateAllowedGroups(context.Background(), f.api(), pid.ClientID("client-id"), []string{"gid"})
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("error = %v, wantErr %v", err, tc.wantErr)
 			}

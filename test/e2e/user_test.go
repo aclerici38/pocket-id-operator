@@ -495,7 +495,7 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 		// it: a TTL of 15m or less yields the short 6-character code built for the email
 		// login flow, anything longer yields the long link code. The page behind
 		// status.oneTimeLoginURL only submits a 6-character code when
-		// emailOneTimeAccessAsUnauthenticatedEnabled is on, so a short code leaves the
+		// emailLoginCodes is not disabled, so a short code leaves the
 		// link unusable in a browser even though the exchange endpoint still accepts it.
 		// That is why the session-exchange test below cannot catch this on its own.
 		It("should issue the long link login code", func() {
@@ -508,8 +508,8 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 			token := waitForStatusFieldNotEmpty("pocketiduser", userName, userNS,
 				".status.oneTimeLoginToken")
 
-			By("confirming email one-time access is off, so the page requires the long code")
-			Expect(getAppConfigFieldFromPocketID("emailOneTimeAccessAsUnauthenticatedEnabled")).To(Equal("false"))
+			By("confirming email login codes are disabled, so the page requires the long code")
+			Expect(getAppConfigFieldFromPocketID("emailLoginCodes")).To(Equal("disabled"))
 
 			Expect(len(token)).To(BeNumerically(">", shortLoginCodeLength),
 				"expected the long link code; a %d-character code means either "+

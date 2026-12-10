@@ -206,7 +206,7 @@ func createOIDCClientInPocketID(clientID, name string, callbackURLs []string) {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	err := pid.Check(pocketID.CreateOIDCClient(ctx, pid.OIDCClientCreateDto{
+	err := pid.Check(pocketID.CreateClient(ctx, pid.ClientCreateDto{
 		ID:           &clientID,
 		Name:         name,
 		CallbackURLs: nullable.NewNullableWithValue(callbackURLs),
@@ -221,7 +221,7 @@ func createOIDCClientInPocketIDWithName(name string, callbackURLs []string) stri
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	client, err := pid.Decode[pid.OIDCClientCreatedDto](pocketID.CreateOIDCClient(ctx, pid.OIDCClientCreateDto{
+	client, err := pid.Decode[pid.ClientCreatedDto](pocketID.CreateClient(ctx, pid.ClientCreateDto{
 		Name:         name,
 		CallbackURLs: nullable.NewNullableWithValue(callbackURLs),
 	}))

@@ -977,7 +977,7 @@ var _ = Describe("OIDCClient attaching groups that have no PocketIDUserGroup CR"
 		clientID := getField("pocketidoidcclient", byNameClient, userNS, ".status.clientID")
 
 		Eventually(func(g Gomega) {
-			body := getFromPocketID("/api/admin/oidc/clients/" + clientID)
+			body := getFromPocketID("/api/admin/clients/" + clientID)
 			g.Expect(body).To(ContainSubstring(externalGroupID))
 		}).Should(Succeed())
 	})
@@ -1117,7 +1117,7 @@ var _ = Describe("OIDCClient mixing CR, name, and ID group references", Ordered,
 		clientID := getField("pocketidoidcclient", comboClient, userNS, ".status.clientID")
 
 		Eventually(func(g Gomega) {
-			body := getFromPocketID("/api/admin/oidc/clients/" + clientID)
+			body := getFromPocketID("/api/admin/clients/" + clientID)
 			for _, id := range []string{crGroupID, extAID, extBID, extByIDGid} {
 				g.Expect(body).To(ContainSubstring(id))
 			}

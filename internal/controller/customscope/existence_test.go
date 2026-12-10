@@ -25,7 +25,7 @@ import (
 func scopeServer(t *testing.T, scopes ...pid.CustomScopeDto) *pocketid.Client {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/admin/oidc/custom-scopes", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/admin/custom-scopes", func(w http.ResponseWriter, r *http.Request) {
 		search := r.URL.Query().Get("search")
 		var data []pid.CustomScopeDto
 		for _, scope := range scopes {
@@ -35,7 +35,7 @@ func scopeServer(t *testing.T, scopes ...pid.CustomScopeDto) *pocketid.Client {
 		}
 		pocketidtest.WriteJSON(w, http.StatusOK, map[string]any{"data": data})
 	})
-	mux.HandleFunc("POST /api/admin/oidc/custom-scopes", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/admin/custom-scopes", func(w http.ResponseWriter, r *http.Request) {
 		var input pid.CustomScopeInputDto
 		_ = json.NewDecoder(r.Body).Decode(&input)
 		for _, scope := range scopes {

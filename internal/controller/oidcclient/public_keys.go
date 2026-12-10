@@ -26,8 +26,8 @@ var secretKeyMembers = []string{"d", "p", "q", "dp", "dq", "qi", "oth", "k"}
 // federatedIdentities builds the spec's federated identities, resolving their public keys. It is
 // nil when there are none. Pocket-ID validates the keys and names the offending one in its
 // error, but a key carrying secret material is refused here.
-func (r *Reconciler) federatedIdentities(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) ([]pid.OIDCClientFederatedIdentityInputDto, error) {
-	var identities []pid.OIDCClientFederatedIdentityInputDto
+func (r *Reconciler) federatedIdentities(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) ([]pid.ClientFederatedIdentityInputDto, error) {
+	var identities []pid.ClientFederatedIdentityInputDto
 	for i, identity := range oidcClient.Spec.FederatedIdentities {
 		var publicKeys []any
 		for j, source := range identity.PublicKeys {
@@ -46,7 +46,7 @@ func (r *Reconciler) federatedIdentities(ctx context.Context, oidcClient *pocket
 		if len(identity.PublicKeys) > 0 && len(publicKeys) == 0 {
 			return nil, fmt.Errorf("%w: federatedIdentities[%d] resolved to no public keys", errPublicKeys, i)
 		}
-		identities = append(identities, pid.OIDCClientFederatedIdentityInputDto{
+		identities = append(identities, pid.ClientFederatedIdentityInputDto{
 			Issuer:           &identity.Issuer,
 			Subject:          &identity.Subject,
 			Audience:         &identity.Audience,

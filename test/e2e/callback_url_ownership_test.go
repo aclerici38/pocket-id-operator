@@ -83,7 +83,7 @@ spec:
 			Eventually(func(g Gomega) {
 				ctx, cancel := testCtx()
 				defer cancel()
-				client, err := pid.Decode[pid.OIDCClientWithAllowedUserGroupsDto](pocketID.GetOIDCClient(ctx, pid.OIDCClientID(clientID)))
+				client, err := pid.Decode[pid.ClientWithAllowedUserGroupsDto](pocketID.GetClient(ctx, pid.ClientID(clientID)))
 				g.Expect(err).NotTo(HaveOccurred())
 				g.Expect(client.CallbackURLs).To(BeEmpty(),
 					"an unset spec.callbackUrls must clear out-of-band callback URLs")
@@ -145,7 +145,7 @@ func setOIDCClientCallbackURLsInPocketID(clientID string, callbackURLs []string)
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	err := pid.Check(pocketID.PatchOIDCClient(ctx, pid.OIDCClientID(clientID), pid.PatchOIDCClientJSONRequestBody{
+	err := pid.Check(pocketID.PatchClient(ctx, pid.ClientID(clientID), pid.PatchClientJSONRequestBody{
 		CallbackURLs: nullable.NewNullableWithValue(callbackURLs),
 	}))
 	Expect(err).NotTo(HaveOccurred(), "updating callback URLs of client %s", clientID)

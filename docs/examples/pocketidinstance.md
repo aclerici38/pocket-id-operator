@@ -602,8 +602,8 @@ spec:
   apiAccess:
     - builtIn: true
       clientPermissions:
-        - oidc-clients:read
-        - oidc-clients:write
+        - clients:read
+        - clients:write
         - groups:read
 ---
 apiVersion: external-secrets.io/v1alpha1

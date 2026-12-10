@@ -31,7 +31,7 @@ func refreshAPI(t *testing.T, status int) (*pocketid.Client, *[]string) {
 	t.Helper()
 	var calls []string
 	return fakeAPI(t, map[string]http.HandlerFunc{
-		"POST /api/admin/oidc/clients/{id}/refresh": func(w http.ResponseWriter, r *http.Request) {
+		"POST /api/admin/clients/{id}/refresh": func(w http.ResponseWriter, r *http.Request) {
 			id, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(r.PathValue("id"), "~"))
 			calls = append(calls, string(id))
 			pocketidtest.WriteJSON(w, status, map[string]string{"id": string(id)})
@@ -265,7 +265,7 @@ func TestCreateOrAdoptOIDCClient_CIMD(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var createAttempted bool
 			apiClient := pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				if req.Method == http.MethodPost && req.URL.Path == "/api/admin/oidc/clients" {
+				if req.Method == http.MethodPost && req.URL.Path == "/api/admin/clients" {
 					createAttempted = true
 					http.Error(w, "must not create", http.StatusBadRequest)
 					return
@@ -345,7 +345,7 @@ func TestUpdateOIDCClientStatus_RecordsClientType(t *testing.T) {
 	oidcClient := cimdClient(nil)
 	r := declaredSecretReconciler(t, oidcClient)
 
-	current := pid.OIDCClientWithAllowedUserGroupsDto{ID: "grafana-id", Name: "grafana", ClientType: "standard"}
+	current := pid.ClientWithAllowedUserGroupsDto{ID: "grafana-id", Name: "grafana", ClientType: "standard"}
 	if err := r.UpdateOIDCClientStatus(context.Background(), oidcClient, current); err != nil {
 		t.Fatalf("UpdateOIDCClientStatus returned error: %v", err)
 	}
