@@ -1224,10 +1224,19 @@ spec:
               emailNotifications:
                 description: Email notification settings. Requires smtp.
                 properties:
-                  oneTimeAccessAsUnauthenticated:
+                  loginCodes:
                     description: |-
-                      Email login codes for unauthenticated users.
-                      Sets EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
+                      Whether users can request a login code by email.
+                      Sets EMAIL_LOGIN_CODES. See https://pocket-id.org/docs/configuration/environment-variables.
+                    enum:
+                    - disabled
+                    - enabled
+                    - optIn
+                    type: string
+                  loginCodesForAdmins:
+                    description: |-
+                      Whether admins can request a login code by email.
+                      Sets EMAIL_LOGIN_CODES_FOR_ADMINS. See https://pocket-id.org/docs/configuration/environment-variables.
                     type: boolean
                   verificationMode:
                     description: |-

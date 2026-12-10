@@ -159,7 +159,8 @@ spec:
     tls: "starttls"
     skipCertVerify: true
   emailNotifications:
-    oneTimeAccessAsUnauthenticated: true
+    loginCodes: "optIn"
+    loginCodesForAdmins: true
     verificationMode: "optional"
   ldap:
     url: "ldap://ldap.invalid:389"
