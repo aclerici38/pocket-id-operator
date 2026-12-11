@@ -3668,6 +3668,13 @@
                         "additionalProperties": false,
                         "description": "GeoIP/MaxMind integration for audit log geolocation.",
                         "properties": {
+                          "cloudflareLocationHeaders": {
+                            "description": "Use Cloudflare's location headers instead of a GeoLite database.\nSets CLOUDFLARE_LOCATION_HEADERS. See https://pocket-id.org/docs/configuration/environment-variables.",
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
                           "dbPath": {
                             "description": "GeoLite2 database path.\nSets GEOLITE_DB_PATH. See https://pocket-id.org/docs/configuration/environment-variables.",
                             "type": [
@@ -6732,6 +6739,13 @@
                           "null"
                         ]
                       },
+                      "trustedPlatform": {
+                        "description": "Header the platform in front of Pocket-ID puts the client IP in, e.g. \"CF-Connecting-IP\".\nIt is trusted from any source, so only set it when all traffic comes through that platform.\nSets TRUSTED_PLATFORM. See https://pocket-id.org/docs/configuration/environment-variables.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "trustedProxies": {
                         "additionalProperties": false,
                         "description": "TrustedProxies configures which proxies Pocket-ID trusts for X-Forwarded-* headers. When unset, the operator trusts the private/loopback ranges if spec.route.enabled is set.\nSets TRUST_PROXY. See https://pocket-id.org/docs/configuration/environment-variables#trust_proxy.",
@@ -6786,6 +6800,13 @@
                               "null"
                             ]
                           },
+                          "iconLibraryUrl": {
+                            "description": "Icon collection the admin UI's logo picker offers, or disabled.\nNot used for the logos the operator generates for OIDC clients (see PocketIDOIDCClient spec.logo).\nSets ICON_LIBRARY_URL. See https://pocket-id.org/docs/configuration/environment-variables.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "sessionDuration": {
                             "description": "Session duration in minutes.\nSets SESSION_DURATION. See https://pocket-id.org/docs/configuration/environment-variables.",
                             "format": "int32",
@@ -6797,6 +6818,13 @@
                         },
                         "type": [
                           "object",
+                          "null"
+                        ]
+                      },
+                      "uiConfigDisabled": {
+                        "description": "Make the spec the only source of settings: unset ones use Pocket-ID's defaults and the UI can't change them.\nSets UI_CONFIG_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables.",
+                        "type": [
+                          "boolean",
                           "null"
                         ]
                       },

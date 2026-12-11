@@ -2319,6 +2319,11 @@ spec:
               geoip:
                 description: GeoIP/MaxMind integration for audit log geolocation.
                 properties:
+                  cloudflareLocationHeaders:
+                    description: |-
+                      Use Cloudflare's location headers instead of a GeoLite database.
+                      Sets CLOUDFLARE_LOCATION_HEADERS. See https://pocket-id.org/docs/configuration/environment-variables.
+                    type: boolean
                   dbPath:
                     description: |-
                       GeoLite2 database path.
@@ -4694,6 +4699,12 @@ spec:
                       Sets OTEL_EXPORTER_OTLP_TRACES_ENDPOINT. See https://pocket-id.org/docs/configuration/environment-variables.
                     type: string
                 type: object
+              trustedPlatform:
+                description: |-
+                  Header the platform in front of Pocket-ID puts the client IP in, e.g. "CF-Connecting-IP".
+                  It is trusted from any source, so only set it when all traffic comes through that platform.
+                  Sets TRUSTED_PLATFORM. See https://pocket-id.org/docs/configuration/environment-variables.
+                type: string
               trustedProxies:
                 description: |-
                   TrustedProxies configures which proxies Pocket-ID trusts for X-Forwarded-* headers. When unset, the operator trusts the private/loopback ranges if spec.route.enabled is set.
@@ -4733,6 +4744,12 @@ spec:
                       Post-login redirect page.
                       Sets HOME_PAGE_URL. See https://pocket-id.org/docs/configuration/environment-variables.
                     type: string
+                  iconLibraryUrl:
+                    description: |-
+                      Icon collection the admin UI's logo picker offers, or disabled.
+                      Not used for the logos the operator generates for OIDC clients (see PocketIDOIDCClient spec.logo).
+                      Sets ICON_LIBRARY_URL. See https://pocket-id.org/docs/configuration/environment-variables.
+                    type: string
                   sessionDuration:
                     description: |-
                       Session duration in minutes.
@@ -4740,6 +4757,11 @@ spec:
                     format: int32
                     type: integer
                 type: object
+              uiConfigDisabled:
+                description: |-
+                  Make the spec the only source of settings: unset ones use Pocket-ID's defaults and the UI can't change them.
+                  Sets UI_CONFIG_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables.
+                type: boolean
               updateStrategy:
                 description: |-
                   How the Deployment replaces its pods: Recreate at 1 replica and RollingUpdate above, unless set.

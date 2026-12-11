@@ -100,6 +100,7 @@ spec:
   versionCheckDisabled: true
   rateLimitingDisabled: true
   deviceLoginEnabled: false
+  uiConfigDisabled: true
   auditLogRetentionDays: 30
   auditLogStream:
     url:
@@ -116,6 +117,7 @@ spec:
     cidrs:
     - "10.0.0.0/8"
     - "192.168.0.0/16"
+  trustedPlatform: "CF-Connecting-IP"
   metrics:
     enabled: true
     port: 9464
@@ -127,6 +129,7 @@ spec:
     endpoint: "http://otel-collector.observability.svc:4318/v1/traces"
   geoip:
     dbPath: "/tmp/GeoLite2-City.mmdb"
+    cloudflareLocationHeaders: true
   ui:
     appearance:
       layout: "classic"
@@ -138,6 +141,7 @@ spec:
     appName: "E2E Maximal"
     sessionDuration: 60
     homePageUrl: "/settings/account"
+    iconLibraryUrl: "disabled"
   userManagement:
     emailsVerified: true
     allowOwnAccountEdit: false

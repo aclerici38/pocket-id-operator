@@ -295,6 +295,7 @@ type OIDCClientSecretKeys struct {
 
 // OIDCClientLogoSpec configures logo URLs for the OIDC client.
 // Logo URLs support template substitution with {{name}} replaced by the resolved logo name (nameOverride, or metadata.name).
+// Unrelated to the instance's spec.ui.iconLibraryUrl, which only feeds the admin UI's logo picker.
 type OIDCClientLogoSpec struct {
 	// AutoGenerate controls whether to auto-generate logo URLs from templates when logoUrl/darkLogoUrl are not explicitly set in this struct.
 	// If not set, defaults to the AUTOGENERATE_LOGOS env var on the operator, which defaults to true.

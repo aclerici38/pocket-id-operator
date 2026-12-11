@@ -35,6 +35,7 @@ operator:
   resyncInterval: "10m"
 
   # defaultLogoUrl is the light logo URL template; {{name}} is the client name. Set to "" to disable.
+  # Unrelated to an instance's spec.ui.iconLibraryUrl, which only feeds the admin UI's logo picker.
   defaultLogoUrl: "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/{{name}}.webp"
 
   # defaultDarkLogoUrl is the dark logo URL template. Most icons have no -light variant, so pocket-id falls back to the light logo. Set to "" to disable.

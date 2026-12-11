@@ -346,6 +346,9 @@ func buildUIEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1.En
 	if ui.HomePageURL != "" {
 		env = append(env, corev1.EnvVar{Name: "HOME_PAGE_URL", Value: ui.HomePageURL})
 	}
+	if ui.IconLibraryURL != "" {
+		env = append(env, corev1.EnvVar{Name: "ICON_LIBRARY_URL", Value: ui.IconLibraryURL})
+	}
 	return env
 }
 
@@ -465,6 +468,9 @@ func buildGeoIPEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1
 	if geo.DBURL != nil {
 		env = append(env, sensitiveValueToEnvVar("GEOLITE_DB_URL", geo.DBURL))
 	}
+	if geo.CloudflareLocationHeaders != nil {
+		env = append(env, corev1.EnvVar{Name: "CLOUDFLARE_LOCATION_HEADERS", Value: fmt.Sprintf("%t", *geo.CloudflareLocationHeaders)})
+	}
 	return env
 }
 
@@ -499,6 +505,12 @@ func buildStandaloneEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []c
 	}
 	if instance.Spec.DeviceLoginEnabled != nil {
 		env = append(env, corev1.EnvVar{Name: "DEVICE_LOGIN_ENABLED", Value: fmt.Sprintf("%t", *instance.Spec.DeviceLoginEnabled)})
+	}
+	if instance.Spec.UIConfigDisabled != nil {
+		env = append(env, corev1.EnvVar{Name: "UI_CONFIG_DISABLED", Value: fmt.Sprintf("%t", *instance.Spec.UIConfigDisabled)})
+	}
+	if instance.Spec.TrustedPlatform != "" {
+		env = append(env, corev1.EnvVar{Name: "TRUSTED_PLATFORM", Value: instance.Spec.TrustedPlatform})
 	}
 	if instance.Spec.InternalAppURL != "" {
 		env = append(env, corev1.EnvVar{Name: "INTERNAL_APP_URL", Value: instance.Spec.InternalAppURL})

@@ -225,6 +225,8 @@ The operator can set a client's light and dark logo URLs from URL templates, whe
 - `spec.logo.autoGenerate` decides whether a client uses the default templates. `AUTOGENERATE_LOGOS` (chart: `operator.autoGenerateLogos`, default `true`) sets it globally.
 - `spec.logo.logoUrl` and `spec.logo.darkLogoUrl` give a client its own template, used regardless of `autoGenerate`.
 
+These templates are unrelated to the instance's `spec.ui.iconLibraryUrl`, which only sets the icons the admin UI's logo picker offers.
+
 Dashboard-icons publishes a `-light` variant for only about a sixth of its icons, so with the chart defaults most clients resolve a dark logo URL that 404s. Pocket-ID falls back to the light logo and each failed request logs an error and reports `status.darkLogoReachable: false`. The operator will retry any failed logo urls on its next rollout or after 24 hours has passed. The errors are harmless and will not affect the data reconciled to the instance in any way.
 
 See examples to [use the default templates](../examples/pocketidoidcclient.md#use-the-default-templates), [override the icon name](../examples/pocketidoidcclient.md#override-the-icon-name), [set a custom template](../examples/pocketidoidcclient.md#custom-template), and [disable auto-generation](../examples/pocketidoidcclient.md#disable-auto-generation).
