@@ -110,9 +110,12 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(k8sClient).NotTo(BeNil())
 
-	// Start the controller manager
+	// Start the controller manager with the production cache and client options, so specs
+	// run against the label-filtered, read-your-writes cache the operator ships with.
 	k8sManager, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme: scheme.Scheme,
+		Cache:  common.ManagerCacheOptions(true),
+		Client: common.ManagerClientOptions(),
 		Metrics: metricsserver.Options{
 			BindAddress: "0", // Disable metrics server for tests
 		},

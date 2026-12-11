@@ -90,7 +90,8 @@ func ensureUserInfoSecret(ctx context.Context, c client.Client, scheme *runtime.
 
 func apiKeySecretName(user, key string) string { return user + "-" + key + "-key" }
 
-// Confirm a missing token live before renewing: a stale cache miss must not invalidate a working token.
+// Confirm a missing token live before renewing: a Secret that lost its managed-by label drops out
+// of the cache, and that miss must not invalidate a working token.
 func (r *Reconciler) apiKeyToken(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, name string) (string, error) {
 	key := client.ObjectKey{Namespace: user.Namespace, Name: apiKeySecretName(user.Name, name)}
 	secret := &corev1.Secret{}
