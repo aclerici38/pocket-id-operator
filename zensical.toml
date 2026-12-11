@@ -18,6 +18,7 @@ nav = [
     "guides/pocketidclaimmappingpolicy.md",
     "guides/annotations.md",
     "guides/metrics.md",
+    "guides/upgrading-to-v1.md",
   ] },
   { "Examples" = [
     "examples/pocketidinstance.md",
