@@ -135,6 +135,8 @@ func main() {
 		ByObject:         byObject,
 		DefaultTransform: cache.TransformStripManagedFields(),
 	}
+	// Cached reads wait for this process's own writes.
+	clientOptions := client.Options{Cache: &client.CacheOptions{EnableReadYourWritesConsistency: new(true)}}
 
 	// Every controller runs one worker, so a Pocket-ID that accepts a request and never answers
 	// would stall its kind for every instance. Longer than oidcclient's 30s SCIM sync.
@@ -143,6 +145,7 @@ func main() {
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:                 scheme,
 		Cache:                  cacheOptions,
+		Client:                 clientOptions,
 		Controller:             config.Controller{ReconciliationTimeout: reconcileTimeout},
 		Metrics:                metricsServerOptions,
 		HealthProbeBindAddress: probeAddr,
