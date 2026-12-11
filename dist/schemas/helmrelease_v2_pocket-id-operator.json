@@ -9390,6 +9390,12 @@
             "instance": {
               "description": "REMOVED: use pocket-id-instance.instance. Only enabled: false is accepted."
             },
+            "users": {
+              "description": "REMOVED: use pocket-id-instance.users."
+            },
+            "userGroups": {
+              "description": "REMOVED: use pocket-id-instance.userGroups."
+            },
             "operator": {
               "type": "object",
               "additionalProperties": false,
