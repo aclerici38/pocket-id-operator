@@ -57,7 +57,7 @@ spec:
           args:
             - --health-probe-bind-address=:8081
             - --leader-elect
-          image: ghcr.io/aclerici38/pocket-id-operator:v0.16.3@sha256:06f99af4fdbdb689227c86db25f6befd8fb116b2fb5791b4d43de14715a391de
+          image: ghcr.io/aclerici38/pocket-id-operator:v1.0.0@sha256:774129600fdb94fcb865a778722d352e0331775218526254cd20f63d477205f5
           name: operator
           ports: []
           securityContext:
