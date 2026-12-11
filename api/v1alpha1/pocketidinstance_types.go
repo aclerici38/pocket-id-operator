@@ -461,6 +461,29 @@ type GeoIPConfig struct {
 	DBURL *SensitiveValue `json:"dbUrl,omitempty"`
 }
 
+// AuditLogStreamConfig forwards the audit log to an HTTP collector such as a SIEM.
+type AuditLogStreamConfig struct {
+	// Collector endpoint the audit events are sent to.
+	// Sets AUDIT_LOG_STREAM_URL. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +kubebuilder:validation:Required
+	URL SensitiveValue `json:"url"`
+
+	// Credential sent to the collector.
+	// Sets AUDIT_LOG_STREAM_KEY. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	Key *SensitiveValue `json:"key,omitempty"`
+
+	// Name of the header the key is sent in.
+	// Sets AUDIT_LOG_STREAM_AUTH_HEADER. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	AuthHeader string `json:"authHeader,omitempty"`
+
+	// Wire format of the batches.
+	// Sets AUDIT_LOG_STREAM_FORMAT. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	Format string `json:"format,omitempty"`
+}
+
 // PersistenceConfig configures persistence for the pocket-id container.
 type PersistenceConfig struct {
 	PVCConfig `json:",inline"`
@@ -811,6 +834,10 @@ type PocketIDInstanceSpec struct {
 	// Sets AUDIT_LOG_RETENTION_DAYS. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
 	AuditLogRetentionDays *int32 `json:"auditLogRetentionDays,omitempty"`
+
+	// Forwarding of the audit log to an HTTP collector such as a SIEM.
+	// +optional
+	AuditLogStream *AuditLogStreamConfig `json:"auditLogStream,omitempty"`
 
 	// Disable anonymous usage analytics.
 	// Sets ANALYTICS_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables.

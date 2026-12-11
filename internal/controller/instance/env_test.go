@@ -701,6 +701,44 @@ func TestBuildEnvVars_GeoIP(t *testing.T) {
 	requireEnv(t, env, "GEOLITE_DB_URL", "https://custom.example.com/db")
 }
 
+func TestBuildEnvVars_AuditLogStream(t *testing.T) {
+	inst := minimalInstance()
+	inst.Spec.AuditLogStream = &pocketidinternalv1alpha1.AuditLogStreamConfig{
+		URL: pocketidinternalv1alpha1.SensitiveValue{Value: "https://siem.example.com/ingest"},
+		Key: &pocketidinternalv1alpha1.SensitiveValue{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "siem"}, Key: "token",
+		}}},
+		AuthHeader: "DD-API-KEY",
+		Format:     "json",
+	}
+
+	env := buildEnvVars(inst)
+	requireEnv(t, env, "AUDIT_LOG_STREAM_URL", "https://siem.example.com/ingest")
+	requireEnvFromSecret(t, env, "AUDIT_LOG_STREAM_KEY", "siem", "token")
+	requireEnv(t, env, "AUDIT_LOG_STREAM_AUTH_HEADER", "DD-API-KEY")
+	requireEnv(t, env, "AUDIT_LOG_STREAM_FORMAT", "json")
+}
+
+func TestBuildEnvVars_AuditLogStreamURLOnly(t *testing.T) {
+	inst := minimalInstance()
+	inst.Spec.AuditLogStream = &pocketidinternalv1alpha1.AuditLogStreamConfig{
+		URL: pocketidinternalv1alpha1.SensitiveValue{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "siem"}, Key: "url",
+		}}},
+	}
+
+	env := buildEnvVars(inst)
+	requireEnvFromSecret(t, env, "AUDIT_LOG_STREAM_URL", "siem", "url")
+	requireEnvAbsent(t, env, "AUDIT_LOG_STREAM_KEY")
+	requireEnvAbsent(t, env, "AUDIT_LOG_STREAM_AUTH_HEADER")
+	requireEnvAbsent(t, env, "AUDIT_LOG_STREAM_FORMAT")
+}
+
+func TestBuildEnvVars_AuditLogStreamAbsent(t *testing.T) {
+	env := buildEnvVars(minimalInstance())
+	requireEnvAbsent(t, env, "AUDIT_LOG_STREAM_URL")
+}
+
 func TestBuildEnvVars_StandaloneSettings(t *testing.T) {
 	inst := minimalInstance()
 	retention := int32(30)

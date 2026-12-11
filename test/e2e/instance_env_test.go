@@ -73,7 +73,7 @@ func pocketIDPodName(instance string) string {
 
 // maximalInstanceYAML renders an instance that sets every spec field the
 // operator turns into an environment variable. External endpoints (SMTP, LDAP,
-// the OTLP collector) are deliberately unreachable: Pocket-ID validates those
+// the OTLP and audit log collectors) are deliberately unreachable: Pocket-ID validates those
 // variables at startup but only dials them lazily, and LDAP sync logs failures
 // instead of returning them, so an unroutable host still exercises the
 // validation without needing real infrastructure.
@@ -101,6 +101,13 @@ spec:
   rateLimitingDisabled: true
   deviceLoginEnabled: false
   auditLogRetentionDays: 30
+  auditLogStream:
+    url:
+      value: "https://siem.invalid/ingest"
+    key:
+      value: "Bearer e2e-siem-key"
+    authHeader: "Authorization"
+    format: "json"
   localIPv6Ranges:
   - "fd00::/8"
   timezone: "UTC"
