@@ -352,6 +352,10 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 		[]string{UserGroupFinalizer, legacyOIDCClientRefFinalizer},
 		func(ctx context.Context, client *pocketid.Client, id string) error {
 			if err := pid.Check(client.DeleteUserGroup(ctx, id)); err != nil {
+				// LDAP owns the group's lifecycle, so the CR just lets go of it.
+				if apiErr := pocketid.AsAPIError(err); apiErr != nil && apiErr.Code == pid.CodeLdapUserGroupUpdate {
+					return nil
+				}
 				return err
 			}
 			metrics.ResourceOperations.WithLabelValues("PocketIDUserGroup", "deleted").Inc()

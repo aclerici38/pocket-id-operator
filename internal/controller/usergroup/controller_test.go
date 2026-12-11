@@ -2,6 +2,7 @@ package usergroup
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"testing"
 
@@ -10,9 +11,12 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
+	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
+
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
 const testNamespace = "default"
@@ -99,6 +103,34 @@ func TestReconcileDelete_KeepFinalizerWhenAPIClientNotReady(t *testing.T) {
 	found := slices.Contains(updated.Finalizers, UserGroupFinalizer)
 	if !found {
 		t.Error("expected UserGroupFinalizer to be kept")
+	}
+}
+
+// Pocket-ID refuses to delete a group LDAP owns, so the CR lets go of it instead.
+func TestReconcileDelete_ReleasesLDAPGroup(t *testing.T) {
+	ctx := context.Background()
+	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
+		ObjectMeta: metav1.ObjectMeta{Name: "ldap-group", Namespace: testNamespace, Finalizers: []string{UserGroupFinalizer}},
+		Status:     pocketidinternalv1alpha1.PocketIDUserGroupStatus{GroupID: "group-id"},
+	}
+	refuse := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		pocketidtest.WriteJSON(w, http.StatusForbidden, pocketidtest.Problem(pid.CodeLdapUserGroupUpdate, ""))
+	})
+	fakeClient := commontest.NewClientBuilder(testScheme()).
+		WithObjects(append(externalInstance(t, refuse), group)...).
+		Build()
+
+	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
+	if _, err := reconciler.ReconcileDelete(ctx, group); err != nil {
+		t.Fatalf("ReconcileDelete returned error: %v", err)
+	}
+
+	updated := &pocketidinternalv1alpha1.PocketIDUserGroup{}
+	if err := fakeClient.Get(ctx, types.NamespacedName{Name: group.Name, Namespace: group.Namespace}, updated); err != nil {
+		t.Fatalf("failed to get updated group: %v", err)
+	}
+	if slices.Contains(updated.Finalizers, UserGroupFinalizer) {
+		t.Error("expected UserGroupFinalizer to be removed")
 	}
 }
 
