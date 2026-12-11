@@ -41,6 +41,7 @@ PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient
 | `deviceCodeEnabled` | boolean |  | `true` | Allows the device code grant for this client. |
 | `accessTokenDurationMinutes` | integer |  | `60` | How long access tokens issued to this client stay valid, in minutes.<br />_Maximum: 525600_<br />_Minimum: 1_ |
 | `refreshTokenDurationMinutes` | integer |  | `43200` | How long refresh tokens issued to this client stay valid, in minutes.<br />_Maximum: 525600_<br />_Minimum: 1_ |
+| `tokenSigningAlg` | string |  |  | Algorithm that signs this client's tokens, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them. |
 | [`federatedIdentities`](#pocketidoidcclientspecfederatedidentities) | []object |  |  | FederatedIdentities configures JWT assertion identities. |
 | [`allowedUserGroups`](#pocketidoidcclientspecallowedusergroups) | []object |  |  | AllowedUserGroups restricts access to the listed user groups.<br />Each entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID. |
 | [`apiAccess`](#pocketidoidcclientspecapiaccess) | []object |  |  | APIAccess grants this client permission to request scoped access on the referenced PocketIDAPIs or the built-in Pocket ID API. The operator owns all of the client's grants: access granted outside the operator is revoked.<br />_MaxItems: 100_ |

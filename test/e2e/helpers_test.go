@@ -438,6 +438,7 @@ type OIDCClientOptions struct {
 
 	AccessTokenDurationMinutes  int64
 	RefreshTokenDurationMinutes int64
+	TokenSigningAlg             string
 
 	FederatedIdentities    []FederatedIdentity
 	AllowedUserGroups      []string // spec.allowedUserGroups[].name: PocketIDUserGroup CRs
@@ -590,6 +591,9 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 	}
 	if opts.RefreshTokenDurationMinutes != 0 {
 		fmt.Fprintf(&spec, "  refreshTokenDurationMinutes: %d\n", opts.RefreshTokenDurationMinutes)
+	}
+	if opts.TokenSigningAlg != "" {
+		fmt.Fprintf(&spec, "  tokenSigningAlg: %s\n", opts.TokenSigningAlg)
 	}
 
 	writeFederatedIdentitiesYAML(&spec, opts.FederatedIdentities)
@@ -772,13 +776,14 @@ func writeSecretYAML(spec *strings.Builder, secret *OIDCSecretConfig) {
 
 // APIOptions configures a PocketIDAPI YAML.
 type APIOptions struct {
-	Name             string // metadata.name
-	Namespace        string
-	SpecName         string // spec.name: Pocket-ID display name (defaults to metadata.name when empty)
-	Resource         string // audience identifier (immutable); defaults from Name when empty
-	Permissions      []APIPermissionOption
-	InstanceSelector map[string]string
-	CIMDAccess       *bool
+	Name                  string // metadata.name
+	Namespace             string
+	SpecName              string // spec.name: Pocket-ID display name (defaults to metadata.name when empty)
+	Resource              string // audience identifier (immutable); defaults from Name when empty
+	Permissions           []APIPermissionOption
+	InstanceSelector      map[string]string
+	CIMDAccess            *bool
+	AccessTokenSigningAlg string
 }
 
 // APIPermissionOption configures a spec.permissions entry.
@@ -835,6 +840,9 @@ func buildAPIYAML(opts APIOptions) string {
 
 	if opts.CIMDAccess != nil {
 		fmt.Fprintf(&spec, "  cimdAccess: %t\n", *opts.CIMDAccess)
+	}
+	if opts.AccessTokenSigningAlg != "" {
+		fmt.Fprintf(&spec, "  accessTokenSigningAlg: %s\n", opts.AccessTokenSigningAlg)
 	}
 
 	return fmt.Sprintf(`apiVersion: pocketid.internal/v1alpha1

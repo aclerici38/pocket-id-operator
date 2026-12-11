@@ -211,8 +211,8 @@ func TestPushAPIState_WritesSpec(t *testing.T) {
 	if !reflect.DeepEqual(srv.requests, wantRequests) {
 		t.Fatalf("requests = %v, want %v", srv.requests, wantRequests)
 	}
-	// Name is the only field the operator manages; the resource is immutable.
-	if got := srv.bodies["PATCH /api/admin/apis/api-1"]; got != `{"name":"Orders"}` {
+	// The resource is immutable, and an unset signing algorithm goes out as "" to reset it.
+	if got := srv.bodies["PATCH /api/admin/apis/api-1"]; got != `{"accessTokenSigningAlg":"","name":"Orders"}` {
 		t.Errorf("PATCH body = %s", got)
 	}
 	// The permission created in this write is the one CIMD access is granted on.

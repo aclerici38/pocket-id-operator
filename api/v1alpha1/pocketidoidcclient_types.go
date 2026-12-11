@@ -435,6 +435,10 @@ type PocketIDOIDCClientSpec struct {
 	// +optional
 	RefreshTokenDurationMinutes int64 `json:"refreshTokenDurationMinutes,omitempty"`
 
+	// Algorithm that signs this client's tokens, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them.
+	// +optional
+	TokenSigningAlg string `json:"tokenSigningAlg,omitempty"`
+
 	// FederatedIdentities configures JWT assertion identities.
 	// +optional
 	FederatedIdentities []OIDCClientFederatedIdentity `json:"federatedIdentities,omitempty"`

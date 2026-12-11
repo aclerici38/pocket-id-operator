@@ -80,6 +80,10 @@ type PocketIDAPISpec struct {
 	// See the documentation for a more in-depth breakdown of the configuration https://pocket-id-operator.pages.dev/guides/pocketidapi/#granting-metadata-document-clients
 	// +optional
 	CIMDAccess *bool `json:"cimdAccess,omitempty"`
+
+	// Algorithm that signs access tokens for this API, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them.
+	// +optional
+	AccessTokenSigningAlg string `json:"accessTokenSigningAlg,omitempty"`
 }
 
 // ObservedAPIPermission is a permission resolved from Pocket-ID, including its ID.
