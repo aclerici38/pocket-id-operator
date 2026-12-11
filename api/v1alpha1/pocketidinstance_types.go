@@ -363,6 +363,12 @@ type UIConfig struct {
 	// Sets HOME_PAGE_URL. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
 	HomePageURL string `json:"homePageUrl,omitempty"`
+
+	// Icon collection the admin UI's logo picker offers, or disabled.
+	// Not used for the logos the operator generates for OIDC clients (see PocketIDOIDCClient spec.logo).
+	// Sets ICON_LIBRARY_URL. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	IconLibraryURL string `json:"iconLibraryUrl,omitempty"`
 }
 
 // UserManagementConfig configures user registration and account settings.
@@ -459,6 +465,11 @@ type GeoIPConfig struct {
 	// Sets GEOLITE_DB_URL. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
 	DBURL *SensitiveValue `json:"dbUrl,omitempty"`
+
+	// Use Cloudflare's location headers instead of a GeoLite database.
+	// Sets CLOUDFLARE_LOCATION_HEADERS. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	CloudflareLocationHeaders *bool `json:"cloudflareLocationHeaders,omitempty"`
 }
 
 // AuditLogStreamConfig forwards the audit log to an HTTP collector such as a SIEM.
@@ -859,6 +870,11 @@ type PocketIDInstanceSpec struct {
 	// +optional
 	DeviceLoginEnabled *bool `json:"deviceLoginEnabled,omitempty"`
 
+	// Make the spec the only source of settings: unset ones use Pocket-ID's defaults and the UI can't change them.
+	// Sets UI_CONFIG_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	UIConfigDisabled *bool `json:"uiConfigDisabled,omitempty"`
+
 	// Internal base URL for split-horizon DNS.
 	// Sets INTERNAL_APP_URL. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
@@ -873,6 +889,12 @@ type PocketIDInstanceSpec struct {
 	// Sets TRUST_PROXY. See https://pocket-id.org/docs/configuration/environment-variables#trust_proxy.
 	// +optional
 	TrustedProxies *TrustedProxiesConfig `json:"trustedProxies,omitempty"`
+
+	// Header the platform in front of Pocket-ID puts the client IP in, e.g. "CF-Connecting-IP".
+	// It is trusted from any source, so only set it when all traffic comes through that platform.
+	// Sets TRUSTED_PLATFORM. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	TrustedPlatform string `json:"trustedPlatform,omitempty"`
 
 	// Timezone (e.g. "America/New_York").
 	// Sets TZ.

@@ -63,9 +63,11 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | `versionCheckDisabled` | boolean |  |  | Disable version checks.<br />Sets VERSION_CHECK_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `rateLimitingDisabled` | boolean |  |  | Disable rate limiting. Pocket-ID's rate limits are permissive enough for the operator, so keeping them is recommended.<br />Sets DISABLE_RATE_LIMITING. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `deviceLoginEnabled` | boolean |  |  | Allow signing in with another device.<br />Sets DEVICE_LOGIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `uiConfigDisabled` | boolean |  |  | Make the spec the only source of settings: unset ones use Pocket-ID's defaults and the UI can't change them.<br />Sets UI_CONFIG_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `internalAppUrl` | string |  |  | Internal base URL for split-horizon DNS.<br />Sets INTERNAL_APP_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `localIPv6Ranges` | string array |  |  | Local IPv6 ranges (CIDRs).<br />Sets LOCAL_IPV6_RANGES. See https://pocket-id.org/docs/configuration/environment-variables. |
 | [`trustedProxies`](#pocketidinstancespectrustedproxies) | object |  |  | TrustedProxies configures which proxies Pocket-ID trusts for X-Forwarded-* headers. When unset, the operator trusts the private/loopback ranges if spec.route.enabled is set.<br />Sets TRUST_PROXY. See https://pocket-id.org/docs/configuration/environment-variables#trust_proxy. |
+| `trustedPlatform` | string |  |  | Header the platform in front of Pocket-ID puts the client IP in, e.g. "CF-Connecting-IP".<br />It is trusted from any source, so only set it when all traffic comes through that platform.<br />Sets TRUSTED_PLATFORM. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `timezone` | string |  |  | Timezone (e.g. "America/New_York").<br />Sets TZ. |
 | `cimdUrlAllowlist` | string array |  |  | Allowed OAuth Client ID Metadata Document URLs.<br />JSON-encoded into CIMD_URL_ALLOWLIST. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `allowInsecureCallbackUrls` | boolean |  |  | Allow callback URLs that use plain HTTP.<br />Sets ALLOW_INSECURE_CALLBACK_URLS. See https://pocket-id.org/docs/configuration/environment-variables. |
@@ -453,6 +455,7 @@ UIConfig configures Pocket-ID UI settings.
 | `appName` | string |  |  | Application name.<br />Sets APP_NAME. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `sessionDuration` | integer |  |  | Session duration in minutes.<br />Sets SESSION_DURATION. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `homePageUrl` | string |  |  | Post-login redirect page.<br />Sets HOME_PAGE_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `iconLibraryUrl` | string |  |  | Icon collection the admin UI's logo picker offers, or disabled.<br />Not used for the logos the operator generates for OIDC clients (see PocketIDOIDCClient spec.logo).<br />Sets ICON_LIBRARY_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
 
 ## `PocketIDInstance.spec.userManagement`
 
@@ -507,6 +510,7 @@ GeoIPConfig configures GeoIP/MaxMind integration for audit log geolocation.
 | [`maxmindLicenseKey`](#pocketidinstancespecgeoipmaxmindlicensekey) | object |  |  | MaxMind license key.<br />Sets MAXMIND_LICENSE_KEY. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `dbPath` | string |  |  | GeoLite2 database path.<br />Sets GEOLITE_DB_PATH. See https://pocket-id.org/docs/configuration/environment-variables. |
 | [`dbUrl`](#pocketidinstancespecgeoipdburl) | object |  |  | GeoLite2 database download URL.<br />Sets GEOLITE_DB_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `cloudflareLocationHeaders` | boolean |  |  | Use Cloudflare's location headers instead of a GeoLite database.<br />Sets CLOUDFLARE_LOCATION_HEADERS. See https://pocket-id.org/docs/configuration/environment-variables. |
 
 ## `PocketIDInstance.spec.geoip.maxmindLicenseKey`
 

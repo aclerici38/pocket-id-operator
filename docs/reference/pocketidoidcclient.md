@@ -58,6 +58,7 @@ PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient
 
 OIDCClientLogoSpec configures logo URLs for the OIDC client.
 Logo URLs support template substitution with {{name}} replaced by the resolved logo name (nameOverride, or metadata.name).
+Unrelated to the instance's spec.ui.iconLibraryUrl, which only feeds the admin UI's logo picker.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

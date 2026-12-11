@@ -608,6 +608,7 @@ func TestBuildEnvVars_UI(t *testing.T) {
 		AppName:         "My SSO",
 		SessionDuration: &sessionDuration,
 		HomePageURL:     "/dashboard",
+		IconLibraryURL:  "disabled",
 	}
 
 	env := buildEnvVars(inst)
@@ -615,6 +616,7 @@ func TestBuildEnvVars_UI(t *testing.T) {
 	requireEnv(t, env, "APP_NAME", "My SSO")
 	requireEnv(t, env, "SESSION_DURATION", "1440")
 	requireEnv(t, env, "HOME_PAGE_URL", "/dashboard")
+	requireEnv(t, env, "ICON_LIBRARY_URL", "disabled")
 }
 
 func TestBuildEnvVars_UIEmpty(t *testing.T) {
@@ -746,12 +748,14 @@ func TestBuildEnvVars_StandaloneSettings(t *testing.T) {
 	inst.Spec.AnalyticsDisabled = new(true)
 	inst.Spec.VersionCheckDisabled = new(true)
 	inst.Spec.InternalAppURL = "http://pocket-id.pocket-id.svc:1411"
+	inst.Spec.TrustedPlatform = "CF-Connecting-IP"
 
 	env := buildEnvVars(inst)
 	requireEnv(t, env, "AUDIT_LOG_RETENTION_DAYS", "30")
 	requireEnv(t, env, "ANALYTICS_DISABLED", "true")
 	requireEnv(t, env, "VERSION_CHECK_DISABLED", "true")
 	requireEnv(t, env, "INTERNAL_APP_URL", "http://pocket-id.pocket-id.svc:1411")
+	requireEnv(t, env, "TRUSTED_PLATFORM", "CF-Connecting-IP")
 }
 
 func TestBuildEnvVars_LocalIPv6Ranges(t *testing.T) {
@@ -779,6 +783,7 @@ func TestBuildEnvVars_StandaloneSettingsAbsentByDefault(t *testing.T) {
 	requireEnvAbsent(t, env, "INTERNAL_APP_URL")
 	requireEnvAbsent(t, env, "LOCAL_IPV6_RANGES")
 	requireEnvAbsent(t, env, "TZ")
+	requireEnvAbsent(t, env, "TRUSTED_PLATFORM")
 }
 
 func TestBuildEnvVars_UserEnvOverrides(t *testing.T) {
@@ -888,6 +893,10 @@ func TestBuildEnvVars_OptionalBools(t *testing.T) {
 		{"DISABLE_RATE_LIMITING", func(s *spec, v *bool) { s.RateLimitingDisabled = v }},
 		{"ALLOW_INSECURE_CALLBACK_URLS", func(s *spec, v *bool) { s.AllowInsecureCallbackURLs = v }},
 		{"DEVICE_LOGIN_ENABLED", func(s *spec, v *bool) { s.DeviceLoginEnabled = v }},
+		{"UI_CONFIG_DISABLED", func(s *spec, v *bool) { s.UIConfigDisabled = v }},
+		{"CLOUDFLARE_LOCATION_HEADERS", func(s *spec, v *bool) {
+			s.GeoIP = &pocketidinternalv1alpha1.GeoIPConfig{CloudflareLocationHeaders: v}
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.env, func(t *testing.T) {
