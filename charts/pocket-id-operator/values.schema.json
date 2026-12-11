@@ -610,6 +610,13 @@
                       "null"
                     ]
                   },
+                  "deviceLoginEnabled": {
+                    "description": "Allow signing in with another device.\nSets DEVICE_LOGIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "emailNotifications": {
                     "additionalProperties": false,
                     "description": "Email notification settings. Requires smtp.",

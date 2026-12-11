@@ -827,6 +827,11 @@ type PocketIDInstanceSpec struct {
 	// +optional
 	RateLimitingDisabled *bool `json:"rateLimitingDisabled,omitempty"`
 
+	// Allow signing in with another device.
+	// Sets DEVICE_LOGIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
+	// +optional
+	DeviceLoginEnabled *bool `json:"deviceLoginEnabled,omitempty"`
+
 	// Internal base URL for split-horizon DNS.
 	// Sets INTERNAL_APP_URL. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional

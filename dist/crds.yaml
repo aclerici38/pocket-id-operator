@@ -1226,6 +1226,11 @@ spec:
                 - Deployment
                 - StatefulSet
                 type: string
+              deviceLoginEnabled:
+                description: |-
+                  Allow signing in with another device.
+                  Sets DEVICE_LOGIN_ENABLED. See https://pocket-id.org/docs/configuration/environment-variables.
+                type: boolean
               emailNotifications:
                 description: Email notification settings. Requires smtp.
                 properties:

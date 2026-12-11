@@ -99,6 +99,7 @@ spec:
   analyticsDisabled: true
   versionCheckDisabled: true
   rateLimitingDisabled: true
+  deviceLoginEnabled: false
   auditLogRetentionDays: 30
   localIPv6Ranges:
   - "fd00::/8"
