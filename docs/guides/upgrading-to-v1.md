@@ -2,6 +2,12 @@
 
 Version v1.0.0 adds support for [Pocket-ID v3](https://github.com/pocket-id/pocket-id/releases/tag/v3.0.0) and includes many breaking changes to properly support the new Pocket-ID version and remove lots of deprecated fields and past mistakes in the operator.
 
+## New features
+
+- [PocketIDCustomScope](pocketidcustomscope.md) and [PocketIDClaimMappingPolicy](pocketidclaimmappingpolicy.md): new CRDs for custom OIDC scopes and the claims each client receives. ([#869](https://github.com/aclerici38/pocket-id-operator/pull/869))
+- [High availability](pocketidinstance.md#high-availability): run Pocket-ID with multiple replicas. ([#866](https://github.com/aclerici38/pocket-id-operator/pull/866))
+- [Client credentials](pocketidinstance.md#client-credentials): authenticate to an external instance with an OIDC client instead of an API key. ([#864](https://github.com/aclerici38/pocket-id-operator/pull/864))
+
 ## Breaking changes
 
 ### Configuration changes
