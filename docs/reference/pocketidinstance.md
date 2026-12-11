@@ -58,6 +58,7 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | [`geoip`](#pocketidinstancespecgeoip) | object |  |  | GeoIP/MaxMind integration for audit log geolocation. |
 | [`builtInAPI`](#pocketidinstancespecbuiltinapi) | object |  |  | Settings of the built-in Pocket ID API. When unset, the operator leaves them to the UI. |
 | `auditLogRetentionDays` | integer |  |  | Audit log retention in days.<br />Sets AUDIT_LOG_RETENTION_DAYS. See https://pocket-id.org/docs/configuration/environment-variables. |
+| [`auditLogStream`](#pocketidinstancespecauditlogstream) | object |  |  | Forwarding of the audit log to an HTTP collector such as a SIEM. |
 | `analyticsDisabled` | boolean |  |  | Disable anonymous usage analytics.<br />Sets ANALYTICS_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `versionCheckDisabled` | boolean |  |  | Disable version checks.<br />Sets VERSION_CHECK_DISABLED. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `rateLimitingDisabled` | boolean |  |  | Disable rate limiting. Pocket-ID's rate limits are permissive enough for the operator, so keeping them is recommended.<br />Sets DISABLE_RATE_LIMITING. See https://pocket-id.org/docs/configuration/environment-variables. |
@@ -546,6 +547,49 @@ BuiltInAPIConfig configures the built-in Pocket ID API.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `cimdPermissions` | string array |  |  | CIMDPermissions are the permission keys every client registered through a Client ID Metadata Document may request on behalf of a user, e.g. "users:read". An empty list turns CIMD access off. |
+
+## `PocketIDInstance.spec.auditLogStream`
+
+<sup>[↩ PocketIDInstance.spec](#pocketidinstancespec)</sup>
+
+AuditLogStreamConfig forwards the audit log to an HTTP collector such as a SIEM.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| [`url`](#pocketidinstancespecauditlogstreamurl) | object | yes |  | Collector endpoint the audit events are sent to.<br />Sets AUDIT_LOG_STREAM_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
+| [`key`](#pocketidinstancespecauditlogstreamkey) | object |  |  | Credential sent to the collector.<br />Sets AUDIT_LOG_STREAM_KEY. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `authHeader` | string |  |  | Name of the header the key is sent in.<br />Sets AUDIT_LOG_STREAM_AUTH_HEADER. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `format` | string |  |  | Wire format of the batches.<br />Sets AUDIT_LOG_STREAM_FORMAT. See https://pocket-id.org/docs/configuration/environment-variables. |
+
+## `PocketIDInstance.spec.auditLogStream.url`
+
+<sup>[↩ PocketIDInstance.spec.auditLogStream](#pocketidinstancespecauditlogstream)</sup>
+
+SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | string |  |  | Plain text value. |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+
+## `PocketIDInstance.spec.auditLogStream.key`
+
+<sup>[↩ PocketIDInstance.spec.auditLogStream](#pocketidinstancespecauditlogstream)</sup>
+
+SensitiveValue holds a value that can be provided as plain text or from a Kubernetes secret/configmap.
+
+**Validation rules:**
+
+- set at most one of value or valueFrom
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `value` | string |  |  | Plain text value. |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.trustedProxies`
 

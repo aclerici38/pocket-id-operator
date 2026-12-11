@@ -69,6 +69,7 @@ func buildEnvVars(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1.
 	env = append(env, buildOIDCEnv(instance)...)
 	env = append(env, buildOutboundAllowedHostsEnv(instance)...)
 	env = append(env, buildGeoIPEnv(instance)...)
+	env = append(env, buildAuditLogStreamEnv(instance)...)
 	env = append(env, buildStandaloneEnv(instance)...)
 	env = append(env, buildClusterEnv(instance)...)
 
@@ -463,6 +464,24 @@ func buildGeoIPEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1
 	}
 	if geo.DBURL != nil {
 		env = append(env, sensitiveValueToEnvVar("GEOLITE_DB_URL", geo.DBURL))
+	}
+	return env
+}
+
+func buildAuditLogStreamEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1.EnvVar {
+	s := instance.Spec.AuditLogStream
+	if s == nil {
+		return nil
+	}
+	env := []corev1.EnvVar{sensitiveValueToEnvVar("AUDIT_LOG_STREAM_URL", &s.URL)}
+	if s.Key != nil {
+		env = append(env, sensitiveValueToEnvVar("AUDIT_LOG_STREAM_KEY", s.Key))
+	}
+	if s.AuthHeader != "" {
+		env = append(env, corev1.EnvVar{Name: "AUDIT_LOG_STREAM_AUTH_HEADER", Value: s.AuthHeader})
+	}
+	if s.Format != "" {
+		env = append(env, corev1.EnvVar{Name: "AUDIT_LOG_STREAM_FORMAT", Value: s.Format})
 	}
 	return env
 }

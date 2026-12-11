@@ -275,6 +275,7 @@ Creating an API key with `admin-access:write` requires re-authenticating with a 
   - `ENABLED_FEATURES` (JSON-encoded from `spec.enabledFeatures`)
   - `OUTBOUND_ALLOWED_HOSTS_*` (comma-joined from `spec.outboundAllowedHosts`)
   - `MAXMIND_LICENSE_KEY`, `GEOLITE_DB_PATH`, `GEOLITE_DB_URL` (from `spec.geoip`)
+  - `AUDIT_LOG_STREAM_URL`, `AUDIT_LOG_STREAM_KEY`, `AUDIT_LOG_STREAM_AUTH_HEADER`, `AUDIT_LOG_STREAM_FORMAT` (from `spec.auditLogStream`)
   - `TZ` (from `spec.timezone`)
   - `LOCAL_IPV6_RANGES` (from `spec.localIPv6Ranges`)
   - `TRUST_PROXY` (from `spec.trustedProxies`; when unset, defaults to the private/loopback ranges if `spec.route.enabled` is set, otherwise left unset)
