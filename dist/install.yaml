@@ -6955,7 +6955,7 @@ spec:
         - --leader-elect
         command:
         - /manager
-        image: ghcr.io/aclerici38/pocket-id-operator:v1.0.0@sha256:774129600fdb94fcb865a778722d352e0331775218526254cd20f63d477205f5
+        image: ghcr.io/aclerici38/pocket-id-operator:v1.0.1@sha256:32d88e4070838f1a5da006b48b248105c84055fe55c9f06d73cbc77b0bfe8280
         livenessProbe:
           httpGet:
             path: /healthz
