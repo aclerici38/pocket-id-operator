@@ -1316,9 +1316,7 @@ func (r *Reconciler) applyRotationStatus(ctx context.Context, oidcClient *pocket
 // secret's lastScheduledRotationAtAnnotation when that annotation is newer. Running this on every
 // reconcile decouples recording the aggregate from the rotation event, so a lost status write
 // self-heals on a subsequent reconcile instead of leaving min-spacing permanently blind. Manual
-// rotations never set that annotation, so they cannot move the aggregate.
-//
-// Check cached first, then verify via apiReader. The advance is monotonic.
+// rotations never set that annotation, so they cannot move the aggregate. The advance is monotonic.
 //
 // rotatedThisReconcile reports whether the caller performed the scheduled rotation in this same
 // reconcile. When true, the aggregate trailing the rotation is expected (this call is its first
@@ -1334,39 +1332,26 @@ func (r *Reconciler) advanceInstanceRotationStatus(ctx context.Context, instance
 		return nil
 	}
 
-	// Cheap cached gate: in steady state the aggregate already reflects this rotation, so we
-	// skip the API read and write entirely.
+	// Only this controller writes the aggregate, so the cached instance is current.
 	if cur := instance.Status.LastRotatedClientSecret; cur != nil && !rotatedAt.After(cur.Time) {
 		return nil
 	}
 
-	// Cached aggregate is behind. Confirm against a strongly-consistent read before advancing
-	// so we never regress a value another client already moved past us.
-	fresh := &pocketidinternalv1alpha1.PocketIDInstance{}
-	if err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(instance), fresh); err != nil {
-		return fmt.Errorf("failed to read fresh instance status for rotation aggregate: %w", err)
-	}
-	if cur := fresh.Status.LastRotatedClientSecret; cur != nil && !rotatedAt.After(cur.Time) {
-		return nil
-	}
-
-	// The strongly-consistent read still trails the recorded rotation. If we rotated in this
-	// reconcile, that's the expected first write of the aggregate (debug). Otherwise a prior
-	// reconcile rotated but failed to persist the aggregate, leaving min-spacing blind until now.
+	// Expected after our own rotation; otherwise a prior aggregate write was lost.
 	if rotatedThisReconcile {
 		logf.FromContext(ctx).V(1).Info("Advancing instance rotation aggregate after rotation",
-			"instance", client.ObjectKeyFromObject(fresh),
+			"instance", client.ObjectKeyFromObject(instance),
 			"advancingTo", rotatedAt.UTC().Format(time.RFC3339))
 	} else {
 		logf.FromContext(ctx).Info("WARNING: instance rotation aggregate fell behind a recorded rotation, advancing to self-heal",
-			"instance", client.ObjectKeyFromObject(fresh),
-			"cachedLastRotatedClientSecret", fresh.Status.LastRotatedClientSecret,
+			"instance", client.ObjectKeyFromObject(instance),
+			"lastRotatedClientSecret", instance.Status.LastRotatedClientSecret,
 			"advancingTo", rotatedAt.UTC().Format(time.RFC3339))
 	}
 
-	base := fresh.DeepCopy()
-	fresh.Status.LastRotatedClientSecret = &metav1.Time{Time: rotatedAt}
-	if err := common.PatchStatus(ctx, r.Client, fresh, base); err != nil {
+	advanced := instance.DeepCopy()
+	advanced.Status.LastRotatedClientSecret = &metav1.Time{Time: rotatedAt}
+	if err := common.PatchStatus(ctx, r.Client, advanced, instance); err != nil {
 		return fmt.Errorf("failed to advance instance LastRotatedClientSecret: %w", err)
 	}
 	return nil
@@ -1446,14 +1431,6 @@ func (r *Reconciler) reconcileClientSecretData(
 	// mint a replacement every reconcile. An externally-managed secret cannot reach here:
 	// storeClientSecret false returns above.
 	if !decision.regenerate && stored != "" && !clientSecretPresent(stored, observed) {
-		// The cache can still hold the value a rotation just replaced and retired.
-		fresh := &corev1.Secret{}
-		if err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(decision.existing), fresh); err != nil {
-			return nil, false, fmt.Errorf("re-read client secret: %w", err)
-		}
-		decision.existing, stored = fresh, string(fresh.Data[keys.ClientSecret])
-	}
-	if !decision.regenerate && stored != "" && !clientSecretPresent(stored, observed) {
 		decision.regenerate, decision.trigger, decision.scheduled = true, "drift", false
 		scheduledRotation = false
 		logf.FromContext(ctx).Info("Stored client secret no longer exists in Pocket-ID; minting a replacement",
@@ -1529,9 +1506,9 @@ func (r *Reconciler) secretRegenDecision(ctx context.Context, oidcClient *pocket
 		d.regenerate, d.trigger = true, "initial"
 		return d, nil
 	}
-	if requested, err := r.regenerateRequested(ctx, oidcClient); err != nil || requested {
-		d.regenerate, d.trigger = requested, "manual"
-		return d, err
+	if helpers.HasAnnotation(oidcClient, regenerateClientSecretAnnotation, "true") {
+		d.regenerate, d.trigger = true, "manual"
+		return d, nil
 	}
 	eval, err := r.rotationDue(ctx, oidcClient, instance, d.existing)
 	d.eval, d.evaluated = eval, true
@@ -1548,25 +1525,6 @@ func (r *Reconciler) secretRegenDecision(ctx context.Context, oidcClient *pocket
 		metrics.OIDCClientRotationDeferred.WithLabelValues(oidcClient.Namespace, oidcClient.Name, eval.deferReason).Inc()
 	}
 	return d, nil
-}
-
-// regenerateRequested confirms the regenerate annotation against the API server. The cache can still
-// show it after the previous reconcile minted and removed it, and the Secret's resourceVersion lock
-// cannot catch the second mint: the Secret cache is current by then.
-func (r *Reconciler) regenerateRequested(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (bool, error) {
-	if !helpers.HasAnnotation(oidcClient, regenerateClientSecretAnnotation, "true") {
-		return false, nil
-	}
-	live := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
-	if err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(oidcClient), live); err != nil {
-		return false, fmt.Errorf("re-read regenerate annotation: %w", err)
-	}
-	if helpers.HasAnnotation(live, regenerateClientSecretAnnotation, "true") {
-		return true, nil
-	}
-	// Already serviced, so the stale copy must not drive a removal patch either.
-	delete(oidcClient.Annotations, regenerateClientSecretAnnotation)
-	return false, nil
 }
 
 // rotationTrigger reports whether a rotation is owed — its time-based trigger has fired since the
@@ -1602,8 +1560,6 @@ func rotationTrigger(rot *pocketidinternalv1alpha1.ClientSecretRotation, lastRot
 // window-driven), the optional maintenance window, and instance-wide min-spacing. It returns a
 // rotationEval describing the decision (and, when an owed rotation was blocked, which gate
 // deferred it) so callers can drive logging, metrics, and the schedule gauges.
-// The min-spacing check fetches a fresh instance status directly from the API server
-// (bypassing the cache) so a rotation written by a previous reconcile is visible immediately.
 func (r *Reconciler) rotationDue(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, existingSecret *corev1.Secret) (rotationEval, error) {
 	log := logf.FromContext(ctx)
 	eval := rotationEval{}
@@ -1660,20 +1616,15 @@ func (r *Reconciler) rotationDue(ctx context.Context, oidcClient *pocketidintern
 		return eval, nil
 	}
 
-	// Gate 3: instance-wide min-spacing. Bypass the cache for a fresh status read
-	// so a rotation written by a previous reconcile is visible immediately.
-	fresh := &pocketidinternalv1alpha1.PocketIDInstance{}
-	if err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(instance), fresh); err != nil {
-		return eval, fmt.Errorf("failed to get fresh instance status for min-spacing check: %w", err)
-	}
+	// Gate 3: instance-wide min-spacing.
 	var minSpacing time.Duration
-	if fresh.Spec.OIDCClientRotation != nil {
-		minSpacing = fresh.Spec.OIDCClientRotation.MinSpacing.Duration
+	if instance.Spec.OIDCClientRotation != nil {
+		minSpacing = instance.Spec.OIDCClientRotation.MinSpacing.Duration
 	}
-	if !minSpacingOK(now, fresh.Status.LastRotatedClientSecret, minSpacing) {
+	if !minSpacingOK(now, instance.Status.LastRotatedClientSecret, minSpacing) {
 		eval.deferReason = "min_spacing"
 		log.Info("Secret rotation deferred: instance min-spacing not satisfied",
-			"minSpacing", minSpacing, "lastGlobalRotation", fresh.Status.LastRotatedClientSecret)
+			"minSpacing", minSpacing, "lastGlobalRotation", instance.Status.LastRotatedClientSecret)
 		return eval, nil
 	}
 

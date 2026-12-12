@@ -32,17 +32,11 @@ import (
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
 	"go.uber.org/zap/zapcore"
-	appsv1 "k8s.io/api/apps/v1"
-	corev1 "k8s.io/api/core/v1"
-	policyv1 "k8s.io/api/policy/v1"
-	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/cache"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/config"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
@@ -107,17 +101,6 @@ func main() {
 		SecureServing: false,
 	}
 
-	managedBySelector := labels.SelectorFromSet(labels.Set{
-		common.ManagedByLabelKey: common.ManagedByLabelValue,
-	})
-	byObject := map[client.Object]cache.ByObject{
-		&appsv1.Deployment{}:            {Label: managedBySelector},
-		&appsv1.StatefulSet{}:           {Label: managedBySelector},
-		&corev1.Service{}:               {Label: managedBySelector},
-		&corev1.PersistentVolumeClaim{}: {Label: managedBySelector},
-		&corev1.Secret{}:                {Label: managedBySelector},
-		&policyv1.PodDisruptionBudget{}: {Label: managedBySelector},
-	}
 	// Gateway API is optional. Caching or watching HTTPRoute without its CRD stops the manager
 	// starting, so HTTPRoutes are only managed when the CRD is installed at startup. The instance
 	// controller restarts the operator once it is installed and a route is enabled.
@@ -126,14 +109,8 @@ func main() {
 		setupLog.Error(err, "unable to discover Gateway API")
 		os.Exit(1)
 	}
-	if gatewayAPI {
-		byObject[&gatewayv1.HTTPRoute{}] = cache.ByObject{Label: managedBySelector}
-	} else {
+	if !gatewayAPI {
 		setupLog.Info("Gateway API HTTPRoute CRD not installed; HTTPRoutes are disabled until it is")
-	}
-	cacheOptions := cache.Options{
-		ByObject:         byObject,
-		DefaultTransform: cache.TransformStripManagedFields(),
 	}
 
 	// Every controller runs one worker, so a Pocket-ID that accepts a request and never answers
@@ -142,7 +119,8 @@ func main() {
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:                 scheme,
-		Cache:                  cacheOptions,
+		Cache:                  common.ManagerCacheOptions(gatewayAPI),
+		Client:                 common.ManagerClientOptions(),
 		Controller:             config.Controller{ReconciliationTimeout: reconcileTimeout},
 		Metrics:                metricsServerOptions,
 		HealthProbeBindAddress: probeAddr,

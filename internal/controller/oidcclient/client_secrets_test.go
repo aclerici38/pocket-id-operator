@@ -774,28 +774,6 @@ func TestReconcileSecret_MintsWhenStoredSecretNoLongerExists(t *testing.T) {
 	}
 }
 
-// A cache still holding the value a rotation just replaced and retired is not drift.
-func TestReconcileSecret_ConfirmsDriftPastAStaleCache(t *testing.T) {
-	ctx := context.Background()
-	oidcClient := retentionClient(nil)
-	instance := retentionInstance()
-	r := retentionReconciler(t, oidcClient, instance, credentialsSecret())
-	fresh := credentialsSecret()
-	fresh.Data["client_secret"] = []byte("rotated-secret")
-	r.APIReader = retentionFakeClient(t, fresh)
-
-	creates := 0
-	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
-
-	observed := []pid.ClientSecretDto{secretWithPrefix("rotated", pocketid.SecretPrefix("rotated-secret"), 0)}
-	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
-		t.Fatalf("ReconcileSecret: %v", err)
-	}
-	if creates != 0 {
-		t.Fatalf("expected no mint over the rotated credential, got %d creates", creates)
-	}
-}
-
 // The self-heal asks whether the stored value is still present, not which secret it is. Two
 // secrets sharing its prefix cannot be told apart, but one of them works — replacing it would mint
 // a secret every reconcile, forever, and walk the client into Pocket-ID's cap.

@@ -131,9 +131,8 @@ func getAPIKeyForInstance(ctx context.Context, cached, apiReader client.Reader, 
 	return string(token), nil
 }
 
-// GetStaticAPIKeySecret reads the instance's static API key Secret from the cache, and from
-// the API server only when the cache has no copy: just after the Secret was created, or once
-// its managed-by label is removed, which drops it from the cache.
+// GetStaticAPIKeySecret reads the instance's static API key Secret, falling back to the API
+// server when a missing managed-by label keeps it out of the cache.
 func GetStaticAPIKeySecret(ctx context.Context, cached, apiReader client.Reader, instance *pocketidinternalv1alpha1.PocketIDInstance) (*corev1.Secret, error) {
 	key := client.ObjectKey{Namespace: instance.Namespace, Name: StaticAPIKeySecretName(instance.Name)}
 	secret := &corev1.Secret{}

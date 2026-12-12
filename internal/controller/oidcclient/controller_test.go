@@ -1271,8 +1271,7 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		storedAgg   *time.Time // aggregate persisted on the API server (what APIReader sees)
-		cachedAgg   *time.Time // aggregate on the in-scope (possibly stale) instance
+		agg         *time.Time // aggregate already persisted
 		annotation  *time.Time // secret's lastRotatedAtAnnotation, nil = no annotation
 		rotatedNow  bool       // whether the rotation happened in this same reconcile
 		wantStored  *time.Time // expected persisted aggregate after the call
@@ -1280,8 +1279,7 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 	}{
 		{
 			name:        "self-heal from lost write",
-			storedAgg:   nil, // previous reconcile rotated but failed to persist this
-			cachedAgg:   nil,
+			agg:         nil, // previous reconcile rotated but failed to persist this
 			annotation:  tp(t1),
 			rotatedNow:  false, // not this reconcile → genuine lost-write
 			wantStored:  tp(t1),
@@ -1289,8 +1287,7 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 		},
 		{
 			name:        "expected advance after this reconcile's rotation",
-			storedAgg:   nil, // we are the first writer of the aggregate for this rotation
-			cachedAgg:   nil,
+			agg:         nil, // we are the first writer of the aggregate for this rotation
 			annotation:  tp(t1),
 			rotatedNow:  true,
 			wantStored:  tp(t1),
@@ -1298,15 +1295,13 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 		},
 		{
 			name:       "already in sync skips the write",
-			storedAgg:  tp(t1),
-			cachedAgg:  tp(t1),
+			agg:        tp(t1),
 			annotation: tp(t1),
 			wantStored: tp(t1),
 		},
 		{
-			name:       "stale cache but fresh already ahead does not regress",
-			storedAgg:  tp(t2), // another client already advanced it past us
-			cachedAgg:  nil,    // our cached view is behind, forcing the fresh read
+			name:       "aggregate already ahead does not regress",
+			agg:        tp(t2),
 			annotation: tp(t1),
 			wantStored: tp(t2),
 		},
@@ -1314,8 +1309,7 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 			// A manual-only rotation never writes lastScheduledRotationAtAnnotation, so the
 			// aggregate must not move even though the secret was rotated.
 			name:       "manual rotation (no scheduled annotation) does not advance",
-			storedAgg:  nil,
-			cachedAgg:  nil,
+			agg:        nil,
 			annotation: nil,
 			wantStored: nil,
 		},
@@ -1323,7 +1317,7 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			stored := instanceWith(tc.storedAgg)
+			stored := instanceWith(tc.agg)
 			fakeClient := fake.NewClientBuilder().
 				WithScheme(scheme).
 				WithObjects(stored).
@@ -1332,11 +1326,7 @@ func TestAdvanceInstanceRotationStatus(t *testing.T) {
 
 			reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
 
-			// The in-scope instance carries the (possibly stale) cached aggregate.
-			cached := instanceWith(tc.cachedAgg)
-			cached.ResourceVersion = stored.ResourceVersion
-
-			if err := reconciler.advanceInstanceRotationStatus(context.Background(), cached, secretWith(tc.annotation), tc.rotatedNow); err != nil {
+			if err := reconciler.advanceInstanceRotationStatus(context.Background(), stored.DeepCopy(), secretWith(tc.annotation), tc.rotatedNow); err != nil {
 				t.Fatalf("advanceInstanceRotationStatus returned error: %v", err)
 			}
 
@@ -1834,9 +1824,6 @@ func TestReconcileSecret_NotDuePreservesAnnotations(t *testing.T) {
 // blocks a scheduled rotation (the thundering-herd guarantee) and the gate precedence.
 func TestRotationDue(t *testing.T) {
 	ctx := context.Background()
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-	_ = corev1.AddToScheme(scheme)
 
 	now := time.Now()
 	ann := func(d time.Duration) map[string]string {
@@ -1885,7 +1872,6 @@ func TestRotationDue(t *testing.T) {
 		secretAnn  map[string]string
 		minSpacing time.Duration
 		lastGlobal *metav1.Time
-		omitInst   bool // omit the instance from the store → APIReader read fails
 		wantDue    bool
 		wantErr    bool
 		wantDefer  string
@@ -1898,7 +1884,6 @@ func TestRotationDue(t *testing.T) {
 		{name: "min-spacing blocks the herd", rotation: rot(24*time.Hour, nil), secretAnn: ann(-48 * time.Hour), minSpacing: time.Hour, lastGlobal: tp(-30 * time.Minute), wantDefer: "min_spacing"},
 		{name: "min-spacing met allows rotation", rotation: rot(24*time.Hour, nil), secretAnn: ann(-48 * time.Hour), minSpacing: time.Hour, lastGlobal: tp(-90 * time.Minute), wantDue: true},
 		{name: "invalid window config errors", rotation: rot(24*time.Hour, &pocketidinternalv1alpha1.RotationWindow{Opens: "* * * * *", ClosesAfter: metav1.Duration{Duration: 2 * time.Minute}}), secretAnn: ann(-48 * time.Hour), wantErr: true, wantDefer: "window_error"},
-		{name: "APIReader failure errors", rotation: rot(24*time.Hour, nil), secretAnn: ann(-48 * time.Hour), omitInst: true, wantErr: true},
 
 		// Window-driven rotation: interval unset, the window opening is the trigger.
 		{name: "window-driven due when open and never rotated", rotation: winRot(openNowWindow()), wantDue: true},
@@ -1931,14 +1916,7 @@ func TestRotationDue(t *testing.T) {
 			}
 			instance.Status.LastRotatedClientSecret = tc.lastGlobal
 
-			builder := fake.NewClientBuilder().WithScheme(scheme)
-			if !tc.omitInst {
-				builder = builder.WithObjects(instance)
-			}
-			fakeClient := builder.Build()
-
-			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
-			eval, err := r.rotationDue(ctx, oidcClient, instance, secret)
+			eval, err := (&Reconciler{}).rotationDue(ctx, oidcClient, instance, secret)
 			if tc.wantErr {
 				if err == nil {
 					t.Fatal("expected error, got nil")
@@ -2066,7 +2044,6 @@ func TestSecretRegenDecision(t *testing.T) {
 	tests := []struct {
 		name            string
 		regenAnnotation bool
-		staleAnnotation bool // only the cached copy still carries the annotation
 		rotation        *pocketidinternalv1alpha1.ClientSecretRotation
 		secret          *corev1.Secret // nil = none stored
 		wantRegen       bool
@@ -2076,7 +2053,6 @@ func TestSecretRegenDecision(t *testing.T) {
 		{name: "missing client_secret regenerates unscheduled", secret: &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: testNamespace}, Data: map[string][]byte{"client_id": []byte("c-id")}}, wantRegen: true, wantScheduled: false},
 		{name: "empty client_secret regenerates unscheduled", secret: &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: testNamespace}, Data: map[string][]byte{"client_secret": {}}}, wantRegen: true},
 		{name: "manual annotation regenerates unscheduled", regenAnnotation: true, secret: fullSecret(-1 * time.Hour), wantRegen: true, wantScheduled: false},
-		{name: "annotation already removed upstream does not regenerate", staleAnnotation: true, secret: fullSecret(-1 * time.Hour), wantRegen: false, wantScheduled: false},
 		{name: "scheduled rotation due", rotation: dueRotation, secret: fullSecret(-48 * time.Hour), wantRegen: true, wantScheduled: true},
 		{name: "not due does not regenerate", rotation: dueRotation, secret: fullSecret(-1 * time.Hour), wantRegen: false, wantScheduled: false},
 		{name: "window-driven rotation due is scheduled", rotation: windowDueRotation, secret: fullSecret(-48 * time.Hour), wantRegen: true, wantScheduled: true},
@@ -2089,12 +2065,8 @@ func TestSecretRegenDecision(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "c", Namespace: testNamespace},
 				Spec:       pocketidinternalv1alpha1.PocketIDOIDCClientSpec{ClientSecretRotation: tc.rotation},
 			}
-			stored := oidcClient.DeepCopy()
-			if tc.regenAnnotation || tc.staleAnnotation {
-				oidcClient.Annotations = map[string]string{"pocketid.internal/regenerate-client-secret": "true"}
-			}
 			if tc.regenAnnotation {
-				stored.Annotations = oidcClient.Annotations
+				oidcClient.Annotations = map[string]string{"pocketid.internal/regenerate-client-secret": "true"}
 			}
 			instance := &pocketidinternalv1alpha1.PocketIDInstance{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-instance", Namespace: testNamespace},
@@ -2104,10 +2076,7 @@ func TestSecretRegenDecision(t *testing.T) {
 			if existing == nil {
 				existing = &corev1.Secret{}
 			}
-			fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(instance, stored).Build()
-
-			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fakeClient, APIReader: fakeClient}}
-			decision, err := r.secretRegenDecision(ctx, oidcClient, instance, existing)
+			decision, err := (&Reconciler{}).secretRegenDecision(ctx, oidcClient, instance, existing)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
