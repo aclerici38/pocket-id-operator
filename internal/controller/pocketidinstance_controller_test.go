@@ -2072,6 +2072,8 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			Expect(*podSecCtx.RunAsNonRoot).To(BeTrue())
 			Expect(podSecCtx.RunAsUser).NotTo(BeNil())
 			Expect(*podSecCtx.RunAsUser).To(Equal(int64(65534)))
+			Expect(podSecCtx.RunAsGroup).NotTo(BeNil())
+			Expect(*podSecCtx.RunAsGroup).To(Equal(int64(65534)))
 			Expect(podSecCtx.FSGroup).NotTo(BeNil())
 			Expect(*podSecCtx.FSGroup).To(Equal(int64(65534)))
 			Expect(podSecCtx.SeccompProfile).NotTo(BeNil())
