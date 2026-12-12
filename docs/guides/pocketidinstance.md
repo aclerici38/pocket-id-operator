@@ -113,7 +113,7 @@ spec:
 `spec.replicas` above 1 runs Pocket-ID active-active and sets `HA_ENABLED=true`. So does `spec.updateStrategy: RollingUpdate` at 1 replica, which starts the new pod before stopping the old one. Every replica must share the database and files, so it needs a Postgres `databaseUrl` and `fileBackend: database`, [S3](#s3-file-backend), or `shared-filesystem`. `shared-filesystem` keeps the files on the data volume, which has to be `ReadWriteMany` so every replica mounts the same one; a StatefulSet only shares it when `persistence.existingClaim` is set, since its volumeClaimTemplate gives each pod its own PVC. See [example](../examples/pocketidinstance.md#high-availability).
 
 Behavior:
-- The replicas reach each other directly on UDP port 1414 of their pod IPs, so NetworkPolicies must allow that between them. No extra Service is needed.
+- The replicas reach each other directly on UDP port 1414 (container port `francis`) of their pod IPs, so NetworkPolicies must allow that between them. No extra Service is needed.
 - Deployments roll one pod at a time with `HA_ENABLED`, and use `Recreate` without it (the default at 1 replica).
 - Turning `HA_ENABLED` on or off stops every pod before starting the new ones, because Pocket-ID refuses to join replicas running with a different `HA_ENABLED`.
 - `spec.francis` connects the replicas to a [standalone Francis runtime](https://gofrancis.dev) instead of the one embedded in each pod.

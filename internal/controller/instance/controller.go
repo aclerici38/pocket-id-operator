@@ -89,6 +89,8 @@ const (
 	appName = "pocket-id"
 	// appPort is the port Pocket-ID serves on, plaintext or TLS.
 	appPort = 1411
+	// clusterPort is Pocket-ID's default CLUSTER_PORT, where its Francis host listens, with or without HA.
+	clusterPort = 1414
 	// defaultMetricsPort is Pocket-ID's Prometheus port when spec.metrics.port is unset.
 	defaultMetricsPort = 9464
 
@@ -470,9 +472,18 @@ func (r *Reconciler) buildPodTemplate(instance *pocketidinternalv1alpha1.PocketI
 		}
 	}
 
+	ports := []corev1.ContainerPort{
+		{Name: "http", ContainerPort: appPort, Protocol: corev1.ProtocolTCP},
+		{Name: "francis", ContainerPort: clusterPort, Protocol: corev1.ProtocolUDP},
+	}
+	if instance.Spec.Metrics != nil && instance.Spec.Metrics.Enabled {
+		ports = append(ports, corev1.ContainerPort{Name: "metrics", ContainerPort: cmp.Or(instance.Spec.Metrics.Port, defaultMetricsPort), Protocol: corev1.ProtocolTCP})
+	}
+
 	container := corev1.Container{
 		Name:            appName,
 		Image:           resolveImage(instance),
+		Ports:           ports,
 		SecurityContext: buildContainerSecurityContext(instance),
 		Resources:       buildResources(instance),
 		Env:             buildEnvVars(instance),
@@ -528,6 +539,10 @@ func (r *Reconciler) buildPodTemplate(instance *pocketidinternalv1alpha1.PocketI
 	// Pocket ID never talks to the Kubernetes API; podTemplate can opt back in for sidecars that do.
 	if pt.Spec.AutomountServiceAccountToken == nil {
 		pt.Spec.AutomountServiceAccountToken = new(false)
+	}
+	// Service links inject <SERVICE>_PORT variables, so a Service named "cluster" would overwrite CLUSTER_PORT.
+	if pt.Spec.EnableServiceLinks == nil {
+		pt.Spec.EnableServiceLinks = new(false)
 	}
 
 	return pt
@@ -600,11 +615,13 @@ func buildResources(instance *pocketidinternalv1alpha1.PocketIDInstance) corev1.
 func buildPodSecurityContext(instance *pocketidinternalv1alpha1.PocketIDInstance) *corev1.PodSecurityContext {
 	runAsNonRoot := true
 	runAsUser := int64(65534)
+	runAsGroup := int64(65534)
 	fsGroup := int64(65534)
 
 	defaults := &corev1.PodSecurityContext{
 		RunAsNonRoot: &runAsNonRoot,
 		RunAsUser:    &runAsUser,
+		RunAsGroup:   &runAsGroup,
 		FSGroup:      &fsGroup,
 		SeccompProfile: &corev1.SeccompProfile{
 			Type: corev1.SeccompProfileTypeRuntimeDefault,
@@ -621,6 +638,9 @@ func buildPodSecurityContext(instance *pocketidinternalv1alpha1.PocketIDInstance
 	}
 	if merged.RunAsUser == nil {
 		merged.RunAsUser = defaults.RunAsUser
+	}
+	if merged.RunAsGroup == nil {
+		merged.RunAsGroup = defaults.RunAsGroup
 	}
 	if merged.FSGroup == nil {
 		merged.FSGroup = defaults.FSGroup

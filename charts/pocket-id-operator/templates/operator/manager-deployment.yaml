@@ -33,100 +33,122 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
-      {{- with .Values.operator.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
+      {{- /* operator.podSpec replaces the chart's top-level pod spec fields, and its containers run after the operator */}}
+      {{- $podSpec := include "pocket-id-operator.podSpec" . | fromYaml }}
+      {{- $extra := .Values.operator.podSpec | default dict }}
+      {{- range $key, $value := omit $extra "containers" }}
+      {{- $_ := set $podSpec $key $value }}
       {{- end }}
-      containers:
-        - args:
-            {{- if and .Values.metrics .Values.metrics.enabled }}
-            - --metrics-bind-address=:{{ .Values.metrics.port }}
-            {{- else }}
-            # Bind to :0 to disable the controller-runtime managed metrics server
-            - --metrics-bind-address=0
-            {{- end }}
-            - --health-probe-bind-address=:8081
-            - --leader-elect
-            {{- range .Values.operator.args }}
-            - {{ . | quote }}
-            {{- end }}
-          env:
-            - name: AUTOGENERATE_LOGOS
-              value: {{ .Values.operator.autoGenerateLogos | quote }}
-            {{- if .Values.operator.defaultLogoUrl }}
-            - name: DEFAULT_LOGO_URL
-              value: {{ .Values.operator.defaultLogoUrl | quote }}
-            {{- end }}
-            {{- if .Values.operator.defaultDarkLogoUrl }}
-            - name: DEFAULT_DARK_LOGO_URL
-              value: {{ .Values.operator.defaultDarkLogoUrl | quote }}
-            {{- end }}
-            {{- if .Values.operator.resyncInterval }}
-            - name: RESYNC_INTERVAL
-              value: {{ .Values.operator.resyncInterval | quote }}
-            {{- end }}
-            {{- $instanceSpec := dig "instance" "spec" dict (index .Values "pocket-id-instance" | default dict) | default dict }}
-            {{- $tz := .Values.operator.timezone | default (get $instanceSpec "timezone") }}
-            {{- if $tz }}
-            - name: TZ
-              value: {{ $tz | quote }}
-            {{- end }}
-            {{- range .Values.operator.env }}
-            - {{- toYaml . | nindent 14 }}
-            {{- end }}
-          command:
-            - /manager
-          image: "{{ .Values.operator.image.repository }}:{{ .Values.operator.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.operator.image.pullPolicy }}
-          livenessProbe:
-            httpGet:
-              path: /healthz
-              port: 8081
-            initialDelaySeconds: 15
-            periodSeconds: 20
-          name: operator
-          readinessProbe:
-            httpGet:
-              path: /readyz
-              port: 8081
-            initialDelaySeconds: 0
-            periodSeconds: 5
-          resources:
-            {{- if .Values.operator.resources }}
-            {{- toYaml .Values.operator.resources | nindent 12 }}
-            {{- else }}
-            {}
-            {{- end }}
-          securityContext:
-            {{- if .Values.operator.securityContext }}
-            {{- toYaml .Values.operator.securityContext | nindent 12 }}
-            {{- else }}
-            {}
-            {{- end }}
-      {{- with .Values.operator.imagePullSecrets }}
-      imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
+      {{- $_ := set $podSpec "containers" (concat $podSpec.containers ($extra.containers | default list)) }}
+      {{- toYaml $podSpec | nindent 6 }}
+
+{{- define "pocket-id-operator.podSpec" }}
+{{- with .Values.operator.affinity }}
+affinity:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+containers:
+  - args:
+      {{- if and .Values.metrics .Values.metrics.enabled }}
+      - --metrics-bind-address=:{{ .Values.metrics.port }}
+      {{- else }}
+      # Bind to :0 to disable the controller-runtime managed metrics server
+      - --metrics-bind-address=0
       {{- end }}
-      {{- with .Values.operator.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
+      - --health-probe-bind-address=:8081
+      - --leader-elect
+      {{- range .Values.operator.args }}
+      - {{ . | quote }}
       {{- end }}
-      {{- with .Values.operator.priorityClassName }}
-      priorityClassName: {{ . | quote }}
+    env:
+      - name: AUTOGENERATE_LOGOS
+        value: {{ .Values.operator.autoGenerateLogos | quote }}
+      {{- if .Values.operator.defaultLogoUrl }}
+      - name: DEFAULT_LOGO_URL
+        value: {{ .Values.operator.defaultLogoUrl | quote }}
       {{- end }}
-      securityContext:
-        {{- if .Values.operator.podSecurityContext }}
-        {{- toYaml .Values.operator.podSecurityContext | nindent 8 }}
-        {{- else }}
-        {}
-        {{- end }}
-      serviceAccountName: pocket-id-operator
-      terminationGracePeriodSeconds: 10
-      {{- with .Values.operator.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
+      {{- if .Values.operator.defaultDarkLogoUrl }}
+      - name: DEFAULT_DARK_LOGO_URL
+        value: {{ .Values.operator.defaultDarkLogoUrl | quote }}
       {{- end }}
-      {{- with .Values.operator.topologySpreadConstraints }}
-      topologySpreadConstraints:
-        {{- toYaml . | nindent 8 }}
+      {{- if .Values.operator.resyncInterval }}
+      - name: RESYNC_INTERVAL
+        value: {{ .Values.operator.resyncInterval | quote }}
       {{- end }}
+      {{- $instanceSpec := dig "instance" "spec" dict (index .Values "pocket-id-instance" | default dict) | default dict }}
+      {{- $tz := .Values.operator.timezone | default (get $instanceSpec "timezone") }}
+      {{- if $tz }}
+      - name: TZ
+        value: {{ $tz | quote }}
+      {{- end }}
+      {{- range .Values.operator.env }}
+      - {{- toYaml . | nindent 8 }}
+      {{- end }}
+    command:
+      - /manager
+    image: "{{ .Values.operator.image.repository }}:{{ .Values.operator.image.tag | default .Chart.AppVersion }}"
+    imagePullPolicy: {{ .Values.operator.image.pullPolicy }}
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 15
+      periodSeconds: 20
+    name: operator
+    ports:
+      - name: health
+        containerPort: 8081
+        protocol: TCP
+      {{- if and .Values.metrics .Values.metrics.enabled }}
+      - name: metrics
+        containerPort: {{ .Values.metrics.port }}
+        protocol: TCP
+      {{- end }}
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: health
+      initialDelaySeconds: 0
+      periodSeconds: 5
+    resources:
+      {{- if .Values.operator.resources }}
+      {{- toYaml .Values.operator.resources | nindent 6 }}
+      {{- else }}
+      {}
+      {{- end }}
+    securityContext:
+      {{- if .Values.operator.securityContext }}
+      {{- toYaml .Values.operator.securityContext | nindent 6 }}
+      {{- else }}
+      {}
+      {{- end }}
+# Service links only add variables the operator never reads.
+enableServiceLinks: false
+{{- with .Values.operator.imagePullSecrets }}
+imagePullSecrets:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.operator.nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.operator.priorityClassName }}
+priorityClassName: {{ . | quote }}
+{{- end }}
+securityContext:
+  {{- if .Values.operator.podSecurityContext }}
+  {{- toYaml .Values.operator.podSecurityContext | nindent 2 }}
+  {{- else }}
+  {}
+  {{- end }}
+serviceAccountName: pocket-id-operator
+terminationGracePeriodSeconds: 10
+{{- with .Values.operator.tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.operator.topologySpreadConstraints }}
+topologySpreadConstraints:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}

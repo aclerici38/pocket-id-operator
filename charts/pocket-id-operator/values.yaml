@@ -85,6 +85,9 @@ operator:
   priorityClassName: ""
   # imagePullSecrets are the operator pod image pull secrets, e.g. [{name: regcred}].
   imagePullSecrets: []
+  # podSpec sets any other pod spec field, like a PocketIDInstance's spec.podTemplate.spec.
+  # A field here replaces the chart's own value, and its containers run after the operator container.
+  podSpec: {}
 
 # metrics configures operator metrics. See https://pocket-id-operator.pages.dev/guides/metrics/
 metrics:

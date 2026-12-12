@@ -9510,6 +9510,11 @@
                   "description": "Operator pod priority class name",
                   "default": ""
                 },
+                "podSpec": {
+                  "type": "object",
+                  "description": "Other operator pod spec fields. A field here replaces the chart's value; containers are appended after the operator container.",
+                  "default": {}
+                },
                 "imagePullSecrets": {
                   "type": "array",
                   "description": "Operator pod image pull secrets",

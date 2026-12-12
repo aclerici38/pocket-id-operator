@@ -6959,15 +6959,18 @@ spec:
         livenessProbe:
           httpGet:
             path: /healthz
-            port: 8081
+            port: health
           initialDelaySeconds: 15
           periodSeconds: 20
         name: operator
-        ports: []
+        ports:
+        - containerPort: 8081
+          name: health
+          protocol: TCP
         readinessProbe:
           httpGet:
             path: /readyz
-            port: 8081
+            port: health
           initialDelaySeconds: 0
           periodSeconds: 5
         resources:
@@ -6983,6 +6986,7 @@ spec:
             - ALL
           readOnlyRootFilesystem: true
         volumeMounts: []
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         seccompProfile:

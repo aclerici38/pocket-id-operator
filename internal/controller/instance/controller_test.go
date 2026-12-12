@@ -3,6 +3,7 @@ package instance
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -32,6 +33,23 @@ func TestBuildPodTemplate_NoPodTemplate(t *testing.T) {
 	}
 	if pt.Spec.AutomountServiceAccountToken == nil || *pt.Spec.AutomountServiceAccountToken {
 		t.Errorf("automountServiceAccountToken should default to false, got %v", pt.Spec.AutomountServiceAccountToken)
+	}
+	if pt.Spec.EnableServiceLinks == nil || *pt.Spec.EnableServiceLinks {
+		t.Errorf("enableServiceLinks should default to false, got %v", pt.Spec.EnableServiceLinks)
+	}
+	wantPorts := []corev1.ContainerPort{
+		{Name: "http", ContainerPort: 1411, Protocol: corev1.ProtocolTCP},
+		{Name: "francis", ContainerPort: 1414, Protocol: corev1.ProtocolUDP},
+	}
+	if got := pt.Spec.Containers[0].Ports; !slices.Equal(got, wantPorts) {
+		t.Errorf("ports: got %+v, want %+v", got, wantPorts)
+	}
+
+	inst.Spec.Metrics = &pocketidinternalv1alpha1.MetricsConfig{Enabled: true, Port: 9000}
+	pt = (&Reconciler{}).buildPodTemplate(inst, "")
+	wantPorts = append(wantPorts, corev1.ContainerPort{Name: "metrics", ContainerPort: 9000, Protocol: corev1.ProtocolTCP})
+	if got := pt.Spec.Containers[0].Ports; !slices.Equal(got, wantPorts) {
+		t.Errorf("ports with metrics: got %+v, want %+v", got, wantPorts)
 	}
 }
 
@@ -92,6 +110,7 @@ func TestBuildPodTemplate_PodSpecFieldsPassThrough(t *testing.T) {
 			PriorityClassName:            "high-priority",
 			HostUsers:                    new(false),
 			AutomountServiceAccountToken: new(true),
+			EnableServiceLinks:           new(true),
 		},
 	}
 
@@ -111,6 +130,9 @@ func TestBuildPodTemplate_PodSpecFieldsPassThrough(t *testing.T) {
 	}
 	if pt.Spec.AutomountServiceAccountToken == nil || !*pt.Spec.AutomountServiceAccountToken {
 		t.Errorf("automountServiceAccountToken not passed through: %v", pt.Spec.AutomountServiceAccountToken)
+	}
+	if pt.Spec.EnableServiceLinks == nil || !*pt.Spec.EnableServiceLinks {
+		t.Errorf("enableServiceLinks not passed through: %v", pt.Spec.EnableServiceLinks)
 	}
 }
 
