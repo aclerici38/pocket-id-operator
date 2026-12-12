@@ -30,6 +30,9 @@ func TestBuildPodTemplate_NoPodTemplate(t *testing.T) {
 	if pt.Spec.Containers[0].Image != testImage {
 		t.Errorf("image: got %q, want %q", pt.Spec.Containers[0].Image, testImage)
 	}
+	if pt.Spec.AutomountServiceAccountToken == nil || *pt.Spec.AutomountServiceAccountToken {
+		t.Errorf("automountServiceAccountToken should default to false, got %v", pt.Spec.AutomountServiceAccountToken)
+	}
 }
 
 func TestBuildPodTemplate_PocketIDContainerAlwaysFirst(t *testing.T) {
@@ -85,9 +88,10 @@ func TestBuildPodTemplate_PodSpecFieldsPassThrough(t *testing.T) {
 			Tolerations: []corev1.Toleration{
 				{Key: "node-role", Operator: corev1.TolerationOpEqual, Value: "storage", Effect: corev1.TaintEffectNoSchedule},
 			},
-			NodeSelector:      map[string]string{"kubernetes.io/arch": "amd64"},
-			PriorityClassName: "high-priority",
-			HostUsers:         new(false),
+			NodeSelector:                 map[string]string{"kubernetes.io/arch": "amd64"},
+			PriorityClassName:            "high-priority",
+			HostUsers:                    new(false),
+			AutomountServiceAccountToken: new(true),
 		},
 	}
 
@@ -104,6 +108,9 @@ func TestBuildPodTemplate_PodSpecFieldsPassThrough(t *testing.T) {
 	}
 	if pt.Spec.HostUsers == nil || *pt.Spec.HostUsers {
 		t.Errorf("hostUsers not passed through: %v", pt.Spec.HostUsers)
+	}
+	if pt.Spec.AutomountServiceAccountToken == nil || !*pt.Spec.AutomountServiceAccountToken {
+		t.Errorf("automountServiceAccountToken not passed through: %v", pt.Spec.AutomountServiceAccountToken)
 	}
 }
 
