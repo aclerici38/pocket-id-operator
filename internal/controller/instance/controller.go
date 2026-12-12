@@ -525,6 +525,10 @@ func (r *Reconciler) buildPodTemplate(instance *pocketidinternalv1alpha1.PocketI
 
 	// Pod-level settings
 	pt.Spec.SecurityContext = buildPodSecurityContext(instance)
+	// Pocket ID never talks to the Kubernetes API; podTemplate can opt back in for sidecars that do.
+	if pt.Spec.AutomountServiceAccountToken == nil {
+		pt.Spec.AutomountServiceAccountToken = new(false)
+	}
 
 	return pt
 }
