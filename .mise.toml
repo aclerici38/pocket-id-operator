@@ -138,6 +138,13 @@ run = [
     done
   done
   ''',
+  # operator.podSpec containers run after the operator container. A sidecar can't go in the
+  # test values, since the chart test installs them on kind and waits for every container.
+  '''
+  helm template charts/pocket-id-operator -s templates/operator/manager-deployment.yaml \
+    --set-json 'operator.podSpec={"containers":[{"name":"sidecar","image":"busybox"}]}' |
+    yq -e '.spec.template.spec.containers | map(.name) | join(",") == "operator,sidecar"' >/dev/null
+  ''',
   # A leftover root instance must fail the render
   "helm template charts/pocket-id-operator --set instance.enabled=true 2>&1 | grep -q 'were removed from this chart'",
   "helm lint --strict charts/pocket-id-instance --values .github/helm-test-values-instance.yaml",

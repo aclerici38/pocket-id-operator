@@ -59,7 +59,10 @@ spec:
             - --leader-elect
           image: ghcr.io/aclerici38/pocket-id-operator:v1.0.0@sha256:774129600fdb94fcb865a778722d352e0331775218526254cd20f63d477205f5
           name: operator
-          ports: []
+          ports:
+            - name: health
+              containerPort: 8081
+              protocol: TCP
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
@@ -69,13 +72,13 @@ spec:
           livenessProbe:
             httpGet:
               path: /healthz
-              port: 8081
+              port: health
             initialDelaySeconds: 15
             periodSeconds: 20
           readinessProbe:
             httpGet:
               path: /readyz
-              port: 8081
+              port: health
             initialDelaySeconds: 0
             periodSeconds: 5
           resources:
@@ -86,5 +89,7 @@ spec:
               memory: 64Mi
           volumeMounts: []
       volumes: []
+      # Service links only add variables the operator never reads.
+      enableServiceLinks: false
       serviceAccountName: pocket-id-operator
       terminationGracePeriodSeconds: 10

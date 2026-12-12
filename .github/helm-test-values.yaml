@@ -2,6 +2,23 @@
 # yaml-language-server: $schema=../charts/pocket-id-operator/values.schema.json
 operator:
   timezone: "America/New_York"
+  # A valueFrom entry checks env items keep their nesting.
+  env:
+    - name: GOMEMLIMIT
+      valueFrom:
+        resourceFieldRef:
+          containerName: operator
+          resource: limits.memory
+  # Replaces a field the chart sets and adds one it doesn't.
+  podSpec:
+    terminationGracePeriodSeconds: 30
+    volumes:
+      - name: scratch
+        emptyDir: {}
+
+# Adds the metrics port and Service; the ServiceMonitor and PrometheusRule need CRDs kind doesn't have.
+metrics:
+  enabled: true
 
 instance:
   enabled: false

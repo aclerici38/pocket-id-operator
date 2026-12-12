@@ -12,7 +12,7 @@ spec:
     - name: http
       port: {{ .Values.metrics.port }}
       protocol: TCP
-      targetPort: {{ .Values.metrics.port }}
+      targetPort: metrics
   selector:
     app.kubernetes.io/name: pocket-id-operator
     control-plane: controller-manager
