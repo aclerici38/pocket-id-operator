@@ -16,7 +16,7 @@ go = "1.27.5"
 # Kubernetes manifest tooling
 kustomize = "5.8.3"
 "go:sigs.k8s.io/controller-tools/cmd/controller-gen" = "v0.23.0"
-yq = "4.54.3"
+yq = "4.55.1"
 
 # Release version rewriting
 sd = "1.1.0"
