@@ -96,6 +96,18 @@ spec:
 		step(`{"annotations":{"e2e/rollout":"1"}}`, 2, false)
 	})
 
+	It("should stop all HA pods for maintenance and resume against the same database", func() {
+		version := waitForStatusFieldNotEmpty("pocketidinstance", name, instanceNS, ".status.version")
+		Expect(patchObject("pocketidinstance", name, instanceNS, `{"spec":{"replicas":0}}`)).To(Succeed())
+		waitForConditionReason("pocketidinstance", name, instanceNS, "Ready", "ScaledToZero")
+		waitForHAPods(name, 0, false, nil)
+		Expect(getField(kind, name, instanceNS, ".spec.replicas")).To(Equal("0"))
+		waitForStatusField("pocketidinstance", name, instanceNS, ".status.version", "")
+
+		step(`{"replicas":2}`, 2, false)
+		waitForStatusField("pocketidinstance", name, instanceNS, ".status.version", version)
+	})
+
 	It("should keep a pod when scaling to 1 replica that keeps rolling", func() {
 		step(`{"replicas":1,"updateStrategy":"RollingUpdate"}`, 1, true)
 	})

@@ -3712,10 +3712,10 @@ spec:
               replicas:
                 default: 1
                 description: |-
-                  Number of Pocket-ID pods. Above 1, the operator sets HA_ENABLED=true, which needs a PostgreSQL databaseUrl and the database, s3 or shared-filesystem fileBackend.
+                  Number of Pocket-ID pods. Set to 0 to stop a managed instance. Above 1, the operator sets HA_ENABLED=true, which needs a PostgreSQL databaseUrl and the database, s3 or shared-filesystem fileBackend.
                   Turning HA_ENABLED on or off stops every pod first, since pods with and without it can't run side by side.
                 format: int32
-                minimum: 1
+                minimum: 0
                 type: integer
               resources:
                 description: Resource requests and limits for the container.

@@ -10,10 +10,12 @@ import (
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
@@ -69,6 +71,16 @@ func newManagedReconciler(t *testing.T, inst *pocketidinternalv1alpha1.PocketIDI
 		WithScheme(s).
 		WithObjects(inst).
 		WithStatusSubresource(inst, &appsv1.Deployment{}).
+		WithInterceptorFuncs(interceptor.Funcs{
+			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+				// The fake client rejects != field selectors. These tests have no terminal pods.
+				options := (&client.ListOptions{}).ApplyOptions(opts)
+				if _, ok := list.(*corev1.PodList); ok {
+					options.FieldSelector = nil
+				}
+				return c.List(ctx, list, options)
+			},
+		}).
 		Build()
 	srv := versionServer(t, reportedVersion)
 	return &Reconciler{

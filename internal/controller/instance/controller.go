@@ -236,7 +236,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if draining {
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
-	// The workload's status update that ends the rollout triggers the next reconcile.
+	// A workload status update or a change to spec.replicas triggers the next reconcile.
 	if !rolledOut {
 		return ctrl.Result{}, nil
 	}
@@ -328,31 +328,39 @@ func (r *Reconciler) reconcileWorkload(ctx context.Context, instance *pocketidin
 		return false, fmt.Errorf("convert pod template: %w", err)
 	}
 
-	replicas, err := r.workloadReplicas(ctx, instance, pt)
-	if err != nil {
-		return false, fmt.Errorf("count workload pods: %w", err)
+	replicas := ptr.Deref(instance.Spec.Replicas, 1)
+	var draining bool
+	if replicas > 0 {
+		draining, err = r.shouldDrain(ctx, instance, pt)
+		if err != nil {
+			return false, fmt.Errorf("check workload pods: %w", err)
+		}
+		if draining {
+			replicas = 0
+		}
 	}
 	if instance.Spec.DeploymentType == "StatefulSet" {
-		return replicas == 0, r.reconcileStatefulSet(ctx, instance, podTemplate, replicas)
+		return draining, r.reconcileStatefulSet(ctx, instance, podTemplate, replicas)
 	}
-	return replicas == 0, r.reconcileDeployment(ctx, instance, podTemplate, replicas)
+	return draining, r.reconcileDeployment(ctx, instance, podTemplate, replicas)
 }
 
-// workloadReplicas returns spec.replicas, or 0 to stop every pod while HA_ENABLED changes:
+// shouldDrain reports whether old pods must stop before starting the requested pods.
 // Francis turns a host away while a healthy one runs with a different HA_ENABLED.
-func (r *Reconciler) workloadReplicas(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, pt corev1.PodTemplateSpec) (int32, error) {
-	want := ptr.Deref(instance.Spec.Replicas, 1)
+func (r *Reconciler) shouldDrain(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, pt corev1.PodTemplateSpec) (bool, error) {
 	deployment, sts := &appsv1.Deployment{}, &appsv1.StatefulSet{}
 	obj, current, template := client.Object(deployment), &deployment.Spec.Replicas, &deployment.Spec.Template
 	if instance.Spec.DeploymentType == "StatefulSet" {
 		obj, current, template = sts, &sts.Spec.Replicas, &sts.Spec.Template
 	}
-	if err := r.Get(ctx, client.ObjectKeyFromObject(instance), obj); err != nil {
-		return want, client.IgnoreNotFound(err)
+	err := r.Get(ctx, client.ObjectKeyFromObject(instance), obj)
+	if client.IgnoreNotFound(err) != nil {
+		return false, err
 	}
-	// Spec replicas of 0 means a switch is still waiting for the old pods to stop.
-	if ptr.Deref(*current, 1) != 0 && templateHAEnabled(*template) == templateHAEnabled(pt) {
-		return want, nil
+	// A workload can be deleted before its pods exit. At zero its template may
+	// already have changed. In either case check the pods before starting any.
+	if err == nil && ptr.Deref(*current, 1) != 0 && templateHAEnabled(*template) == templateHAEnabled(pt) {
+		return false, nil
 	}
 	// Finished pods run nothing, and a ReplicaSet leaves evicted ones behind until pod GC.
 	running := client.MatchingFieldsSelector{Selector: fields.AndSelectors(
@@ -360,10 +368,8 @@ func (r *Reconciler) workloadReplicas(ctx context.Context, instance *pocketidint
 		fields.OneTermNotEqualSelector("status.phase", string(corev1.PodSucceeded)),
 	)}
 	pods := &corev1.PodList{}
-	if err := r.APIReader.List(ctx, pods, client.InNamespace(instance.Namespace), client.MatchingLabels(selectorLabels(instance)), running, client.Limit(1)); err != nil || len(pods.Items) > 0 {
-		return 0, err
-	}
-	return want, nil
+	err = r.APIReader.List(ctx, pods, client.InNamespace(instance.Namespace), client.MatchingLabels(selectorLabels(instance)), running, client.Limit(1))
+	return len(pods.Items) > 0, err
 }
 
 // templateHAEnabled reads the HA_ENABLED the pocket-id container starts with, where the last entry wins as in Kubernetes.
@@ -1157,18 +1163,21 @@ func (r *Reconciler) haltIfUnsupportedVersion(log logr.Logger, instance *pocketi
 }
 
 // updateStatus sets Ready from the workload, or to False with failReason when reconcileErr is set
-// or Draining while every pod stops. It reports whether every pod runs the current template.
+// or when the workload is draining or scaled to zero. It reports whether to proceed to the API.
 func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, draining bool, failReason string, reconcileErr error) (rolledOut bool, err error) {
 	base := instance.DeepCopy()
 	ready := metav1.ConditionFalse
 	reason := "Progressing"
 	message := "Workload is starting up"
-	rolledOut = true
+	scaledToZero := ptr.Deref(instance.Spec.Replicas, 1) == 0
+	rolledOut = !scaledToZero
 
 	if reconcileErr != nil {
 		reason, message = failReason, reconcileErr.Error()
+	} else if scaledToZero {
+		reason, message = "ScaledToZero", "Pocket-ID is configured to run zero replicas"
 	} else if draining {
-		reason, message = "Draining", "Stopping every pod to change HA_ENABLED"
+		reason, message = "Draining", "Waiting for old pods to stop before changing HA_ENABLED"
 	} else if instance.Spec.DeploymentType == "StatefulSet" {
 		sts := &appsv1.StatefulSet{}
 		if err := r.Get(ctx, client.ObjectKeyFromObject(instance), sts); err == nil {
@@ -1191,7 +1200,7 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 		}
 	}
 
-	// Until every pod runs the current template, an old one may answer the version check.
+	// A stopped instance has no current version. During rollout an old pod may answer the check.
 	if !rolledOut {
 		instance.Status.Version = ""
 	}
@@ -1214,6 +1223,10 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 	}
 
 	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, ready == metav1.ConditionTrue)
+	if scaledToZero {
+		// A stopped instance skips the API check that normally refreshes the version label.
+		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, "", instance.Spec.DeploymentType, instance.Spec.AppURL)
+	}
 	return rolledOut, nil
 }
 
