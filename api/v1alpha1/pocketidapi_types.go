@@ -51,7 +51,6 @@ type APIPermission struct {
 
 // PocketIDAPISpec defines the desired state of PocketIDAPI
 // +kubebuilder:validation:XValidation:rule="self.resource == oldSelf.resource",message="resource is immutable"
-// +kubebuilder:validation:XValidation:rule="!has(self.permissions) || self.permissions.all(p, !(p.key.lowerAscii() in ['openid','profile','email','email_verified','groups','offline_access']))",message="permission key is reserved by Pocket ID"
 type PocketIDAPISpec struct {
 	// InstanceSelector selects the PocketIDInstance to reconcile against.
 	// If omitted, the controller expects exactly one instance in the cluster.

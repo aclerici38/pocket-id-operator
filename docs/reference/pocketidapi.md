@@ -11,7 +11,6 @@ PocketIDAPISpec defines the desired state of PocketIDAPI
 **Validation rules:**
 
 - resource is immutable
-- permission key is reserved by Pocket ID
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

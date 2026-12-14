@@ -68,7 +68,7 @@ var _ = Describe("PocketIDAPI Controller", func() {
 			}, timeout, interval).Should(ContainSubstring("resource is immutable"))
 		})
 
-		It("should reject a permission key that reuses a reserved OIDC scope", func() {
+		It("should defer reserved permission key validation to Pocket ID", func() {
 			resource := &pocketidinternalv1alpha1.PocketIDAPI{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-api-reserved-key", Namespace: namespace},
 				Spec: pocketidinternalv1alpha1.PocketIDAPISpec{
@@ -78,9 +78,8 @@ var _ = Describe("PocketIDAPI Controller", func() {
 					},
 				},
 			}
-			err := k8sClient.Create(ctx, resource)
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring("reserved by Pocket ID"))
+			Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, resource) })
 		})
 
 		It("should reject a permission key with invalid scope-token characters", func() {
