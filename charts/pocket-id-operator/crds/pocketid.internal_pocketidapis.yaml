@@ -171,9 +171,6 @@ spec:
             x-kubernetes-validations:
             - message: resource is immutable
               rule: self.resource == oldSelf.resource
-            - message: permission key is reserved by Pocket ID
-              rule: '!has(self.permissions) || self.permissions.all(p, !(p.key.lowerAscii()
-                in [''openid'',''profile'',''email'',''email_verified'',''groups'',''offline_access'']))'
           status:
             description: status defines the observed state of PocketIDAPI
             properties:

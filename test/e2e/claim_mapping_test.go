@@ -77,6 +77,14 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 		waitForConditionReason("pocketidcustomscope", reservedName, userNS, "Ready", "KeyConflict")
 	})
 
+	It("should report KeyConflict on an API whose permission key Pocket-ID reserves", func() {
+		const apiName = "claims-reserved-permission"
+		cleanupDeferred(func() { deleteObject("pocketidapi", apiName, userNS) })
+
+		createAPI(APIOptions{Name: apiName, Permissions: []APIPermissionOption{{Key: "client_groups", Name: "Conflicting"}}})
+		waitForConditionReason("pocketidapi", apiName, userNS, "Ready", "KeyConflict")
+	})
+
 	It("should block deleting the policy and scope while they are in use, then delete both", func() {
 		const uiPolicyName = "claims-orders-ui-policy"
 		uiPolicyID := createClaimMappingPolicyInPocketID(uiPolicyName, scopeKey)
