@@ -45,7 +45,7 @@ permissions:
 
 env:
   # renovate: datasource=docker depName=ghcr.io/pocket-id/pocket-id versioning=docker
-  POCKET_ID_IMAGE: ghcr.io/pocket-id/pocket-id:v3.0.0@sha256:1245337d448f53626d7dad60babd8971360ffc1feef7950a49664b6ba69d7002
+  POCKET_ID_IMAGE: ghcr.io/pocket-id/pocket-id:v3.1.0@sha256:89d9e93bd17d938421e803efa8b36053586718e261dcb4417be010abb823d958
   # install_args already installed this job's tool subset; don't let `mise run`
   # auto-install the rest of mise.toml on top of it.
   MISE_TASK_RUN_AUTO_INSTALL: "false"
