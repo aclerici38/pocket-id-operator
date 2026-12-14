@@ -108,14 +108,6 @@ spec:
 
 `extraVolumeMounts` lets you mount volumes that are defined in `spec.podTemplate` directly into the pocket-id container. This is useful for config maps, secrets, or other volumes that need to be visible to the pod. See [example](../examples/pocketidinstance.md#extra-volume-mounts).
 
-## Scaling to zero
-
-For maintenance, set `spec.replicas: 0` on the `PocketIDInstance`. The operator keeps managing the Deployment or StatefulSet and supporting resources, so it will undo a direct change to the workload's replica count.
-
-The instance reports `Ready=False` with reason `ScaledToZero` once the operator applies the request. **Wait for the pods to exit before starting database maintenance.** Data stored only in the pods, including SQLite files on an `emptyDir` volume, is lost when they exit.
-
-Restore the previous replica count to resume. Omitting `spec.replicas` defaults to one. The operator waits for old pods to exit before starting new ones. External instances ignore this field.
-
 ## High Availability
 
 `spec.replicas` above 1 runs Pocket-ID active-active and sets `HA_ENABLED=true`. So does `spec.updateStrategy: RollingUpdate` at 1 replica, which starts the new pod before stopping the old one. Every replica must share the database and files, so it needs a Postgres `databaseUrl` and `fileBackend: database`, [S3](#s3-file-backend), or `shared-filesystem`. `shared-filesystem` keeps the files on the data volume, which has to be `ReadWriteMany` so every replica mounts the same one; a StatefulSet only shares it when `persistence.existingClaim` is set, since its volumeClaimTemplate gives each pod its own PVC. See [example](../examples/pocketidinstance.md#high-availability).
