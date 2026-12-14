@@ -14,6 +14,8 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 - persistence.cache is immutable when deploymentType is StatefulSet
 - the persistence volumeClaimTemplate (enabled, existingClaim, storageClass, size, accessModes) is immutable when deploymentType is StatefulSet
 - external is immutable; create a new PocketIDInstance to switch modes
+- ui.assets filePath requires a managed instance
+- ui.assets URLs require uiConfigDisabled to be false or unset
 - fileBackend must be 's3' (or unset) when s3 config is present
 - encryptionKey value must be at least 16 characters
 - set exactly one of external (adopt an existing Pocket-ID) or encryptionKey (deploy a new one)
@@ -451,11 +453,128 @@ UIConfig configures Pocket-ID UI settings.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| [`assets`](#pocketidinstancespecuiassets) | object |  |  | Branding assets (Pocket ID 3.1+). External instances support only URLs.<br />Managed instances with uiConfigDisabled support only file paths. |
 | `appearance` | [JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#json-v1-apiextensions-k8s-io) |  |  | UI appearance settings, as a YAML object.<br />Sets APPEARANCE. See https://pocket-id.org/docs/configuration/environment-variables.<br />_Type: object_ |
 | `appName` | string |  |  | Application name.<br />Sets APP_NAME. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `sessionDuration` | integer |  |  | Session duration in minutes.<br />Sets SESSION_DURATION. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `homePageUrl` | string |  |  | Post-login redirect page.<br />Sets HOME_PAGE_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `iconLibraryUrl` | string |  |  | Icon collection the admin UI's logo picker offers, or disabled.<br />Not used for the logos the operator generates for OIDC clients (see PocketIDOIDCClient spec.logo).<br />Sets ICON_LIBRARY_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
+
+## `PocketIDInstance.spec.ui.assets`
+
+<sup>[↩ PocketIDInstance.spec.ui](#pocketidinstancespecui)</sup>
+
+UIAssets configures application branding.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| [`logoLight`](#pocketidinstancespecuiassetslogolight) | object |  |  |  |
+| [`logoDark`](#pocketidinstancespecuiassetslogodark) | object |  |  |  |
+| [`emailLogo`](#pocketidinstancespecuiassetsemaillogo) | object |  |  |  |
+| [`favicon`](#pocketidinstancespecuiassetsfavicon) | object |  |  |  |
+| [`backgroundImage`](#pocketidinstancespecuiassetsbackgroundimage) | object |  |  |  |
+| [`defaultProfilePicture`](#pocketidinstancespecuiassetsdefaultprofilepicture) | object |  |  |  |
+| [`font`](#pocketidinstancespecuiassetsfont) | object |  |  |  |
+
+## `PocketIDInstance.spec.ui.assets.logoLight`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIImage sets one application image.
+
+**Validation rules:**
+
+- set exactly one of url or filePath
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string |  |  | HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.<br />_Pattern: `^https?://[^/\s?#]+`_ |
+| `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
+
+## `PocketIDInstance.spec.ui.assets.logoDark`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIImage sets one application image.
+
+**Validation rules:**
+
+- set exactly one of url or filePath
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string |  |  | HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.<br />_Pattern: `^https?://[^/\s?#]+`_ |
+| `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
+
+## `PocketIDInstance.spec.ui.assets.emailLogo`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIImage sets one application image.
+
+**Validation rules:**
+
+- set exactly one of url or filePath
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string |  |  | HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.<br />_Pattern: `^https?://[^/\s?#]+`_ |
+| `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
+
+## `PocketIDInstance.spec.ui.assets.favicon`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIImage sets one application image.
+
+**Validation rules:**
+
+- set exactly one of url or filePath
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string |  |  | HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.<br />_Pattern: `^https?://[^/\s?#]+`_ |
+| `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
+
+## `PocketIDInstance.spec.ui.assets.backgroundImage`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIImage sets one application image.
+
+**Validation rules:**
+
+- set exactly one of url or filePath
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string |  |  | HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.<br />_Pattern: `^https?://[^/\s?#]+`_ |
+| `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
+
+## `PocketIDInstance.spec.ui.assets.defaultProfilePicture`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIImage sets one application image.
+
+**Validation rules:**
+
+- set exactly one of url or filePath
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string |  |  | HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.<br />_Pattern: `^https?://[^/\s?#]+`_ |
+| `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
+
+## `PocketIDInstance.spec.ui.assets.font`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIFont sets the title font, overriding appearance.font.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `filePath` | string | yes |  | Absolute path to the title font inside the Pocket ID container.<br />Sets the FONT_PATH environment variable.<br />_Pattern: `^/.`_ |
 
 ## `PocketIDInstance.spec.userManagement`
 
@@ -618,6 +737,7 @@ An unset field keeps Pocket-ID's default; use ["none"] to block every private de
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `applicationImage` | string array |  |  | Application image downloads from ui.assets URLs.<br />Sets OUTBOUND_ALLOWED_HOSTS_APPLICATION_IMAGE. |
 | `clientLogo` | string array |  |  | Client logo downloads. The icon library host is always allowed.<br />Sets OUTBOUND_ALLOWED_HOSTS_CLIENT_LOGO. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `clientMetadata` | string array |  |  | OAuth Client ID Metadata Document fetches.<br />Sets OUTBOUND_ALLOWED_HOSTS_CLIENT_METADATA. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `scim` | string array |  |  | SCIM provisioning requests. Pocket-ID defaults to private,loopback.<br />Sets OUTBOUND_ALLOWED_HOSTS_SCIM. See https://pocket-id.org/docs/configuration/environment-variables. |
@@ -641,6 +761,7 @@ PocketIDInstanceStatus defines the observed state of PocketIDInstance.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `appliedAssetUrls` | object (keys:string, values:string) |  |  | Image URLs the operator last successfully applied, keyed by asset name. |
 | `version` | string |  |  | Version is the current deployed version of the Pocket-ID instance, retrieved from the /api/version/current endpoint. |
 | `staticApiKeySecretName` | string |  |  | StaticAPIKeySecretName is the name of the Secret containing the STATIC_API_KEY. |
 | `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the Instance resource. |

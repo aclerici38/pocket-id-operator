@@ -238,6 +238,7 @@ func TestBuildEnvVars_CachePathAbsentWhenUnset(t *testing.T) {
 func TestBuildEnvVars_OutboundAllowedHosts(t *testing.T) {
 	inst := minimalInstance()
 	inst.Spec.OutboundAllowedHosts = &pocketidinternalv1alpha1.OutboundAllowedHostsConfig{
+		ApplicationImage:  []string{"assets.example.com", "10.0.0.0/8"},
 		ClientLogo:        []string{"logos.example.com", "*.cdn.example.com"},
 		ClientMetadata:    []string{"10.0.0.0/8"},
 		SCIM:              []string{"none"},
@@ -247,6 +248,7 @@ func TestBuildEnvVars_OutboundAllowedHosts(t *testing.T) {
 	}
 
 	env := buildEnvVars(inst)
+	requireEnv(t, env, "OUTBOUND_ALLOWED_HOSTS_APPLICATION_IMAGE", "assets.example.com,10.0.0.0/8")
 	requireEnv(t, env, "OUTBOUND_ALLOWED_HOSTS_CLIENT_LOGO", "logos.example.com,*.cdn.example.com")
 	requireEnv(t, env, "OUTBOUND_ALLOWED_HOSTS_CLIENT_METADATA", "10.0.0.0/8")
 	requireEnv(t, env, "OUTBOUND_ALLOWED_HOSTS_SCIM", "none")
@@ -617,6 +619,32 @@ func TestBuildEnvVars_UI(t *testing.T) {
 	requireEnv(t, env, "SESSION_DURATION", "1440")
 	requireEnv(t, env, "HOME_PAGE_URL", "/dashboard")
 	requireEnv(t, env, "ICON_LIBRARY_URL", "disabled")
+}
+
+func TestBuildEnvVars_UIAssets(t *testing.T) {
+	inst := minimalInstance()
+	type image = pocketidinternalv1alpha1.UIImage
+	a := &pocketidinternalv1alpha1.UIAssets{
+		LogoLight:             &image{FilePath: "/light.svg"},
+		LogoDark:              &image{FilePath: "/dark.svg"},
+		EmailLogo:             &image{FilePath: "/email.png"},
+		Favicon:               &image{FilePath: "/favicon.ico"},
+		BackgroundImage:       &image{FilePath: "/background.webp"},
+		DefaultProfilePicture: &image{FilePath: "/profile.jpg"},
+		Font:                  &pocketidinternalv1alpha1.UIFont{FilePath: "/title.woff2"},
+	}
+	inst.Spec.UI = &pocketidinternalv1alpha1.UIConfig{Assets: a}
+	env := buildEnvVars(inst)
+	requireEnv(t, env, "LOGO_LIGHT_PATH", "/light.svg")
+	requireEnv(t, env, "LOGO_DARK_PATH", "/dark.svg")
+	requireEnv(t, env, "EMAIL_LOGO_PATH", "/email.png")
+	requireEnv(t, env, "FAVICON_PATH", "/favicon.ico")
+	requireEnv(t, env, "BACKGROUND_IMAGE_PATH", "/background.webp")
+	requireEnv(t, env, "DEFAULT_PROFILE_PICTURE_PATH", "/profile.jpg")
+	requireEnv(t, env, "FONT_PATH", "/title.woff2")
+
+	a.LogoLight = &image{URL: "https://example.org/light.svg"}
+	requireEnvAbsent(t, buildEnvVars(inst), "LOGO_LIGHT_PATH")
 }
 
 func TestBuildEnvVars_UIEmpty(t *testing.T) {

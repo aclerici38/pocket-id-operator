@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"fmt"
+	"net/http"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -19,6 +20,24 @@ var _ = Describe("PocketIDInstance", Ordered, func() {
 			waitForReady("pocketidinstance", instanceName, instanceNS)
 		})
 
+	})
+
+	It("applies and removes a custom logo when its URL is added and removed", func() {
+		const logo = "/api/application-assets/logo?light=true&default=false"
+		const url = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/grafana.png"
+		const field = ".status.appliedAssetUrls.logoLight"
+
+		DeferCleanup(func() {
+			Expect(patchObject("pocketidinstance", instanceName, instanceNS,
+				`{"spec":{"ui":{"assets":{"logoLight":null}}}}`)).To(Succeed())
+			waitForStatusField("pocketidinstance", instanceName, instanceNS, field, "")
+			Expect(getStatusFromPocketID(logo)).To(Equal(http.StatusNotFound))
+		})
+
+		Expect(patchObject("pocketidinstance", instanceName, instanceNS,
+			fmt.Sprintf(`{"spec":{"ui":{"assets":{"logoLight":{"url":%q}}}}}`, url))).To(Succeed())
+		waitForStatusField("pocketidinstance", instanceName, instanceNS, field, url)
+		Expect(getStatusFromPocketID(logo)).To(Equal(http.StatusOK))
 	})
 
 	Context("Static API Key Secret Lifecycle", func() {

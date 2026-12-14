@@ -173,6 +173,7 @@ Pocket-ID v2.19.0+ blocks private and reserved IPs when it fetches URLs for clie
 ```yaml
 spec:
   outboundAllowedHosts:
+    applicationImage: ["assets.internal.example.com"] # Branding assets in Pocket ID 3.1+
     clientLogo: ["logos.internal.example.com"]
     scim: ["none"]
     ldapPicture: ["private"]
@@ -237,7 +238,7 @@ The API key in `spec.external.apiKeySecretRef`, or the client in `spec.external.
 
 - `PocketIDOIDCClient`: `clients:read` and `clients:write` manage the client. `groups:read` resolves `spec.allowedUserGroups`, `apis:read` and `apis:write` grant `spec.apiAccess`, and `claim-mapping-policies:read` resolves a `spec.claimMappingPolicyRef.policyName`.
 - `PocketIDUser`: `users:login-codes` creates the first login code and opens the user session that manages `spec.apiKeys`.
-- `PocketIDInstance`: `apis:read` and `apis:write` are only used by `spec.builtInAPI`.
+- `PocketIDInstance`: `apis:read` and `apis:write` are only used by `spec.builtInAPI`. Image URLs in `spec.ui.assets` require `config:write`.
 
 The credential also needs `admin-access:write` for any change that decides who holds admin access:
 
@@ -278,6 +279,7 @@ Creating an API key with `admin-access:write` requires re-authenticating with a 
   - `AUDIT_LOG_STREAM_URL`, `AUDIT_LOG_STREAM_KEY`, `AUDIT_LOG_STREAM_AUTH_HEADER`, `AUDIT_LOG_STREAM_FORMAT` (from `spec.auditLogStream`)
   - `TZ` (from `spec.timezone`)
   - `TRUSTED_PLATFORM` (from `spec.trustedPlatform`)
+  - `LOGO_LIGHT_PATH`, `LOGO_DARK_PATH`, `EMAIL_LOGO_PATH`, `FAVICON_PATH`, `BACKGROUND_IMAGE_PATH`, `DEFAULT_PROFILE_PICTURE_PATH`, `FONT_PATH` (from [`spec.ui.assets`](../examples/pocketidinstance.md#branding-assets) file paths)
   - `UI_CONFIG_DISABLED` (from `spec.uiConfigDisabled`)
   - `LOCAL_IPV6_RANGES` (from `spec.localIPv6Ranges`)
   - `TRUST_PROXY` (from `spec.trustedProxies`; when unset, defaults to the private/loopback ranges if `spec.route.enabled` is set, otherwise left unset)
