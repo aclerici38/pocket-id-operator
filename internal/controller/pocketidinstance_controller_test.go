@@ -128,6 +128,21 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			}
 		})
 
+		It("Should default to one replica, accept zero and reject negative counts", func() {
+			Expect(instance.Spec.Replicas).To(HaveValue(Equal(int32(1))))
+			patch := func(n int32) error {
+				return k8sClient.Patch(ctx, instance, client.RawPatch(types.MergePatchType,
+					[]byte(fmt.Sprintf(`{"spec":{"replicas":%d}}`, n))))
+			}
+			Expect(apierrors.IsInvalid(patch(-1))).To(BeTrue())
+			Expect(patch(0)).To(Succeed())
+			Eventually(func(g Gomega) {
+				deployment := &appsv1.Deployment{}
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(instance), deployment)).To(Succeed())
+				g.Expect(deployment.Spec.Replicas).To(HaveValue(BeZero()))
+			}, timeout, interval).Should(Succeed())
+		})
+
 		It("Should create a Deployment", func() {
 			deployment := &appsv1.Deployment{}
 			Eventually(func() error {
@@ -1900,7 +1915,7 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			}, timeout, interval).Should(Equal("ghcr.io/pocket-id/pocket-id:v3.1.0@sha256:89d9e93bd17d938421e803efa8b36053586718e261dcb4417be010abb823d958"))
 		})
 
-		It("Should stop every pod before HA_ENABLED changes", func() {
+		It("Should wait for old pods on resume and before HA_ENABLED changes", func() {
 			oldPod := func() *corev1.Pod {
 				return &corev1.Pod{
 					ObjectMeta: metav1.ObjectMeta{Name: instanceName + "-old", Namespace: namespace, Labels: map[string]string{
@@ -1925,6 +1940,15 @@ var _ = Describe("PocketIDInstance Controller", func() {
 				}
 				return fmt.Sprintf("%d %s", *deployment.Spec.Replicas, deployment.Spec.Strategy.Type)
 			}
+
+			By("resuming from zero while an old pod is still stopping")
+			Expect(k8sClient.Create(ctx, oldPod())).To(Succeed())
+			update(0, "")
+			Eventually(workload, timeout, interval).Should(Equal("0 Recreate"))
+			update(1, "")
+			Consistently(workload, "1s", interval).Should(Equal("0 Recreate"))
+			Expect(k8sClient.Delete(ctx, oldPod())).To(Succeed())
+			Eventually(workload, timeout, interval).Should(Equal("1 Recreate"))
 
 			By("scaling a single pod to 3 replicas")
 			Expect(k8sClient.Create(ctx, oldPod())).To(Succeed())

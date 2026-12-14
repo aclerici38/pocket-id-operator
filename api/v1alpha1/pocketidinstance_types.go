@@ -733,9 +733,9 @@ type PocketIDInstanceSpec struct {
 	// +optional
 	DeploymentType string `json:"deploymentType,omitempty"`
 
-	// Number of Pocket-ID pods. Above 1, the operator sets HA_ENABLED=true, which needs a PostgreSQL databaseUrl and the database, s3 or shared-filesystem fileBackend.
+	// Number of Pocket-ID pods. Set to 0 to stop a managed instance. Above 1, the operator sets HA_ENABLED=true, which needs a PostgreSQL databaseUrl and the database, s3 or shared-filesystem fileBackend.
 	// Turning HA_ENABLED on or off stops every pod first, since pods with and without it can't run side by side.
-	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:default=1
 	// +optional
 	Replicas *int32 `json:"replicas,omitempty"`
