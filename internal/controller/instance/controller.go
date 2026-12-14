@@ -353,11 +353,13 @@ func (r *Reconciler) shouldDrain(ctx context.Context, instance *pocketidinternal
 	if instance.Spec.DeploymentType == "StatefulSet" {
 		obj, current, template = sts, &sts.Spec.Replicas, &sts.Spec.Template
 	}
-	if err := r.Get(ctx, client.ObjectKeyFromObject(instance), obj); err != nil {
-		return false, client.IgnoreNotFound(err)
+	err := r.Get(ctx, client.ObjectKeyFromObject(instance), obj)
+	if client.IgnoreNotFound(err) != nil {
+		return false, err
 	}
-	// On resume from zero, the template may already have changed while old pods are terminating.
-	if ptr.Deref(*current, 1) != 0 && templateHAEnabled(*template) == templateHAEnabled(pt) {
+	// A workload can be deleted before its pods exit. At zero its template may
+	// already have changed. In either case check the pods before starting any.
+	if err == nil && ptr.Deref(*current, 1) != 0 && templateHAEnabled(*template) == templateHAEnabled(pt) {
 		return false, nil
 	}
 	// Finished pods run nothing, and a ReplicaSet leaves evicted ones behind until pod GC.
@@ -366,7 +368,7 @@ func (r *Reconciler) shouldDrain(ctx context.Context, instance *pocketidinternal
 		fields.OneTermNotEqualSelector("status.phase", string(corev1.PodSucceeded)),
 	)}
 	pods := &corev1.PodList{}
-	err := r.APIReader.List(ctx, pods, client.InNamespace(instance.Namespace), client.MatchingLabels(selectorLabels(instance)), running, client.Limit(1))
+	err = r.APIReader.List(ctx, pods, client.InNamespace(instance.Namespace), client.MatchingLabels(selectorLabels(instance)), running, client.Limit(1))
 	return len(pods.Items) > 0, err
 }
 

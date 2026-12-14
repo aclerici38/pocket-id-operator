@@ -29,6 +29,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -72,6 +73,98 @@ var _ = Describe("PocketIDInstance Controller", func() {
 				client.MatchingLabels{common.ManagedByLabelKey: common.ManagedByLabelValue})).To(Succeed())
 		}
 	})
+
+	DescribeTable("Scaling through zero during an HA switch", func(kind string) {
+		inst := &pocketidinternalv1alpha1.PocketIDInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "ha-switch-" + utilrand.String(5), Namespace: namespace},
+			Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{
+				DeploymentType: kind,
+				Replicas:       new(int32(0)),
+				EncryptionKey:  &pocketidinternalv1alpha1.SensitiveValue{Value: "test-encryption-key"},
+			},
+		}
+		Expect(k8sClient.Create(ctx, inst)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, inst)).To(Succeed()) })
+		key := client.ObjectKeyFromObject(inst)
+		deploy, sts := &appsv1.Deployment{}, &appsv1.StatefulSet{}
+		workload, specReplicas, template := client.Object(deploy), &deploy.Spec.Replicas, &deploy.Spec.Template
+		if kind == "StatefulSet" {
+			workload, specReplicas, template = sts, &sts.Spec.Replicas, &sts.Spec.Template
+		}
+		// A drain and an intentional stop both apply zero. Wait for this spec's
+		// condition so a stale zero from the previous step can't pass the check.
+		check := func(replicas int32, reason string, ha bool) {
+			GinkgoHelper()
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, inst)).To(Succeed())
+				ready := meta.FindStatusCondition(inst.Status.Conditions, "Ready")
+				g.Expect(ready).NotTo(BeNil())
+				g.Expect(ready.ObservedGeneration).To(Equal(inst.Generation))
+				g.Expect(ready.Reason).To(Equal(reason))
+				g.Expect(k8sClient.Get(ctx, key, workload)).To(Succeed())
+				g.Expect(*specReplicas).To(HaveValue(Equal(replicas)))
+				env := template.Spec.Containers[0].Env
+				if ha {
+					g.Expect(env).To(ContainElement(corev1.EnvVar{Name: "HA_ENABLED", Value: "true"}))
+				} else {
+					g.Expect(env).NotTo(ContainElement(HaveField("Name", "HA_ENABLED")))
+				}
+			}, timeout, interval).Should(Succeed())
+		}
+		update := func(spec string) {
+			GinkgoHelper()
+			Expect(k8sClient.Patch(ctx, inst, client.RawPatch(types.MergePatchType, []byte(`{"spec":`+spec+`}`)))).To(Succeed())
+		}
+
+		By("creating a stopped instance and starting directly in HA")
+		check(0, "ScaledToZero", false)
+		update(`{"replicas":2}`)
+		check(2, "Progressing", true)
+		// envtest has no workload controller. Keep both old pods around during the switch.
+		pods := make([]*corev1.Pod, 2)
+		for i := range pods {
+			pods[i] = &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{GenerateName: inst.Name + "-", Namespace: namespace, Labels: template.Labels},
+				Spec:       template.Spec,
+			}
+			Expect(k8sClient.Create(ctx, pods[i])).To(Succeed())
+			DeferCleanup(func() { Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, pods[i]))).To(Succeed()) })
+		}
+
+		By("scaling within HA without stopping existing pods")
+		update(`{"replicas":3}`)
+		check(3, "Progressing", true)
+		update(`{"replicas":1,"updateStrategy":"RollingUpdate"}`)
+		check(1, "Progressing", true)
+		By("interrupting the switch to non-HA with an intentional stop")
+		update(`{"updateStrategy":null}`)
+		check(0, "Draining", false)
+		update(`{"replicas":0}`)
+		check(0, "ScaledToZero", false)
+		By("changing strategy while stopped without starting a pod")
+		update(`{"updateStrategy":"RollingUpdate"}`)
+		check(0, "ScaledToZero", true)
+		update(`{"updateStrategy":null}`)
+		check(0, "ScaledToZero", false)
+		By("restoring the default while the last HA pod still exists, even though the template already has HA off")
+		Expect(k8sClient.Delete(ctx, pods[0])).To(Succeed())
+		update(`{"replicas":null}`)
+		check(0, "Draining", false)
+
+		By("recreating a deleted workload at zero until the last old pod exits")
+		oldUID := workload.GetUID()
+		Expect(k8sClient.Delete(ctx, workload)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, key, workload)).To(Succeed())
+			g.Expect(workload.GetUID()).NotTo(Equal(oldUID))
+			g.Expect(*specReplicas).To(HaveValue(BeZero()))
+		}, timeout, interval).Should(Succeed())
+		Expect(k8sClient.Delete(ctx, pods[1])).To(Succeed())
+		check(1, "Progressing", false)
+	},
+		Entry("Deployment", "Deployment"),
+		Entry("StatefulSet", "StatefulSet"),
+	)
 
 	Context("When creating a PocketIDInstance with Deployment type", func() {
 		const instanceName = "test-deployment-instance"
@@ -1915,7 +2008,7 @@ var _ = Describe("PocketIDInstance Controller", func() {
 			}, timeout, interval).Should(Equal("ghcr.io/pocket-id/pocket-id:v3.1.0@sha256:89d9e93bd17d938421e803efa8b36053586718e261dcb4417be010abb823d958"))
 		})
 
-		It("Should wait for old pods on resume and before HA_ENABLED changes", func() {
+		It("Should stop every pod before HA_ENABLED changes", func() {
 			oldPod := func() *corev1.Pod {
 				return &corev1.Pod{
 					ObjectMeta: metav1.ObjectMeta{Name: instanceName + "-old", Namespace: namespace, Labels: map[string]string{
@@ -1940,15 +2033,6 @@ var _ = Describe("PocketIDInstance Controller", func() {
 				}
 				return fmt.Sprintf("%d %s", *deployment.Spec.Replicas, deployment.Spec.Strategy.Type)
 			}
-
-			By("resuming from zero while an old pod is still stopping")
-			Expect(k8sClient.Create(ctx, oldPod())).To(Succeed())
-			update(0, "")
-			Eventually(workload, timeout, interval).Should(Equal("0 Recreate"))
-			update(1, "")
-			Consistently(workload, "1s", interval).Should(Equal("0 Recreate"))
-			Expect(k8sClient.Delete(ctx, oldPod())).To(Succeed())
-			Eventually(workload, timeout, interval).Should(Equal("1 Recreate"))
 
 			By("scaling a single pod to 3 replicas")
 			Expect(k8sClient.Create(ctx, oldPod())).To(Succeed())
