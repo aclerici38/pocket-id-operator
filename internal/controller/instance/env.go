@@ -334,6 +334,16 @@ func buildUIEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1.En
 	}
 	ui := instance.Spec.UI
 	var env []corev1.EnvVar
+	if a := ui.Assets; a != nil {
+		for _, image := range images(a) {
+			if image.UIImage != nil && image.FilePath != "" {
+				env = append(env, corev1.EnvVar{Name: image.env, Value: image.FilePath})
+			}
+		}
+		if a.Font != nil {
+			env = append(env, corev1.EnvVar{Name: "FONT_PATH", Value: a.Font.FilePath})
+		}
+	}
 	if ui.Appearance != nil {
 		env = append(env, corev1.EnvVar{Name: "APPEARANCE", Value: string(ui.Appearance.Raw)})
 	}
@@ -439,6 +449,7 @@ func buildOutboundAllowedHostsEnv(instance *pocketidinternalv1alpha1.PocketIDIns
 		name  string
 		hosts []string
 	}{
+		{"OUTBOUND_ALLOWED_HOSTS_APPLICATION_IMAGE", oa.ApplicationImage},
 		{"OUTBOUND_ALLOWED_HOSTS_CLIENT_LOGO", oa.ClientLogo},
 		{"OUTBOUND_ALLOWED_HOSTS_CLIENT_METADATA", oa.ClientMetadata},
 		{"OUTBOUND_ALLOWED_HOSTS_SCIM", oa.SCIM},

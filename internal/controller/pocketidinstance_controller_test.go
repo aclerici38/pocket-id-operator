@@ -1753,6 +1753,50 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		})
 	})
 
+	It("validates asset sources against the instance mode and UI configuration", func() {
+		assets := &pocketidinternalv1alpha1.UIAssets{}
+		instance := &pocketidinternalv1alpha1.PocketIDInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "external-assets", Namespace: namespace},
+			Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{
+				External: &pocketidinternalv1alpha1.ExternalInstanceConfig{
+					URL:             "https://auth.example.org",
+					APIKeySecretRef: &corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "api"}, Key: "key"},
+				},
+			},
+		}
+		validate := func() error { return k8sClient.Create(ctx, instance.DeepCopy(), client.DryRunAll) }
+		Expect(validate()).To(Succeed())
+		instance.Spec.UI = &pocketidinternalv1alpha1.UIConfig{Assets: assets}
+		assets.LogoLight = &pocketidinternalv1alpha1.UIImage{URL: "https://cdn.example.org/light.svg"}
+		Expect(validate()).To(Succeed())
+		assets.LogoDark = &pocketidinternalv1alpha1.UIImage{FilePath: "/dark.svg"}
+		Expect(validate()).To(MatchError(ContainSubstring("ui.assets filePath requires a managed instance")))
+		assets.LogoDark = nil
+		assets.Font = &pocketidinternalv1alpha1.UIFont{FilePath: "/title.woff2"}
+		Expect(validate()).To(MatchError(ContainSubstring("ui.assets filePath requires a managed instance")))
+		instance.Spec.External = nil
+		instance.Spec.EncryptionKey = &pocketidinternalv1alpha1.SensitiveValue{Value: "test-encryption-key-value"}
+		Expect(validate()).To(Succeed())
+		instance.Spec.UIConfigDisabled = new(true)
+		Expect(validate()).To(MatchError(ContainSubstring("ui.assets URLs require uiConfigDisabled to be false or unset")))
+		assets.LogoLight = &pocketidinternalv1alpha1.UIImage{FilePath: "/light.svg"}
+		Expect(validate()).To(Succeed())
+	})
+
+	It("requires exactly one source for each UI image", func() {
+		image := &pocketidinternalv1alpha1.UIImage{URL: "https://cdn.example.org/logo.svg", FilePath: "/logo.svg"}
+		instance := &pocketidinternalv1alpha1.PocketIDInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "invalid-assets", Namespace: namespace},
+			Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{
+				EncryptionKey: &pocketidinternalv1alpha1.SensitiveValue{Value: "test-encryption-key-value"},
+				UI:            &pocketidinternalv1alpha1.UIConfig{Assets: &pocketidinternalv1alpha1.UIAssets{LogoLight: image}},
+			},
+		}
+		Expect(k8sClient.Create(ctx, instance)).To(MatchError(ContainSubstring("set exactly one of url or filePath")))
+		*image = pocketidinternalv1alpha1.UIImage{}
+		Expect(k8sClient.Create(ctx, instance)).To(MatchError(ContainSubstring("set exactly one of url or filePath")))
+	})
+
 	Context("When creating a PocketIDInstance with encryption key shorter than 16 bytes", func() {
 		const instanceName = "test-short-key"
 

@@ -341,8 +341,54 @@ type TracingConfig struct {
 	Endpoint string `json:"endpoint,omitempty"`
 }
 
+// UIImage sets one application image.
+// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.filePath)",message="set exactly one of url or filePath"
+type UIImage struct {
+	// HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.
+	// +kubebuilder:validation:Pattern=`^https?://[^/\s?#]+`
+	// +optional
+	URL string `json:"url,omitempty"`
+
+	// Absolute path inside the Pocket ID container. Locks the image in the UI.
+	// Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.
+	// +kubebuilder:validation:Pattern=`^/.`
+	// +optional
+	FilePath string `json:"filePath,omitempty"`
+}
+
+// UIFont sets the title font, overriding appearance.font.
+type UIFont struct {
+	// Absolute path to the title font inside the Pocket ID container.
+	// Sets the FONT_PATH environment variable.
+	// +kubebuilder:validation:Pattern=`^/.`
+	FilePath string `json:"filePath"`
+}
+
+// UIAssets configures application branding.
+type UIAssets struct {
+	// +optional
+	LogoLight *UIImage `json:"logoLight,omitempty"`
+	// +optional
+	LogoDark *UIImage `json:"logoDark,omitempty"`
+	// +optional
+	EmailLogo *UIImage `json:"emailLogo,omitempty"`
+	// +optional
+	Favicon *UIImage `json:"favicon,omitempty"`
+	// +optional
+	BackgroundImage *UIImage `json:"backgroundImage,omitempty"`
+	// +optional
+	DefaultProfilePicture *UIImage `json:"defaultProfilePicture,omitempty"`
+	// +optional
+	Font *UIFont `json:"font,omitempty"`
+}
+
 // UIConfig configures Pocket-ID UI settings.
 type UIConfig struct {
+	// Branding assets (Pocket ID 3.1+). External instances support only URLs.
+	// Managed instances with uiConfigDisabled support only file paths.
+	// +optional
+	Assets *UIAssets `json:"assets,omitempty"`
+
 	// UI appearance settings, as a YAML object.
 	// Sets APPEARANCE. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +kubebuilder:validation:Type=object
@@ -607,6 +653,11 @@ type TrustedProxiesConfig struct {
 // Entries are IP addresses, CIDR ranges, hostnames ("*.example.com" matches subdomains) or the keywords "private", "loopback" and "none".
 // An unset field keeps Pocket-ID's default; use ["none"] to block every private destination.
 type OutboundAllowedHostsConfig struct {
+	// Application image downloads from ui.assets URLs.
+	// Sets OUTBOUND_ALLOWED_HOSTS_APPLICATION_IMAGE.
+	// +optional
+	ApplicationImage []string `json:"applicationImage,omitempty"`
+
 	// Client logo downloads. The icon library host is always allowed.
 	// Sets OUTBOUND_ALLOWED_HOSTS_CLIENT_LOGO. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
@@ -670,6 +721,8 @@ type TLSConfig struct {
 // +kubebuilder:validation:XValidation:rule="self.deploymentType != 'StatefulSet' || (has(self.persistence) && has(self.persistence.cache) ? has(oldSelf.persistence) && has(oldSelf.persistence.cache) && self.persistence.cache == oldSelf.persistence.cache : !has(oldSelf.persistence) || !has(oldSelf.persistence.cache))",message="persistence.cache is immutable when deploymentType is StatefulSet"
 // +kubebuilder:validation:XValidation:rule=`self.deploymentType != 'StatefulSet' || (self.?persistence.enabled.orValue(false) && self.?persistence.existingClaim.orValue("") == "" ? oldSelf.?persistence.enabled.orValue(false) && oldSelf.?persistence.existingClaim.orValue("") == "" && (has(self.persistence.storageClass) ? self.persistence.storageClass : "") == (has(oldSelf.persistence.storageClass) ? oldSelf.persistence.storageClass : "") && self.persistence.size == oldSelf.persistence.size && self.persistence.accessModes == oldSelf.persistence.accessModes : !(oldSelf.?persistence.enabled.orValue(false) && oldSelf.?persistence.existingClaim.orValue("") == ""))`,message="the persistence volumeClaimTemplate (enabled, existingClaim, storageClass, size, accessModes) is immutable when deploymentType is StatefulSet"
 // +kubebuilder:validation:XValidation:rule="has(self.external) == has(oldSelf.external)",message="external is immutable; create a new PocketIDInstance to switch modes"
+// +kubebuilder:validation:XValidation:rule="!has(self.external) || [self.?ui.assets.logoLight.filePath, self.?ui.assets.logoDark.filePath, self.?ui.assets.emailLogo.filePath, self.?ui.assets.favicon.filePath, self.?ui.assets.backgroundImage.filePath, self.?ui.assets.defaultProfilePicture.filePath, self.?ui.assets.font.filePath].all(p, !p.hasValue())",message="ui.assets filePath requires a managed instance"
+// +kubebuilder:validation:XValidation:rule="has(self.external) || !self.?uiConfigDisabled.orValue(false) || [self.?ui.assets.logoLight.url, self.?ui.assets.logoDark.url, self.?ui.assets.emailLogo.url, self.?ui.assets.favicon.url, self.?ui.assets.backgroundImage.url, self.?ui.assets.defaultProfilePicture.url].all(u, !u.hasValue())",message="ui.assets URLs require uiConfigDisabled to be false or unset"
 // +kubebuilder:validation:XValidation:rule="!has(self.s3) || !has(self.fileBackend) || self.fileBackend == 's3'",message="fileBackend must be 's3' (or unset) when s3 config is present"
 // +kubebuilder:validation:XValidation:rule="!has(self.encryptionKey) || !has(self.encryptionKey.value) || size(self.encryptionKey.value) == 0 || size(self.encryptionKey.value) >= 16",message="encryptionKey value must be at least 16 characters"
 // +kubebuilder:validation:XValidation:rule="has(self.external) != has(self.encryptionKey)",message="set exactly one of external (adopt an existing Pocket-ID) or encryptionKey (deploy a new one)"
@@ -936,6 +989,10 @@ type OIDCClientRotationConfig struct {
 
 // PocketIDInstanceStatus defines the observed state of PocketIDInstance.
 type PocketIDInstanceStatus struct {
+	// Image URLs the operator last successfully applied, keyed by asset name.
+	// +optional
+	AppliedAssetURLs map[string]string `json:"appliedAssetUrls,omitempty"`
+
 	// Version is the current deployed version of the Pocket-ID instance, retrieved from the /api/version/current endpoint.
 	// +optional
 	Version string `json:"version,omitempty"`

@@ -235,6 +235,29 @@ spec:
         readOnly: true
 ```
 
+## Branding assets
+
+Pocket ID 3.1+ accepts one source per image. Use `filePath` for a file inside the Pocket ID container, for example from [an extra volume mount](#extra-volume-mounts). This locks the asset in the UI and works with `uiConfigDisabled: true`. The title font supports only `filePath`.
+
+```yaml
+spec:
+  ui:
+    assets:
+      logoLight:
+        url: https://assets.example.org/logo.svg
+      logoDark:
+        filePath: /app/custom-config/dark.svg
+      font:
+        filePath: /app/custom-config/title.woff2
+  outboundAllowedHosts:
+    applicationImage:
+      - assets.example.org
+```
+
+Pocket ID downloads each `url` when first set or changed. This requires `config:write` and UI configuration enabled. Change the URL to refresh an image or overwrite a manual edit. For external instances, use URLs and configure any private download hosts on the external server.
+
+Removing an asset deletes the image if its URL is recorded in `status.appliedAssetUrls`, even if someone has since replaced it in the UI. Pocket ID 3.1 has no delete endpoint for the email logo or favicon, so those images stay in place. A `filePath` override locks the API and delays removal of an earlier URL image until the override is removed.
+
 ## S3 File Backend
 
 ```yaml

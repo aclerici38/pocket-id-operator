@@ -248,7 +248,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	//
 	// An out-of-range version halts the process, so this must come after the workload apply,
 	// the only thing that writes the new spec.image, and before any write to the API.
-	if err := r.reconcileVersion(apiCtx, instance); err != nil {
+	apiClient, err := r.apiClientFor(apiCtx, instance)
+	if err == nil {
+		err = r.reconcileVersion(apiCtx, instance, apiClient)
+	}
+	if err != nil {
 		log.Error(err, "Could not fetch PocketID version from API")
 		// Still record info gauge with whatever version is currently known (may be empty).
 		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, instance.Status.Version, instance.Spec.DeploymentType, instance.Spec.AppURL)
@@ -256,7 +260,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
-	return r.finishBuiltInAPI(ctx, instance, r.reconcileBuiltInAPI(apiCtx, instance))
+	return r.reconcileSettings(ctx, apiCtx, instance, apiClient)
 }
 
 // reconcileExternal handles instances that adopt an existing Pocket-ID: no workload
@@ -310,7 +314,7 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	}
 	// Only a version observed just now halts: a stored one may be stale.
 	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
-	return r.finishBuiltInAPI(ctx, instance, r.reconcileBuiltInAPI(apiCtx, instance))
+	return r.reconcileSettings(ctx, apiCtx, instance, apiClient)
 }
 
 // reconcileWorkload applies the Deployment or StatefulSet, and reports whether it's stopping every pod first.
@@ -1046,12 +1050,7 @@ func (r *Reconciler) reconcilePVC(ctx context.Context, instance *pocketidinterna
 		WithSpec(pvcSpec(v.cfg)))
 }
 
-func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
-	apiClient, err := r.apiClientFor(ctx, instance)
-	if err != nil {
-		return err
-	}
-
+func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client) error {
 	log := logf.FromContext(ctx)
 
 	current, err := pid.Decode[pid.CurrentVersionDto](apiClient.GetCurrentDeployedVersionOfPocketID(ctx))
@@ -1085,18 +1084,19 @@ func (r *Reconciler) reconcileVersion(ctx context.Context, instance *pocketidint
 
 const builtInAPICondition = "BuiltInAPIReady"
 
-// finishBuiltInAPI reports permission reconciliation independently of workload readiness.
-func (r *Reconciler) finishBuiltInAPI(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, applyErr error) (ctrl.Result, error) {
-	if instance.Spec.BuiltInAPI == nil {
-		return common.ApplyResync(ctrl.Result{}), nil
-	}
+func (r *Reconciler) reconcileSettings(ctx, apiCtx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client) (ctrl.Result, error) {
 	base := instance.DeepCopy()
-	condition := metav1.Condition{Type: builtInAPICondition, ObservedGeneration: instance.Generation, Status: metav1.ConditionTrue, Reason: "Reconciled", Message: "Built-in API permissions applied"}
-	if applyErr != nil {
-		condition.Status, condition.Reason, condition.Message = metav1.ConditionFalse, "ApplyFailed", applyErr.Error()
+	var applyErr error
+	if instance.Spec.BuiltInAPI != nil {
+		applyErr = reconcileBuiltInAPI(apiCtx, instance, apiClient)
+		condition := metav1.Condition{Type: builtInAPICondition, ObservedGeneration: instance.Generation, Status: metav1.ConditionTrue, Reason: "Reconciled", Message: "Built-in API permissions applied"}
+		if applyErr != nil {
+			condition.Status, condition.Reason, condition.Message = metav1.ConditionFalse, "ApplyFailed", applyErr.Error()
+		}
+		meta.SetStatusCondition(&instance.Status.Conditions, condition)
 	}
-	meta.SetStatusCondition(&instance.Status.Conditions, condition)
-	if err := stderrors.Join(applyErr, common.PatchStatus(ctx, r.Client, instance, base)); err != nil {
+	assetErr := reconcileAssets(apiCtx, instance, apiClient)
+	if err := stderrors.Join(applyErr, assetErr, common.PatchStatus(ctx, r.Client, instance, base)); err != nil {
 		return ctrl.Result{}, err
 	}
 	return common.ApplyResync(ctrl.Result{}), nil
@@ -1104,15 +1104,7 @@ func (r *Reconciler) finishBuiltInAPI(ctx context.Context, instance *pocketidint
 
 // reconcileBuiltInAPI sets which permissions of the built-in Pocket ID API every CIMD client may
 // request, when spec.builtInAPI is set.
-func (r *Reconciler) reconcileBuiltInAPI(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
-	if instance.Spec.BuiltInAPI == nil {
-		return nil
-	}
-	apiClient, err := r.apiClientFor(ctx, instance)
-	if err != nil {
-		return err
-	}
-
+func reconcileBuiltInAPI(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client) error {
 	keys := instance.Spec.BuiltInAPI.CIMDPermissions
 	ids := make([]string, 0, len(keys))
 	if len(keys) > 0 {
