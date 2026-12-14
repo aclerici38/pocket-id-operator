@@ -1175,7 +1175,7 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 	} else if scaledToZero {
 		reason, message = "ScaledToZero", "Pocket-ID is configured to run zero replicas"
 	} else if draining {
-		reason, message = "Draining", "Waiting for old pods to stop before starting new ones"
+		reason, message = "Draining", "Waiting for old pods to stop before changing HA_ENABLED"
 	} else if instance.Spec.DeploymentType == "StatefulSet" {
 		sts := &appsv1.StatefulSet{}
 		if err := r.Get(ctx, client.ObjectKeyFromObject(instance), sts); err == nil {
@@ -1222,6 +1222,7 @@ func (r *Reconciler) updateStatus(ctx context.Context, instance *pocketidinterna
 
 	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, ready == metav1.ConditionTrue)
 	if scaledToZero {
+		// A stopped instance skips the API check that normally refreshes the version label.
 		metrics.RecordInstanceInfo(instance.Namespace, instance.Name, "", instance.Spec.DeploymentType, instance.Spec.AppURL)
 	}
 	return rolledOut, nil
