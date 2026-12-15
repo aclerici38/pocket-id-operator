@@ -80,9 +80,17 @@
       ]
     },
     {
-      "description": "Ginkgo/Gomega modules across go and mise.",
       "matchPackageNames": ["/^github\\.com/onsi//"],
       "groupName": "onsi"
+    },
+    {
+      "matchManagers": ["mise", "gomod"],
+      "matchDepNames": [
+        "go:github.com/onsi/ginkgo/v2/ginkgo",
+        "github.com/onsi/ginkgo/v2"
+      ],
+      "groupName": "ginkgo",
+      "minimumGroupSize": 2
     },
     {
       "groupName": "prometheus",
