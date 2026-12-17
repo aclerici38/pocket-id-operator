@@ -55,12 +55,13 @@ var _ = Describe("SCIM Service Provider", Ordered, func() {
 		})
 
 		It("should update the SCIM service provider when the endpoint changes", func() {
-			By("updating the OIDC client with a new SCIM endpoint and skipCertVerify")
+			By("updating the OIDC client with a new SCIM endpoint, skipCertVerify and skipGroups")
 			applyYAML(buildOIDCClientYAML(OIDCClientOptions{
 				Name: clientName,
 				SCIM: &SCIMConfig{
 					Endpoint:       scimURL("/v2-updated"),
 					SkipCertVerify: true,
+					SkipGroups:     true,
 				},
 			}))
 
@@ -70,6 +71,7 @@ var _ = Describe("SCIM Service Provider", Ordered, func() {
 				provider := getSCIMProvider(oidcClientID)
 				g.Expect(provider.Endpoint).To(Equal(scimURL("/v2-updated")))
 				g.Expect(provider.SkipCertVerify).To(BeTrue())
+				g.Expect(provider.SkipGroups).To(BeTrue())
 			}).Should(Succeed())
 
 			By("verifying the OIDC client is still ready")
@@ -417,6 +419,7 @@ type scimProvider struct {
 	Endpoint       string `json:"endpoint"`
 	HasToken       bool   `json:"hasToken"`
 	SkipCertVerify bool   `json:"skipCertVerify"`
+	SkipGroups     bool   `json:"skipGroups"`
 	Disabled       bool   `json:"disabled"`
 	LastSyncedAt   string `json:"lastSyncedAt"`
 }

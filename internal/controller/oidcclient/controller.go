@@ -950,10 +950,11 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 		ClientID:       oidcClient.Status.ClientID,
 		Token:          nullable.NewNullableWithValue(token),
 		SkipCertVerify: &oidcClient.Spec.SCIM.SkipCertVerify,
+		SkipGroups:     &oidcClient.Spec.SCIM.SkipGroups,
 		Disabled:       &oidcClient.Spec.SCIM.Disabled,
 	}
 	patch := pid.PatchSCIMServiceProviderJSONRequestBody{
-		Endpoint: &body.Endpoint, ClientID: &body.ClientID, Token: body.Token, SkipCertVerify: body.SkipCertVerify, Disabled: body.Disabled,
+		Endpoint: &body.Endpoint, ClientID: &body.ClientID, Token: body.Token, SkipCertVerify: body.SkipCertVerify, SkipGroups: body.SkipGroups, Disabled: body.Disabled,
 	}
 
 	if id := oidcClient.Status.SCIMProviderID; id != "" {

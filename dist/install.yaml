@@ -5687,6 +5687,10 @@ spec:
                     description: SkipCertVerify skips TLS certificate verification
                       for the SCIM endpoint.
                     type: boolean
+                  skipGroups:
+                    description: SkipGroups syncs only users to the SCIM endpoint,
+                      leaving groups out.
+                    type: boolean
                   tokenSecretRef:
                     description: |-
                       TokenSecretRef references a Kubernetes Secret key containing the bearer token used to authenticate with the SCIM endpoint.

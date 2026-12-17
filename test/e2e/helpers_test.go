@@ -505,6 +505,7 @@ type SCIMConfig struct {
 	Endpoint       string
 	TokenSecretRef *SecretKeyRef
 	SkipCertVerify bool
+	SkipGroups     bool
 	Disabled       bool
 }
 
@@ -645,6 +646,9 @@ func buildOIDCClientYAML(opts OIDCClientOptions) string {
 		fmt.Fprintf(&spec, "    endpoint: %s\n", opts.SCIM.Endpoint)
 		if opts.SCIM.SkipCertVerify {
 			spec.WriteString("    skipCertVerify: true\n")
+		}
+		if opts.SCIM.SkipGroups {
+			spec.WriteString("    skipGroups: true\n")
 		}
 		if opts.SCIM.Disabled {
 			spec.WriteString("    disabled: true\n")
