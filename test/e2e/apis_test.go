@@ -652,8 +652,7 @@ var _ = Describe("PocketIDAPI Multi-API Grants", Ordered, func() {
 		}).Should(Succeed())
 		Expect(pocketIDStatusForBearer(builtInToken(), "/api/admin/user-groups")).To(Equal(http.StatusOK))
 
-		// Pocket-ID drops it from the grant, so the Secret's scopes would be refused at the
-		// token endpoint.
+		// Pocket-ID rejects the whole grant.
 		By("listing an account scope, which the client-credentials flow can't hold")
 		createOIDCClient(OIDCClientOptions{
 			Name:         clientName,
