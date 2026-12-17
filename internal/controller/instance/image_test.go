@@ -36,7 +36,7 @@ func TestResolveImage_DefaultsWhenUnset(t *testing.T) {
 
 // An explicit pin is still honoured verbatim; the fallback must never override it.
 func TestResolveImage_ExplicitPinWins(t *testing.T) {
-	const pinned = "ghcr.io/pocket-id/pocket-id:v3.1.0"
+	const pinned = "ghcr.io/pocket-id/pocket-id:v3.2.0"
 
 	inst := minimalInstance()
 	inst.Spec.Image = pinned

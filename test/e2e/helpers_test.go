@@ -77,7 +77,7 @@ type InstanceOptions struct {
 	FastProbes bool
 }
 
-const defaultPocketIDImage = "ghcr.io/pocket-id/pocket-id:v3.1.0@sha256:89d9e93bd17d938421e803efa8b36053586718e261dcb4417be010abb823d958"
+const defaultPocketIDImage = "ghcr.io/pocket-id/pocket-id:v3.2.0@sha256:991ce5abd0f42214ae9f1d988860bcf86e3bdfec0abd9c6236fcba8e3719cba1"
 
 func pocketIDImage() string {
 	if img := os.Getenv("POCKET_ID_IMAGE"); img != "" {

@@ -44,7 +44,7 @@ To set it to pin a specific version:
 
 ```yaml
 spec:
-  image: ghcr.io/pocket-id/pocket-id:v3.1.0
+  image: ghcr.io/pocket-id/pocket-id:v3.2.0
 ```
 
 ## S3 File Backend
