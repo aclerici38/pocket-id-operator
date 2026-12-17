@@ -60,15 +60,8 @@ func (r *Reconciler) ReconcileAPIAccess(ctx context.Context, oidcClient *pocketi
 	}
 
 	for _, apiID := range slices.Sorted(maps.Keys(desired)) {
-		applied, err := pid.Decode[pid.APIClientGrantDto](apiClient.UpdateClientAccessToAPI(ctx, apiID, id, desired[apiID]))
-		if err != nil {
+		if err := pid.Check(apiClient.UpdateClientAccessToAPI(ctx, apiID, id, desired[apiID])); err != nil {
 			return fmt.Errorf("set API client grant: %w", err)
-		}
-		// Pocket-ID silently drops client permissions it can't grant, such as the built-in API's
-		// account scopes, and the token endpoint would then refuse the Secret's scopes.
-		if want := len(desired[apiID].ClientPermissionIDs.MustGet()); len(applied.ClientPermissionIDs) != want {
-			return fmt.Errorf("only %d of the %d clientPermissions on API %s can be granted to the client-credentials flow",
-				len(applied.ClientPermissionIDs), want, apiID)
 		}
 	}
 
