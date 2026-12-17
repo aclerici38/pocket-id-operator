@@ -333,6 +333,10 @@ type SCIMSpec struct {
 	// +optional
 	SkipCertVerify bool `json:"skipCertVerify,omitempty"`
 
+	// SkipGroups syncs only users to the SCIM endpoint, leaving groups out.
+	// +optional
+	SkipGroups bool `json:"skipGroups,omitempty"`
+
 	// Disabled keeps the SCIM service provider configured but stops Pocket ID from syncing to it.
 	// +optional
 	Disabled bool `json:"disabled,omitempty"`

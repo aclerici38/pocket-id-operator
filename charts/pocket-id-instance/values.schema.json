@@ -7215,6 +7215,13 @@
                       "null"
                     ]
                   },
+                  "skipGroups": {
+                    "description": "SkipGroups syncs only users to the SCIM endpoint, leaving groups out.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "tokenSecretRef": {
                     "additionalProperties": false,
                     "description": "TokenSecretRef references a Kubernetes Secret key containing the bearer token used to authenticate with the SCIM endpoint.\nIf omitted, no Authorization header is sent.",
