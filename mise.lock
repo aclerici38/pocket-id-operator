@@ -23,26 +23,26 @@ url = "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.
 url_api = "https://api.github.com/repos/orhun/git-cliff/releases/assets/573487203"
 
 [[tools."aqua:sholdee/crd-schema-publisher"]]
-version = "2026.1121.63640"
+version = "2026.1217.223239"
 backend = "aqua:sholdee/crd-schema-publisher"
-specifiers = ["2026.1121.63640"]
+specifiers = ["2026.1217.223239"]
 
 [tools."aqua:sholdee/crd-schema-publisher"."platforms.linux-arm64"]
-checksum = "sha256:a2bcadd07025723c541076a2f7d10070d0b7588774e104d00559213fcd9851b1"
-url = "https://github.com/sholdee/crd-schema-publisher/releases/download/v2026.1121.63640/crd-schema-publisher-linux-arm64"
-url_api = "https://api.github.com/repos/sholdee/crd-schema-publisher/releases/assets/774700950"
+checksum = "sha256:3faeb4c047528accd13193fa37a1b7a404387f5888e50067f5cfe1cf88aee974"
+url = "https://github.com/sholdee/crd-schema-publisher/releases/download/v2026.1217.223239/crd-schema-publisher-linux-arm64"
+url_api = "https://api.github.com/repos/sholdee/crd-schema-publisher/releases/assets/898213379"
 provenance = "github-attestations"
 
 [tools."aqua:sholdee/crd-schema-publisher"."platforms.linux-x64"]
-checksum = "sha256:30a7117ad6884ff443eba3028fb7a587c918402f04e1422e966517022917106d"
-url = "https://github.com/sholdee/crd-schema-publisher/releases/download/v2026.1121.63640/crd-schema-publisher-linux-amd64"
-url_api = "https://api.github.com/repos/sholdee/crd-schema-publisher/releases/assets/774700929"
+checksum = "sha256:bf05da67a6896a684540983a47d31c5ff04f60b42cc3d82766242e004531ecb7"
+url = "https://github.com/sholdee/crd-schema-publisher/releases/download/v2026.1217.223239/crd-schema-publisher-linux-amd64"
+url_api = "https://api.github.com/repos/sholdee/crd-schema-publisher/releases/assets/898213336"
 provenance = "github-attestations"
 
 [tools."aqua:sholdee/crd-schema-publisher"."platforms.macos-arm64"]
-checksum = "sha256:b8da66e5b864470917cbbd338656bf8a505e947e79b60a0f4d3920dc4178ab33"
-url = "https://github.com/sholdee/crd-schema-publisher/releases/download/v2026.1121.63640/crd-schema-publisher-darwin-arm64"
-url_api = "https://api.github.com/repos/sholdee/crd-schema-publisher/releases/assets/774700922"
+checksum = "sha256:4829de0ce298ae7110291f2703e6a0740384e70cace4f74bb418791a3aa14ca7"
+url = "https://github.com/sholdee/crd-schema-publisher/releases/download/v2026.1217.223239/crd-schema-publisher-darwin-arm64"
+url_api = "https://api.github.com/repos/sholdee/crd-schema-publisher/releases/assets/898213333"
 provenance = "github-attestations"
 
 [[tools.go]]
