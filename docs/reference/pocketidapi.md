@@ -14,7 +14,7 @@ PocketIDAPISpec defines the desired state of PocketIDAPI
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
+| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
 | `name` | string |  |  | Name of the API to create in Pocket ID. If omitted, defaults to metadata.name of the API resource.<br />_MaxLength: 50_<br />_MinLength: 1_ |
 | `resource` | string | yes |  | Resource is the audience identifier for tokens issued against this API (typically a URI). It is the permanent identifier used to adopt an existing API and is immutable once set.<br />_MaxLength: 350_<br />_MinLength: 1_ |
 | [`permissions`](#pocketidapispecpermissions) | []object |  |  | Permissions are the scoped permissions offered by this API.<br />_MaxItems: 100_ |
@@ -47,7 +47,7 @@ PocketIDAPIStatus defines the observed state of PocketIDAPI.
 | `createdAt` | string |  |  | CreatedAt is the creation timestamp from Pocket-ID. |
 | `cimdAccess` | boolean |  |  | CIMDAccess reports whether CIMD clients may reach this API. |
 | [`permissions`](#pocketidapistatuspermissions) | []object |  |  | Permissions are the permissions resolved from Pocket-ID, including their IDs.<br />This is the lookup table PocketIDOIDCClients use to resolve permission keys. |
-| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDAPI resource. |
+| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDAPI resource. |
 
 ## `PocketIDAPI.status.permissions[]`
 

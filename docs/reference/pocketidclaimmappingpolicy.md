@@ -10,7 +10,7 @@ PocketIDClaimMappingPolicySpec defines the desired state of PocketIDClaimMapping
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
+| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
 | `name` | string |  |  | Name of the policy in Pocket ID. If omitted, defaults to metadata.name of the PocketIDClaimMappingPolicy resource.<br />_MaxLength: 255_<br />_MinLength: 1_ |
 | `isDefault` | boolean |  |  | IsDefault makes this the policy of every client without one of its own. At most one policy per instance may set it; when none does, the built-in policy is the default. |
 | `inheritBuiltIn` | boolean |  |  | InheritBuiltIn also releases the built-in policy's claims, Pocket ID's standard OIDC claims. A mapping in claimMappings replaces the built-in one with the same claimName. The built-in mappings are re-read on every reconcile, so they follow Pocket ID upgrades. |
@@ -47,4 +47,4 @@ PocketIDClaimMappingPolicyStatus defines the observed state of PocketIDClaimMapp
 | `name` | string |  |  | Name is the resolved name from Pocket-ID. |
 | `isDefault` | boolean |  |  | IsDefault reports whether the policy is the instance's default. |
 | `createdAt` | string |  |  | CreatedAt is the creation timestamp from Pocket-ID. |
-| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDClaimMappingPolicy resource. |
+| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDClaimMappingPolicy resource. |

@@ -26,7 +26,7 @@ PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient
 | --- | --- | --- | --- | --- |
 | `name` | string |  |  | Name of the oidc client to create in Pocket ID. If omitted, defaults to metadata.name of the oidcclient resource. |
 | `notes` | string |  |  | Notes about the client, visible only to admins. Notes set outside the operator are overwritten.<br />_MaxLength: 5000_ |
-| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
+| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
 | `clientID` | string |  |  | ClientID is the optional OIDC client ID to use instead of a generated one. The Client ID is immutable and cannot be changed once the oidc client is created.<br />An https:// URL marks the client as an OAuth Client ID Metadata Document (CIMD) client, which the operator adopts but never creates and only partially manages.<br />_MaxLength: 512_<br />_MinLength: 2_ |
 | `callbackUrls` | string array |  |  | Callback URLs for the client. Pocket-ID only redirects to registered URLs; unset clears any set outside the operator. |
 | `logoutCallbackUrls` | string array |  |  | Logout callback URLs for the client. Unset clears any set outside the operator. |
@@ -49,8 +49,8 @@ PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient
 | [`secret`](#pocketidoidcclientspecsecret) | object |  |  | Secret defines how OIDC client credentials should be stored in a Kubernetes Secret. |
 | [`scim`](#pocketidoidcclientspecscim) | object |  |  | SCIM configures SCIM provisioning for this OIDC client. The operator syncs users and groups to the endpoint every reconcile, and the client is only Ready once the sync succeeds. |
 | [`clientSecretRotation`](#pocketidoidcclientspecclientsecretrotation) | object |  |  | ClientSecretRotation configures automatic, scheduled regeneration of the client secret.<br />When unset the secret is only regenerated on create/adopt, on self-heal, or when the regenerate-client-secret annotation is set. |
-| `clientSecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | ClientSecretRef references a Kubernetes Secret key holding the client secret to set in Pocket-ID, instead of letting the operator generate one. The value must be at least 16 printable ASCII characters.<br />While set, the operator never generates or rotates the secret. |
-| `clientSecretOverlap` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta) |  |  | ClientSecretOverlap is how long the client-secret a replacement supersedes stays valid in Pocket-ID, giving consumers time to rollout and pick up the new one.<br />When unset or zero the previous secret is deleted as soon as the replacement is stored, so exactly one secret is ever valid.<br />Must not exceed 168h, nor clientSecretRotation.interval if set. |
+| `clientSecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | ClientSecretRef references a Kubernetes Secret key holding the client secret to set in Pocket-ID, instead of letting the operator generate one. The value must be at least 16 printable ASCII characters.<br />While set, the operator never generates or rotates the secret. |
+| `clientSecretOverlap` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#duration-v1-meta) |  |  | ClientSecretOverlap is how long the client-secret a replacement supersedes stays valid in Pocket-ID, giving consumers time to rollout and pick up the new one.<br />When unset or zero the previous secret is deleted as soon as the replacement is stored, so exactly one secret is ever valid.<br />Must not exceed 168h, nor clientSecretRotation.interval if set. |
 
 ## `PocketIDOIDCClient.spec.logo`
 
@@ -94,7 +94,7 @@ OIDCClientPublicKey is a public key given inline or read from a ConfigMap or Sec
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `value` | [JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#json-v1-apiextensions-k8s-io) |  |  | Value is a JWK.<br />_Type: object_ |
+| `value` | [JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#json-v1-apiextensions-k8s-io) |  |  | Value is a JWK.<br />_Type: object_ |
 | [`valueFrom`](#pocketidoidcclientspecfederatedidentitiespublickeysvaluefrom) | object |  |  | ValueFrom reads a JWK, or a JWKS whose keys are all used, from a ConfigMap or Secret.<br />It is re-read on every reconcile, so key rotation is picked up on the next resync. |
 
 ## `PocketIDOIDCClient.spec.federatedIdentities[].publicKeys[].valueFrom`
@@ -109,8 +109,8 @@ OIDCClientPublicKeySource selects the ConfigMap or Secret key holding a JWK or J
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `configMapKeyRef` | [ConfigMapKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#configmapkeyselector-v1-core) |  |  |  |
-| `secretKeyRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  |  |
+| `configMapKeyRef` | [ConfigMapKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#configmapkeyselector-v1-core) |  |  |  |
+| `secretKeyRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  |  |
 
 ## `PocketIDOIDCClient.spec.allowedUserGroups[]`
 
@@ -228,7 +228,7 @@ SCIMSpec configures SCIM provisioning for the OIDC client. Pocket ID will push u
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `endpoint` | string | yes |  | Endpoint is the URL of the external SCIM service provider. |
-| `tokenSecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | TokenSecretRef references a Kubernetes Secret key containing the bearer token used to authenticate with the SCIM endpoint.<br />If omitted, no Authorization header is sent. |
+| `tokenSecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | TokenSecretRef references a Kubernetes Secret key containing the bearer token used to authenticate with the SCIM endpoint.<br />If omitted, no Authorization header is sent. |
 | `skipCertVerify` | boolean |  |  | SkipCertVerify skips TLS certificate verification for the SCIM endpoint. |
 | `skipGroups` | boolean |  |  | SkipGroups syncs only users to the SCIM endpoint, leaving groups out. |
 | `disabled` | boolean |  |  | Disabled keeps the SCIM service provider configured but stops Pocket ID from syncing to it. |
@@ -248,7 +248,7 @@ When enabled, a rotation trigger is required: set interval, window (secret rotat
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean | yes | `false` | Enabled controls whether automatic rotation is active. |
-| `interval` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta) |  |  | Interval is the minimum time between rotations (e.g. "720h" for 30 days). Must be between 1h and 8760h. When omitted, rotation is driven entirely by window (which then becomes required) and the secret rotates once per window opening. |
+| `interval` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#duration-v1-meta) |  |  | Interval is the minimum time between rotations (e.g. "720h" for 30 days). Must be between 1h and 8760h. When omitted, rotation is driven entirely by window (which then becomes required) and the secret rotates once per window opening. |
 | [`window`](#pocketidoidcclientspecclientsecretrotationwindow) | object |  |  | Window restricts rotations to a recurring maintenance window. When interval is set, rotations fire as soon as the interval and global min-spacing are satisfied, confined to the window when one is configured.<br />When interval is omitted, the window opening is the trigger and the secret rotates once per opening subject to min-spacing. |
 
 ## `PocketIDOIDCClient.spec.clientSecretRotation.window`
@@ -260,7 +260,7 @@ RotationWindow restricts rotations to a recurring time window.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `opens` | string | yes |  | Opens is a standard 5-field cron expression (e.g. "0 1 * * *" for 1am daily, local TZ). |
-| `closesAfter` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta) | yes |  | ClosesAfter is how long the window stays open after each cron fire. Minimum 5m. |
+| `closesAfter` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#duration-v1-meta) | yes |  | ClosesAfter is how long the window stays open after each cron fire. Minimum 5m. |
 
 ## `PocketIDOIDCClient.status`
 
@@ -283,6 +283,6 @@ PocketIDOIDCClientStatus defines the observed state of PocketIDOIDCClient.
 | `darkLogoReachable` | boolean |  |  | DarkLogoReachable reports whether Pocket-ID could fetch and store the dark logo from the URL the spec resolves to. |
 | `claimMappingPolicyID` | string |  |  | ClaimMappingPolicyID is the Pocket-ID ID of the claim mapping policy assigned to the client, or empty when it uses the instance's default policy. |
 | `scimProviderID` | string |  |  | SCIMProviderID is the pocket-id ID of the SCIM service provider for this client, if configured. |
-| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDOIDCClient resource. |
-| `lastRotatedAt` | [Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta) |  |  | LastRotatedAt is the time the operator last generated a client secret. It is informational: rotation is scheduled from the credentials Secret's pocketid.internal/last-rotated-at annotation. |
+| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDOIDCClient resource. |
+| `lastRotatedAt` | [Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#time-v1-meta) |  |  | LastRotatedAt is the time the operator last generated a client secret. It is informational: rotation is scheduled from the credentials Secret's pocketid.internal/last-rotated-at annotation. |
 | `clientSecretSourceVersion` | string |  |  | ClientSecretSourceVersion identifies the spec.clientSecretRef source last pushed to Pocket-ID. Pocket-ID stores the secret hashed and never returns it, so this is how the operator detects that the referenced Secret changed and needs pushing again. |

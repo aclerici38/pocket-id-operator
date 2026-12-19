@@ -146,19 +146,19 @@
               "description": "Source for the value from a secret.",
               "properties": {
                 "key": {
-                  "description": "The key of the secret to select from.  Must be a valid secret key.",
+                  "description": "key is the key of the secret to select from.  Must be a valid secret key.",
                   "type": "string"
                 },
                 "name": {
                   "default": "",
-                  "description": "Name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
+                  "description": "name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
                   "type": [
                     "string",
                     "null"
                   ]
                 },
                 "optional": {
-                  "description": "Specify whether the Secret or its key must be defined",
+                  "description": "optional specifies whether the Secret or its key must be defined",
                   "type": [
                     "boolean",
                     "null"
@@ -202,19 +202,19 @@
               "description": "Source for the value from a secret.",
               "properties": {
                 "key": {
-                  "description": "The key of the secret to select from.  Must be a valid secret key.",
+                  "description": "key is the key of the secret to select from.  Must be a valid secret key.",
                   "type": "string"
                 },
                 "name": {
                   "default": "",
-                  "description": "Name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
+                  "description": "name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
                   "type": [
                     "string",
                     "null"
                   ]
                 },
                 "optional": {
-                  "description": "Specify whether the Secret or its key must be defined",
+                  "description": "optional specifies whether the Secret or its key must be defined",
                   "type": [
                     "boolean",
                     "null"
@@ -258,19 +258,19 @@
               "description": "Source for the value from a secret.",
               "properties": {
                 "key": {
-                  "description": "The key of the secret to select from.  Must be a valid secret key.",
+                  "description": "key is the key of the secret to select from.  Must be a valid secret key.",
                   "type": "string"
                 },
                 "name": {
                   "default": "",
-                  "description": "Name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
+                  "description": "name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
                   "type": [
                     "string",
                     "null"
                   ]
                 },
                 "optional": {
-                  "description": "Specify whether the Secret or its key must be defined",
+                  "description": "optional specifies whether the Secret or its key must be defined",
                   "type": [
                     "boolean",
                     "null"
@@ -373,19 +373,19 @@
               "description": "Source for the value from a secret.",
               "properties": {
                 "key": {
-                  "description": "The key of the secret to select from.  Must be a valid secret key.",
+                  "description": "key is the key of the secret to select from.  Must be a valid secret key.",
                   "type": "string"
                 },
                 "name": {
                   "default": "",
-                  "description": "Name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
+                  "description": "name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
                   "type": [
                     "string",
                     "null"
                   ]
                 },
                 "optional": {
-                  "description": "Specify whether the Secret or its key must be defined",
+                  "description": "optional specifies whether the Secret or its key must be defined",
                   "type": [
                     "boolean",
                     "null"
@@ -434,7 +434,7 @@
           "properties": {
             "name": {
               "default": "",
-              "description": "Name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
+              "description": "name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
               "type": [
                 "string",
                 "null"
@@ -463,19 +463,19 @@
               "description": "Source for the value from a secret.",
               "properties": {
                 "key": {
-                  "description": "The key of the secret to select from.  Must be a valid secret key.",
+                  "description": "key is the key of the secret to select from.  Must be a valid secret key.",
                   "type": "string"
                 },
                 "name": {
                   "default": "",
-                  "description": "Name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
+                  "description": "name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
                   "type": [
                     "string",
                     "null"
                   ]
                 },
                 "optional": {
-                  "description": "Specify whether the Secret or its key must be defined",
+                  "description": "optional specifies whether the Secret or its key must be defined",
                   "type": [
                     "boolean",
                     "null"
@@ -587,9 +587,13 @@
                 "type": "string"
               },
               "message": {
+                "default": "",
                 "description": "message is a human readable message indicating details about the transition.\nThis may be an empty string.",
                 "maxLength": 32768,
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "observedGeneration": {
                 "description": "observedGeneration represents the .metadata.generation that the condition was set based upon.\nFor instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date\nwith respect to the current state of the instance.",
@@ -625,7 +629,6 @@
             },
             "required": [
               "lastTransitionTime",
-              "message",
               "reason",
               "status",
               "type"
