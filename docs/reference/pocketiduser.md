@@ -20,8 +20,8 @@ PocketIDUserSpec defines the desired state of PocketIDUser.
 | [`lastName`](#pocketiduserspeclastname) | object |  |  | Last name of the user. Can be a plain value or reference a secret. |
 | [`email`](#pocketiduserspecemail) | object |  |  | Email of the user. Can be a plain value or reference a secret.<br />Leave it unset only if the instance sets userManagement.requireUserEmail to false. |
 | [`displayName`](#pocketiduserspecdisplayname) | object |  |  | DisplayName of the user. Defaults to the first name followed by the last name, if set. Can be a plain value or reference a secret. |
-| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
-| `userInfoSecretRef` | [LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#localobjectreference-v1-core) |  |  | UserInfoSecretRef references a single Secret containing sensitive user profile fields. Values from the secret are evaluated last, so spec.username will override the username key in this secret.<br />Keys: username, firstName, lastName, email, displayName |
+| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
+| `userInfoSecretRef` | [LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#localobjectreference-v1-core) |  |  | UserInfoSecretRef references a single Secret containing sensitive user profile fields. Values from the secret are evaluated last, so spec.username will override the username key in this secret.<br />Keys: username, firstName, lastName, email, displayName |
 | `admin` | boolean |  | `false` | Set this user as an admin. |
 | `disabled` | boolean |  | `false` | Disabled indicates whether the user account is disabled. |
 | `locale` | string |  |  | Locale is the user's preferred locale (e.g., "en", "de", "fr"). |
@@ -41,7 +41,7 @@ StringValue represents a value that can be either a plain string or from a secre
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
+| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
 
 ## `PocketIDUser.spec.firstName`
 
@@ -56,7 +56,7 @@ StringValue represents a value that can be either a plain string or from a secre
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
+| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
 
 ## `PocketIDUser.spec.lastName`
 
@@ -71,7 +71,7 @@ StringValue represents a value that can be either a plain string or from a secre
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
+| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
 
 ## `PocketIDUser.spec.email`
 
@@ -86,7 +86,7 @@ StringValue represents a value that can be either a plain string or from a secre
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
+| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
 
 ## `PocketIDUser.spec.displayName`
 
@@ -101,7 +101,7 @@ StringValue represents a value that can be either a plain string or from a secre
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
+| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
 
 ## `PocketIDUser.spec.apiKeys[]`
 
@@ -144,7 +144,7 @@ PocketIDUserStatus defines the observed state of PocketIDUser.
 | `oneTimeLoginExpiresAt` | string |  |  | OneTimeLoginExpiresAt is the RFC3339 timestamp when the login token expires. |
 | [`apiKeys`](#pocketiduserstatusapikeys) | []object |  |  | APIKeys reflects the observed state of each API key. |
 | [`customClaims`](#pocketiduserstatuscustomclaims) | []object |  |  | CustomClaims are the resolved custom claims on the user. |
-| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDUser resource. |
+| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDUser resource. |
 
 ## `PocketIDUser.status.apiKeys[]`
 

@@ -32,21 +32,21 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | [`external`](#pocketidinstancespecexternal) | object |  |  | External adopts an existing Pocket-ID instead of deploying one. When set, no workload/service/PVC is created and the operator manages OIDC clients, users, and groups on that instance via its API.<br />Mutually exclusive with encryptionKey and the other deployment fields. |
 | [`databaseUrl`](#pocketidinstancespecdatabaseurl) | object |  |  | Database connection string.<br />Sets DB_CONNECTION_STRING. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `appUrl` | string |  |  | Public URL of Pocket-ID.<br />Sets APP_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
-| `env` | [EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array |  |  | Additional environment variables to set. Uses Kubernetes env var syntax (secretKeyRef, configMapKeyRef, etc.). |
+| `env` | [EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvar-v1-core) array |  |  | Additional environment variables to set. Uses Kubernetes env var syntax (secretKeyRef, configMapKeyRef, etc.). |
 | [`persistence`](#pocketidinstancespecpersistence) | object |  |  | Configures persistence for Pocket-ID. Pocket-ID can be run statelessly; see https://pocket-id-operator.pages.dev/examples/pocketidinstance/#stateless-deployment.<br />If not enabled, an emptyDir is mounted instead. |
-| `podSecurityContext` | [PodSecurityContext](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#podsecuritycontext-v1-core) |  |  | Pod security context. |
-| `containerSecurityContext` | [SecurityContext](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#securitycontext-v1-core) |  |  | Container security context. |
+| `podSecurityContext` | [PodSecurityContext](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#podsecuritycontext-v1-core) |  |  | Pod security context. |
+| `containerSecurityContext` | [SecurityContext](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#securitycontext-v1-core) |  |  | Container security context. |
 | `labels` | object (keys:string, values:string) |  |  | Additional labels to add to the workload and pod. |
 | `annotations` | object (keys:string, values:string) |  |  | Additional annotations to add to the workload and pod. |
-| `podTemplate` | [PodTemplateSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#podtemplatespec-v1-core) |  |  | Pod template to merge with the operator-built pod spec. Operator-managed fields including the pocket-id container always take precedence.<br />_Schemaless: \{\}_ |
-| `readinessProbe` | [Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#probe-v1-core) |  |  | Readiness probe configuration. |
-| `livenessProbe` | [Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#probe-v1-core) |  |  | Liveness probe configuration. |
-| `startupProbe` | [Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#probe-v1-core) |  |  | Startup probe configuration. |
-| `resources` | [ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core) |  |  | Resource requests and limits for the container. |
+| `podTemplate` | [PodTemplateSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#podtemplatespec-v1-core) |  |  | Pod template to merge with the operator-built pod spec. Operator-managed fields including the pocket-id container always take precedence.<br />_Schemaless: \{\}_ |
+| `readinessProbe` | [Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#probe-v1-core) |  |  | Readiness probe configuration. |
+| `livenessProbe` | [Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#probe-v1-core) |  |  | Liveness probe configuration. |
+| `startupProbe` | [Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#probe-v1-core) |  |  | Startup probe configuration. |
+| `resources` | [ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#resourcerequirements-v1-core) |  |  | Resource requests and limits for the container. |
 | [`metrics`](#pocketidinstancespecmetrics) | object |  |  | Prometheus metrics configuration. When enabled, the operator injects the required OTEL environment variables and exposes a metrics port on the Service. |
 | [`route`](#pocketidinstancespecroute) | object |  |  | Configures an HTTPRoute when enabled. Requires Gateway API CRDs to be installed. |
 | [`tls`](#pocketidinstancespectls) | object |  |  | TLS terminates HTTPS in the Pocket-ID pod from a mounted certificate Secret. |
-| `serviceTemplate` | [ServiceSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#servicespec-v1-core) |  |  | ServiceTemplate is merged with the operator-built Service spec.<br />Operator-managed fields (the selector and the number, protocol, and appProtocol of the http/metrics ports) always take precedence.<br />_Schemaless: \{\}_ |
+| `serviceTemplate` | [ServiceSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#servicespec-v1-core) |  |  | ServiceTemplate is merged with the operator-built Service spec.<br />Operator-managed fields (the selector and the number, protocol, and appProtocol of the http/metrics ports) always take precedence.<br />_Schemaless: \{\}_ |
 | `fileBackend` | string |  |  | File storage backend. Automatically set to "s3" when s3 config is present.<br />Sets FILE_BACKEND. See https://pocket-id.org/docs/configuration/environment-variables. |
 | [`s3`](#pocketidinstancespecs3) | object |  |  | S3 file backend. When present, the operator sets FILE_BACKEND=s3. |
 | [`smtp`](#pocketidinstancespecsmtp) | object |  |  | SMTP email transport. |
@@ -113,7 +113,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.francis.ca`
 
@@ -128,7 +128,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.encryptionKey`
 
@@ -143,7 +143,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.external`
 
@@ -159,7 +159,7 @@ ExternalInstanceConfig points the operator at an existing, externally-managed Po
 | --- | --- | --- | --- | --- |
 | `url` | string | yes |  | URL is the base URL of the existing Pocket-ID instance (e.g. https://auth.example.com).<br />_Pattern: `^https?://`_ |
 | `apiUrl` | string |  |  | APIURL is the base URL the operator calls for the Pocket-ID API, e.g. an in-cluster Service (http://pocket-id.pocket-id.svc:1411). Defaults to url. Issuer, endpoint, and login URLs the operator publishes always use url. TLS is verified against the operator's system trust store.<br />_Pattern: `^https?://`_ |
-| `apiKeySecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | APIKeySecretRef references a Secret key holding a Pocket-ID API key with permission to manage clients, users, and groups on the instance. |
+| `apiKeySecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | APIKeySecretRef references a Secret key holding a Pocket-ID API key with permission to manage clients, users, and groups on the instance. |
 | [`clientCredentials`](#pocketidinstancespecexternalclientcredentials) | object |  |  | ClientCredentials authenticates as an OIDC client granted access to the built-in Pocket ID API, instead of with an API key. |
 
 ## `PocketIDInstance.spec.external.clientCredentials`
@@ -171,7 +171,7 @@ ExternalClientCredentials authenticates the operator as an OIDC client with the 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | [`clientID`](#pocketidinstancespecexternalclientcredentialsclientid) | object | yes |  | ClientID is the ID of a confidential OIDC client granted client permissions on the built-in Pocket ID API. Can be a plain value or reference a secret. |
-| `clientSecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) | yes |  | ClientSecretRef references a Secret key holding the client's secret. |
+| `clientSecretRef` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) | yes |  | ClientSecretRef references a Secret key holding the client's secret. |
 
 ## `PocketIDInstance.spec.external.clientCredentials.clientID`
 
@@ -186,7 +186,7 @@ StringValue represents a value that can be either a plain string or from a secre
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
+| `valueFrom` | [SecretKeySelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#secretkeyselector-v1-core) |  |  | Source for the value from a secret. |
 
 ## `PocketIDInstance.spec.databaseUrl`
 
@@ -201,7 +201,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.persistence`
 
@@ -214,11 +214,11 @@ PersistenceConfig configures persistence for the pocket-id container.
 | `enabled` | boolean | yes | `false` | Enables mounting a persistent volume. |
 | `existingClaim` | string |  |  | Name of an existing, externally-managed PVC to mount. |
 | `storageClass` | string |  |  | Name of the StorageClass to provision a volume from. |
-| `size` | [Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api) |  | `1Gi` | Size of the claim to dynamically provision. |
-| `accessModes` | [PersistentVolumeAccessMode](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#persistentvolumeaccessmode-v1-core) array |  | `[ReadWriteOnce]` | AccessModes for the PVC. |
+| `size` | [Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#quantity-resource-api) |  | `1Gi` | Size of the claim to dynamically provision. |
+| `accessModes` | [PersistentVolumeAccessMode](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#persistentvolumeaccessmode-v1-core) array |  | `[ReadWriteOnce]` | AccessModes for the PVC. |
 | `subPath` | string |  |  | SubPath within the volume to mount (volumeMount.subPath). |
 | `path` | string |  | `/app/data` | Path where the data volume is mounted in the container. |
-| `extraVolumeMounts` | [VolumeMount](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#volumemount-v1-core) array |  |  | Extra volume mounts to add to the pocket-id container. This is useful for mounting volumes defined in spec.podTemplate. |
+| `extraVolumeMounts` | [VolumeMount](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#volumemount-v1-core) array |  |  | Extra volume mounts to add to the pocket-id container. This is useful for mounting volumes defined in spec.podTemplate. |
 | [`cache`](#pocketidinstancespecpersistencecache) | object |  |  | Configures persistence for the cache folder, which holds files Pocket-ID can download or render again.<br />If not enabled, an emptyDir is mounted instead. |
 
 ## `PocketIDInstance.spec.persistence.cache`
@@ -232,8 +232,8 @@ CacheConfig configures the cache folder of the pocket-id container.
 | `enabled` | boolean | yes | `false` | Enables mounting a persistent volume. |
 | `existingClaim` | string |  |  | Name of an existing, externally-managed PVC to mount. |
 | `storageClass` | string |  |  | Name of the StorageClass to provision a volume from. |
-| `size` | [Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api) |  | `1Gi` | Size of the claim to dynamically provision. |
-| `accessModes` | [PersistentVolumeAccessMode](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#persistentvolumeaccessmode-v1-core) array |  | `[ReadWriteOnce]` | AccessModes for the PVC. |
+| `size` | [Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#quantity-resource-api) |  | `1Gi` | Size of the claim to dynamically provision. |
+| `accessModes` | [PersistentVolumeAccessMode](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#persistentvolumeaccessmode-v1-core) array |  | `[ReadWriteOnce]` | AccessModes for the PVC. |
 | `subPath` | string |  |  | SubPath within the volume to mount (volumeMount.subPath). |
 | `path` | string |  |  | Path where the cache volume is mounted in the container, /app/cache if unset.<br />Sets CACHE_PATH. See https://pocket-id.org/docs/configuration/environment-variables.<br />_Pattern: `^/`_ |
 
@@ -276,7 +276,7 @@ TLSConfig terminates TLS inside the Pocket-ID pod instead of at a proxy in front
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `secretRef` | [LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#localobjectreference-v1-core) | yes |  | SecretRef names a kubernetes.io/tls Secret in the instance's namespace holding tls.crt and tls.key. |
+| `secretRef` | [LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#localobjectreference-v1-core) | yes |  | SecretRef names a kubernetes.io/tls Secret in the instance's namespace holding tls.crt and tls.key. |
 
 ## `PocketIDInstance.spec.s3`
 
@@ -307,7 +307,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.s3.secretAccessKey`
 
@@ -322,7 +322,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.smtp`
 
@@ -353,7 +353,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.emailNotifications`
 
@@ -400,7 +400,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.ldap.attributeMapping`
 
@@ -454,7 +454,7 @@ UIConfig configures Pocket-ID UI settings.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | [`assets`](#pocketidinstancespecuiassets) | object |  |  | Branding assets (Pocket ID 3.1+). External instances support only URLs.<br />Managed instances with uiConfigDisabled support only file paths. |
-| `appearance` | [JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#json-v1-apiextensions-k8s-io) |  |  | UI appearance settings, as a YAML object.<br />Sets APPEARANCE. See https://pocket-id.org/docs/configuration/environment-variables.<br />_Type: object_ |
+| `appearance` | [JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#json-v1-apiextensions-k8s-io) |  |  | UI appearance settings, as a YAML object.<br />Sets APPEARANCE. See https://pocket-id.org/docs/configuration/environment-variables.<br />_Type: object_ |
 | `appName` | string |  |  | Application name.<br />Sets APP_NAME. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `sessionDuration` | integer |  |  | Session duration in minutes.<br />Sets SESSION_DURATION. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `homePageUrl` | string |  |  | Post-login redirect page.<br />Sets HOME_PAGE_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
@@ -644,7 +644,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.geoip.dbUrl`
 
@@ -659,7 +659,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.builtInAPI`
 
@@ -697,7 +697,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.auditLogStream.key`
 
@@ -712,7 +712,7 @@ SensitiveValue holds a value that can be provided as plain text or from a Kubern
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `value` | string |  |  | Plain text value. |
-| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
+| `valueFrom` | [EnvVarSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#envvarsource-v1-core) |  |  | Source for the value (e.g. secretKeyRef, configMapKeyRef). |
 
 ## `PocketIDInstance.spec.trustedProxies`
 
@@ -753,7 +753,7 @@ OIDCClientRotationConfig controls instance-wide throttling of OIDC client secret
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `minSpacing` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#duration-v1-meta) | yes |  | MinSpacing is the minimum time between any two client secret rotations on this instance.<br />Prevents a thundering herd when many clients become due simultaneously. |
+| `minSpacing` | [Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#duration-v1-meta) | yes |  | MinSpacing is the minimum time between any two client secret rotations on this instance.<br />Prevents a thundering herd when many clients become due simultaneously. |
 
 ## `PocketIDInstance.status`
 
@@ -764,5 +764,5 @@ PocketIDInstanceStatus defines the observed state of PocketIDInstance.
 | `appliedAssetUrls` | object (keys:string, values:string) |  |  | Image URLs the operator last successfully applied, keyed by asset name. |
 | `version` | string |  |  | Version is the current deployed version of the Pocket-ID instance, retrieved from the /api/version/current endpoint. |
 | `staticApiKeySecretName` | string |  |  | StaticAPIKeySecretName is the name of the Secret containing the STATIC_API_KEY. |
-| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the Instance resource. |
-| `lastRotatedClientSecret` | [Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta) |  |  | LastRotatedClientSecret is the timestamp of the most recent OIDC client secret rotation on this instance.<br />Used to enforce spec.OIDCClientRotation.minSpacing. |
+| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#condition-v1-meta) array |  |  | Conditions represent the current state of the Instance resource. |
+| `lastRotatedClientSecret` | [Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#time-v1-meta) |  |  | LastRotatedClientSecret is the timestamp of the most recent OIDC client secret rotation on this instance.<br />Used to enforce spec.OIDCClientRotation.minSpacing. |
