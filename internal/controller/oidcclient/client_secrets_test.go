@@ -34,6 +34,12 @@ import (
 
 const storedSecretValue = "stored-secret-value"
 
+// A v3.3+ generated secret and the prefix Pocket-ID records for it.
+const (
+	tokenPrefixedSecretValue  = "pid_cs_" + storedSecretValue
+	tokenPrefixedSecretPrefix = "pid_cs_stor"
+)
+
 func secretWithPrefix(id, prefix string, age time.Duration) pid.ClientSecretDto {
 	return pid.ClientSecretDto{
 		ID:        id,
@@ -81,15 +87,32 @@ func TestResolveClientSecret(t *testing.T) {
 		},
 		{
 			name:    "matches a token-prefixed value by the characters after the token prefix",
-			stored:  "pid_cs_" + storedSecretValue,
-			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "pid_cs_abcd", 0), secretWithPrefix("ours", "pid_cs_stor", 0)},
+			stored:  tokenPrefixedSecretValue,
+			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "pid_cs_abcd", 0), secretWithPrefix("ours", tokenPrefixedSecretPrefix, 0)},
 			wantID:  "ours",
 		},
 		{
 			name:    "matches a token-prefixed value recorded by a Pocket-ID before v3.3",
-			stored:  "pid_cs_" + storedSecretValue,
+			stored:  tokenPrefixedSecretValue,
 			secrets: []pid.ClientSecretDto{secretWithPrefix("ours", "pid_", 0)},
 			wantID:  "ours",
+		},
+		{
+			name:   "prefers the token-prefixed match over a pid_ prefix recorded before v3.3",
+			stored: tokenPrefixedSecretValue,
+			secrets: []pid.ClientSecretDto{
+				secretWithPrefix("legacy", "pid_", time.Hour), secretWithPrefix("ours", tokenPrefixedSecretPrefix, 0),
+			},
+			wantID: "ours",
+		},
+		{
+			name:   "refuses to guess between colliding token-prefixed prefixes beside a shorter one",
+			stored: tokenPrefixedSecretValue,
+			secrets: []pid.ClientSecretDto{
+				secretWithPrefix("legacy", "pid_", time.Hour),
+				secretWithPrefix("a", tokenPrefixedSecretPrefix, 0), secretWithPrefix("b", tokenPrefixedSecretPrefix, 0),
+			},
+			wantID: "",
 		},
 		{
 			name:    "adopts the lone prefixless secret left by the upgrade",
@@ -273,6 +296,23 @@ func TestReconcileClientSecretRetention_HoldsSupersededSecretForOverlap(t *testi
 	}
 	if len(api.deleted) != 1 || api.deleted[0] != "superseded" {
 		t.Fatalf("expected the superseded secret to be retired once the overlap elapsed, got %v", api.deleted)
+	}
+}
+
+// A pre-v3.3 pid_ prefix also matches the token-prefixed value; the longer match must still win.
+func TestReconcileClientSecretRetention_RetiresAPidPrefixedSecretAfterTheOverlap(t *testing.T) {
+	oidcClient := retentionClient(&metav1.Duration{Duration: time.Hour})
+	r := retentionReconciler(t, oidcClient)
+	api := &fakeSecretServer{secrets: []pid.ClientSecretDto{
+		secretWithPrefix("legacy", "pid_", 30*24*time.Hour),
+		secretWithPrefix("ours", tokenPrefixedSecretPrefix, 90*time.Minute),
+	}}
+
+	if err := r.reconcileClientSecretRetention(context.Background(), oidcClient, api.serve(t), api.secrets, nil, tokenPrefixedSecretValue); err != nil {
+		t.Fatalf("reconcileClientSecretRetention: %v", err)
+	}
+	if !slices.Equal(api.deleted, []string{"legacy"}) {
+		t.Fatalf("expected the pid_-prefixed secret to be retired once the overlap elapsed, got %v", api.deleted)
 	}
 }
 
@@ -715,6 +755,35 @@ func TestReconcileSecret_AdoptsMigratedSecretWithoutRotating(t *testing.T) {
 	}
 	if _, ok := stored.Annotations[lastRotatedAtAnnotation]; ok {
 		t.Error("adoption must not record a rotation")
+	}
+}
+
+// A stored v3.3 token-prefixed secret is matched and not rotated.
+func TestReconcileSecret_KeepsATokenPrefixedSecret(t *testing.T) {
+	ctx := context.Background()
+	oidcClient := retentionClient(nil)
+	instance := retentionInstance()
+	existing := credentialsSecret()
+	existing.Data["client_secret"] = []byte(tokenPrefixedSecretValue)
+	r := retentionReconciler(t, oidcClient, instance, existing)
+
+	creates := 0
+	apiClient := clientSecretClient(t, "must-not-be-minted", &creates)
+
+	observed := []pid.ClientSecretDto{secretWithPrefix("ours", tokenPrefixedSecretPrefix, time.Hour)}
+	if err := r.ReconcileSecret(ctx, oidcClient, instance, apiClient, observed, ""); err != nil {
+		t.Fatalf("ReconcileSecret: %v", err)
+	}
+	if creates != 0 {
+		t.Fatalf("expected the token-prefixed credential to be kept, got %d creates", creates)
+	}
+
+	stored := &corev1.Secret{}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(existing), stored); err != nil {
+		t.Fatalf("get credentials secret: %v", err)
+	}
+	if got := string(stored.Data["client_secret"]); got != tokenPrefixedSecretValue {
+		t.Fatalf("expected the existing credential to be kept, got %q", got)
 	}
 }
 
