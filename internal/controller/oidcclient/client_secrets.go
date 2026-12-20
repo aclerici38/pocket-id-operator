@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -82,7 +83,9 @@ func couldHoldClientSecret(secret pid.ClientSecretDto, value string) bool {
 	if !secret.IsActive {
 		return false
 	}
-	return secret.Prefix == "" || secret.Prefix == pocketid.SecretPrefix(value)
+	// Matching the recorded prefix rather than recomputing it holds across Pocket-ID versions,
+	// which record different lengths (v3.3 adds the pid_cs_ token prefix).
+	return secret.Prefix == "" || strings.HasPrefix(value, secret.Prefix)
 }
 
 // mintClientSecret creates a secret whose prefix no other secret on the client shares.

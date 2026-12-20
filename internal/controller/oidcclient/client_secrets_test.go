@@ -80,6 +80,18 @@ func TestResolveClientSecret(t *testing.T) {
 			wantID:  "ours",
 		},
 		{
+			name:    "matches a token-prefixed value by the characters after the token prefix",
+			stored:  "pid_cs_" + storedSecretValue,
+			secrets: []pid.ClientSecretDto{secretWithPrefix("other", "pid_cs_abcd", 0), secretWithPrefix("ours", "pid_cs_stor", 0)},
+			wantID:  "ours",
+		},
+		{
+			name:    "matches a token-prefixed value recorded by a Pocket-ID before v3.3",
+			stored:  "pid_cs_" + storedSecretValue,
+			secrets: []pid.ClientSecretDto{secretWithPrefix("ours", "pid_", 0)},
+			wantID:  "ours",
+		},
+		{
 			name:    "adopts the lone prefixless secret left by the upgrade",
 			stored:  storedSecretValue,
 			secrets: []pid.ClientSecretDto{secretWithPrefix("migrated", "", time.Hour)},

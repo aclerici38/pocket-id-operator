@@ -150,12 +150,20 @@ const (
 	ClientTypeCIMD = "cimd"
 )
 
+// clientSecretTokenPrefix starts every client secret Pocket-ID v3.3+ generates.
+const clientSecretTokenPrefix = "pid_cs_"
+
 // SecretPrefix returns the prefix Pocket-ID would record for value, or "" if it is too short.
+// The recorded characters follow the token prefix, which every generated secret shares.
 func SecretPrefix(value string) string {
-	if len(value) <= OIDCClientSecretPrefixLength {
+	n := OIDCClientSecretPrefixLength
+	if strings.HasPrefix(value, clientSecretTokenPrefix) {
+		n += len(clientSecretTokenPrefix)
+	}
+	if len(value) <= n {
 		return ""
 	}
-	return value[:OIDCClientSecretPrefixLength]
+	return value[:n]
 }
 
 // LooksLikeCIMDID reports whether a client ID is a metadata document URL. Pocket-ID refuses
