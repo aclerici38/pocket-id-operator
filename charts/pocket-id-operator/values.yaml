@@ -10,7 +10,7 @@ operator:
     # repository is the image repository.
     repository: "ghcr.io/aclerici38/pocket-id-operator"
     # tag is pinned by the release. Empty falls back to Chart.appVersion.
-    tag: "v1.1.0@sha256:f5e5634b61b92bd43ee924d680a2a6c3abbfb3917c27aec5008f991fd972b96a"
+    tag: "v1.2.0@sha256:6cab901f266bfe08de36e6df565bb23331015af5c9346b62992b3c8844918f74"
     # pullPolicy is the image pull policy.
     pullPolicy: "IfNotPresent"
 
