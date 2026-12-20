@@ -12,12 +12,15 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   groups:
+    # -- Rules aggregate away per-pod labels (pod, instance). During an operator rollout the old
+    # -- and new pods both export, so without it one-to-one matches fail on duplicate series and
+    # -- alerts resolve and re-fire under the new pod's labels, restarting their `for`.
     - name: pocket-id-operator
       rules:
         {{- if dig "PocketIDInstanceNotReady" "enabled" true $rules }}
         # -- Pocket-ID instance not ready for over 5 minutes
         - alert: PocketIDInstanceNotReady
-          expr: pocketid_operator_resource_ready{kind="PocketIDInstance"} == 0
+          expr: max by (kind, namespace, name) (pocketid_operator_resource_ready{kind="PocketIDInstance"}) == 0
           for: 5m
           labels:
             severity: critical
@@ -32,7 +35,7 @@ spec:
         {{- if dig "PocketIDResourceNotReady" "enabled" true $rules }}
         # -- Managed resource not ready for over 5 minutes
         - alert: PocketIDResourceNotReady
-          expr: pocketid_operator_resource_ready{kind!="PocketIDInstance"} == 0
+          expr: max by (kind, namespace, name) (pocketid_operator_resource_ready{kind!="PocketIDInstance"}) == 0
           for: 5m
           labels:
             severity: warning
@@ -84,14 +87,14 @@ spec:
         {{- if dig "PocketIDExternalDeletions" "enabled" true $rules }}
         # -- Resources deleted outside the operator
         - alert: PocketIDExternalDeletions
-          expr: increase(pocketid_operator_external_deletions_total[10m]) > 0
+          expr: sum by (kind) (increase(pocketid_operator_external_deletions_total[10m])) > 0
           labels:
             severity: warning
           annotations:
             summary: >-
               {{`{{ $labels.kind }}`}} resources deleted externally
             description: >-
-              {{`{{ $value }}`}} {{`{{ $labels.kind }}`}} resource(s) were deleted outside the
+              {{`{{ printf "%.0f" $value }}`}} {{`{{ $labels.kind }}`}} resource(s) were deleted outside the
               operator in the last 10 minutes. The operator will recreate them, but this
               may indicate manual interference or a competing controller.
         {{- end }}
@@ -99,7 +102,7 @@ spec:
         {{- if dig "PocketIDReconcileErrors" "enabled" true $rules }}
         # -- Controller reconciliation errors sustained over 10 minutes
         - alert: PocketIDReconcileErrors
-          expr: rate(controller_runtime_reconcile_total{result="error",job=~".*pocket-id-operator.*"}[5m]) > 0
+          expr: sum by (namespace, controller) (rate(controller_runtime_reconcile_total{result="error",job=~".*pocket-id-operator.*"}[5m])) > 0
           for: 10m
           labels:
             severity: warning
@@ -114,7 +117,7 @@ spec:
         {{- if dig "PocketIDWorkQueueBackup" "enabled" true $rules }}
         # -- Work queue depth growing, indicating the operator is falling behind
         - alert: PocketIDWorkQueueBackup
-          expr: workqueue_depth{job=~".*pocket-id-operator.*"} > 10
+          expr: max by (namespace, name) (workqueue_depth{job=~".*pocket-id-operator.*"}) > 10
           for: 10m
           labels:
             severity: warning
@@ -129,7 +132,7 @@ spec:
         {{- if dig "PocketIDOIDCClientPKCESupported" "enabled" true $rules }}
         # -- A client supports PKCE but has spec.pkceEnabled set to false
         - alert: PocketIDOIDCClientPKCESupported
-          expr: pocketid_operator_oidcclient_pkce_supported == 1
+          expr: max by (namespace, name) (pocketid_operator_oidcclient_pkce_supported) == 1
           for: 1m
           labels:
             severity: warning
@@ -144,14 +147,17 @@ spec:
         {{- if dig "PocketIDOIDCClientRotationFailing" "enabled" true $rules }}
         # -- A client-secret rotation failed in the last hour
         - alert: PocketIDOIDCClientRotationFailing
-          expr: increase(pocketid_operator_oidcclient_secret_rotations_total{result="error"}[1h]) > 0
+          expr: |-
+            sum by (namespace, name, trigger) (
+              increase(pocketid_operator_oidcclient_secret_rotations_total{result="error"}[1h])
+            ) > 0
           labels:
             severity: warning
           annotations:
             summary: >-
               Client-secret rotation failing for {{`{{ $labels.namespace }}`}}/{{`{{ $labels.name }}`}}
             description: >-
-              {{`{{ $value }}`}} client-secret rotation(s) for the PocketIDOIDCClient
+              {{`{{ printf "%.0f" $value }}`}} client-secret rotation(s) for the PocketIDOIDCClient
               {{`{{ $labels.namespace }}`}}/{{`{{ $labels.name }}`}} (trigger
               {{`{{ $labels.trigger }}`}}) failed in the last hour.
         {{- end }}
@@ -171,10 +177,11 @@ spec:
         - alert: PocketIDOIDCClientRotationOverdue
           expr: |-
             (
-              (pocketid_operator_oidcclient_rotation_enabled == 1)
-              and (
-                (time() - pocketid_operator_oidcclient_next_rotation_timestamp_seconds)
-                  > on(namespace, name) clamp_max(pocketid_operator_oidcclient_rotation_interval_seconds, 172800)
+              (max by (namespace, name) (pocketid_operator_oidcclient_rotation_enabled) == 1)
+              and on(namespace, name) (
+                (time() - max by (namespace, name) (pocketid_operator_oidcclient_next_rotation_timestamp_seconds))
+                  > on(namespace, name)
+                clamp_max(max by (namespace, name) (pocketid_operator_oidcclient_rotation_interval_seconds), 172800)
               )
             )
             unless on(namespace, name) pocketid_operator_oidcclient_rotation_window_open
