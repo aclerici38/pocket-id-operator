@@ -44,6 +44,8 @@ func TestSecretPrefix(t *testing.T) {
 		{name: "exactly the prefix length is not recorded", value: "abcd", want: ""},
 		{name: "shorter than the prefix length", value: "abc", want: ""},
 		{name: "empty", value: "", want: ""},
+		{name: "keeps the leading characters after the token prefix", value: "pid_cs_abcdefgh", want: "pid_cs_abcd"},
+		{name: "exactly the token prefix plus prefix length is not recorded", value: "pid_cs_abcd", want: ""},
 		// Pocket-ID slices bytes too, so a rune-aware "fix" here would silently disagree with it.
 		{name: "slices bytes, as Pocket-ID does", value: "√ab", want: "√a"},
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -39,50 +40,40 @@ func clientSecretOverlap(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient
 	return oidcClient.Spec.ClientSecretOverlap.Duration
 }
 
-// resolveClientSecret identifies the secret holding storedValue, or nil when it cannot be told
-// which one that is. Secrets with no prefix predate v2.14.0 and their values were never stored, so
-// a lone one is claimed — that is what lets an upgraded client keep its secret instead of rotating.
-//
-// Two secrets sharing a prefix are indistinguishable here, and the caller is told so rather than
-// given a guess: retiring the wrong one destroys the live credential, and the prefix that made
-// them ambiguous would then match the survivor, so no later reconcile could even detect it.
+// resolveClientSecret returns the secret holding storedValue, or nil if it can't be told apart.
+// The longest matching prefix wins; prefixless secrets (pre-v2.14.0) only win when nothing longer
+// matches. A tie on the longest prefix returns nil.
 func resolveClientSecret(storedValue string, secrets []pid.ClientSecretDto) *pid.ClientSecretDto {
-	if storedValue == "" || len(secrets) == 0 {
+	if storedValue == "" {
 		return nil
 	}
 
-	var byPrefix, byMissingPrefix []pid.ClientSecretDto
+	// Candidates of equal length share the same prefix.
+	var longest []pid.ClientSecretDto
 	for _, secret := range secrets {
+		if !couldHoldClientSecret(secret, storedValue) {
+			continue
+		}
 		switch {
-		case !couldHoldClientSecret(secret, storedValue):
-			// Expired, or a prefix that rules it out.
-		case secret.Prefix == "":
-			byMissingPrefix = append(byMissingPrefix, secret)
-		default:
-			byPrefix = append(byPrefix, secret)
+		case len(longest) == 0 || len(secret.Prefix) > len(longest[0].Prefix):
+			longest = []pid.ClientSecretDto{secret}
+		case len(secret.Prefix) == len(longest[0].Prefix):
+			longest = append(longest, secret)
 		}
 	}
-
-	// A prefix match is authoritative, so the prefixless secrets are only a fallback for the
-	// upgrade case where nothing carries a prefix at all.
-	candidates := byPrefix
-	if len(candidates) == 0 {
-		candidates = byMissingPrefix
-	}
-	if len(candidates) != 1 {
+	if len(longest) != 1 {
 		return nil
 	}
-	return &candidates[0]
+	return &longest[0]
 }
 
-// couldHoldClientSecret reports whether secret is consistent with holding value: still accepted by
-// Pocket-ID, and carrying either value's clear-text prefix or none at all. This is the candidate
-// set resolveClientSecret picks from, and the set nothing may delete on a guess.
+// couldHoldClientSecret reports whether secret is active and its prefix is empty or a prefix of value.
 func couldHoldClientSecret(secret pid.ClientSecretDto, value string) bool {
 	if !secret.IsActive {
 		return false
 	}
-	return secret.Prefix == "" || secret.Prefix == pocketid.SecretPrefix(value)
+	// Prefix length differs across Pocket-ID versions, so don't recompute it from value.
+	return secret.Prefix == "" || strings.HasPrefix(value, secret.Prefix)
 }
 
 // mintClientSecret creates a secret whose prefix no other secret on the client shares.
@@ -162,8 +153,8 @@ func deleteClientSecret(ctx context.Context, apiClient *pocketid.Client, clientI
 	return nil
 }
 
-// clientSecretPrefixTaken reports whether an active secret already carries prefix. Prefixless
-// secrets do not collide: a prefix match always wins over them, so one stays resolvable.
+// clientSecretPrefixTaken reports whether an active secret already carries prefix. Shorter
+// prefixes don't collide since resolveClientSecret prefers the longest match.
 func clientSecretPrefixTaken(prefix string, secrets []pid.ClientSecretDto) bool {
 	return prefix != "" && slices.ContainsFunc(secrets, func(secret pid.ClientSecretDto) bool {
 		return secret.IsActive && secret.Prefix == prefix
@@ -174,6 +165,7 @@ func clientSecretPrefixTaken(prefix string, secrets []pid.ClientSecretDto) bool 
 // resolveClientSecret it tolerates ambiguity, which is what makes it safe to drive a re-push:
 // secrets sharing a prefix are unresolvable but present, and re-pushing would add one every
 // reconcile.
+// A shorter matching prefix (e.g. a pre-v3.3 pid_) also counts as present.
 func clientSecretPresent(value string, secrets []pid.ClientSecretDto) bool {
 	return slices.ContainsFunc(secrets, func(secret pid.ClientSecretDto) bool {
 		return couldHoldClientSecret(secret, value)

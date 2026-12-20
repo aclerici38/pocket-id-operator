@@ -143,19 +143,28 @@ const (
 	// MaxOIDCClientSecrets is Pocket-ID's cap on secrets per client, expired ones included.
 	MaxOIDCClientSecrets = 20
 
-	// OIDCClientSecretPrefixLength is how much of a secret Pocket-ID keeps in clear text.
+	// OIDCClientSecretPrefixLength is how much of a secret Pocket-ID keeps in clear text, after
+	// any token prefix.
 	OIDCClientSecretPrefixLength = 4
 
 	// ClientTypeCIMD marks a client synthesized from an OAuth Client ID Metadata Document.
 	ClientTypeCIMD = "cimd"
 )
 
-// SecretPrefix returns the prefix Pocket-ID would record for value, or "" if it is too short.
+// clientSecretTokenPrefix starts every client secret Pocket-ID v3.3+ generates.
+const clientSecretTokenPrefix = "pid_cs_"
+
+// SecretPrefix returns the prefix Pocket-ID v3.3+ records for value, or "" if it is too short.
+// Only used by tests; older versions record a different length.
 func SecretPrefix(value string) string {
-	if len(value) <= OIDCClientSecretPrefixLength {
+	n := OIDCClientSecretPrefixLength
+	if strings.HasPrefix(value, clientSecretTokenPrefix) {
+		n += len(clientSecretTokenPrefix)
+	}
+	if len(value) <= n {
 		return ""
 	}
-	return value[:OIDCClientSecretPrefixLength]
+	return value[:n]
 }
 
 // LooksLikeCIMDID reports whether a client ID is a metadata document URL. Pocket-ID refuses

@@ -7,6 +7,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid"
 )
 
 // Since Pocket-ID v2.14.0 a client holds a set of secrets rather than one, and creating a secret
@@ -57,15 +59,13 @@ var _ = Describe("OIDC Client Secret Rotation", Ordered, func() {
 			Expect(clientSecretIDsFromPocketID(clientID)).To(HaveLen(1))
 		})
 
-		// The operator matches a stored credential against these prefixes to decide what to
-		// retire. If Pocket-ID ever changed how much it records, resolution would silently start
-		// picking the wrong secret, so the contract is pinned here rather than assumed.
-		It("should record the first four characters of the value in clear text", func() {
+		// The operator matches stored credentials against these prefixes; pin the format.
+		It("should record the value's prefix in clear text", func() {
 			secret := secretData(credentialsSecret, userNS, "client_secret")
-			Expect(len(secret)).To(BeNumerically(">", 4))
+			prefix := pocketid.SecretPrefix(secret)
+			Expect(prefix).NotTo(BeEmpty())
 
-			Expect(clientSecretPrefixesFromPocketID(clientID)).
-				To(ConsistOf(secret[:4]))
+			Expect(clientSecretPrefixesFromPocketID(clientID)).To(ConsistOf(prefix))
 		})
 	})
 
