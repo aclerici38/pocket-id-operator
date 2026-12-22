@@ -288,10 +288,11 @@ var _ = Describe("UserGroup State Sync", Ordered, func() {
 	})
 })
 
-var _ = Describe("EmailVerified Preservation", Ordered, func() {
-	// Verifies that the operator never resets a user's emailVerified status in Pocket-ID.
-	// A user created directly via the Pocket-ID API with emailVerified=true is adopted by
-	// a CR, and after multiple reconcile cycles the flag must remain true.
+var _ = Describe("EmailVerified Ownership", Ordered, func() {
+	// Verifies that the operator never resets a user's emailVerified status in Pocket-ID while
+	// spec.emailVerified is unset, and keeps it in sync once set. A user created directly via the
+	// Pocket-ID API with emailVerified=true is adopted by a CR, and after multiple reconcile
+	// cycles the flag must remain true.
 
 	const (
 		crName   = "sync-email-verified"
@@ -329,6 +330,13 @@ var _ = Describe("EmailVerified Preservation", Ordered, func() {
 		Expect(getUserEmailVerified(userID)).To(Equal("true"))
 	})
 
+	It("should set emailVerified in Pocket-ID once the spec sets it", func() {
+		Expect(patchObject("pocketiduser", crName, userNS, `{"spec":{"emailVerified":false}}`)).To(Succeed())
+
+		userID := getField("pocketiduser", crName, userNS, ".status.userID")
+		Eventually(getUserEmailVerified).WithArguments(userID).Should(Equal("false"))
+	})
+
 	cleanupAfterAll(func() {
 		deleteObject("pocketiduser", crName, userNS)
 		waitForResourceDeleted("pocketiduser", crName, userNS)
@@ -337,7 +345,40 @@ var _ = Describe("EmailVerified Preservation", Ordered, func() {
 	})
 })
 
+// Serial because every user created without spec.emailVerified starts with the instance's setting.
+var _ = Describe("EmailVerified Default", Serial, Ordered, func() {
+	const crName = "email-verified-default"
+
+	BeforeAll(func() {
+		setEmailsVerified("true")
+		DeferCleanup(setEmailsVerified, "false")
+	})
+
+	It("should create a user without spec.emailVerified as the instance's emailsVerified", func() {
+		createUserAndWaitReady(UserOptions{Name: crName, Email: "email-verified-default@example.local"})
+
+		waitForStatusField("pocketiduser", crName, userNS, ".status.emailVerified", "true")
+		userID := getField("pocketiduser", crName, userNS, ".status.userID")
+		Expect(getUserEmailVerified(userID)).To(Equal("true"))
+	})
+
+	cleanupAfterAll(func() {
+		deleteObject("pocketiduser", crName, userNS)
+		waitForResourceDeleted("pocketiduser", crName, userNS)
+	})
+})
+
 // --- User API Helpers ---
+
+// setEmailsVerified sets the shared instance's emailsVerified setting.
+func setEmailsVerified(value string) {
+	GinkgoHelper()
+	ctx, cancel := testCtx()
+	defer cancel()
+
+	err := pid.Check(pocketID.PatchApplicationConfigurations(ctx, pid.PatchApplicationConfigurationsJSONRequestBody{EmailsVerified: &value}))
+	Expect(err).NotTo(HaveOccurred(), "setting emailsVerified to %s", value)
+}
 
 // createUserInPocketIDWithVerifiedEmail creates a user out-of-band whose email is already
 // verified, so the operator's handling of an externally verified address can be observed.

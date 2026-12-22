@@ -42,6 +42,8 @@ type fakeUsers struct {
 	getStatus int
 	// createStatus, when set, answers every create.
 	createStatus int
+	// emailsVerified is the instance's emailsVerified setting.
+	emailsVerified string
 
 	calls      []string
 	created    map[string]any
@@ -104,6 +106,10 @@ func (f *fakeUsers) handler() http.Handler {
 		}
 		f.users = append(f.users, u)
 		pocketidtest.WriteJSON(w, http.StatusCreated, u)
+	})
+	mux.HandleFunc("GET /api/admin/application-configuration", func(w http.ResponseWriter, r *http.Request) {
+		f.calls = append(f.calls, "config")
+		pocketidtest.WriteJSON(w, http.StatusOK, []map[string]any{{"key": "emailsVerified", "type": "bool", "value": f.emailsVerified}})
 	})
 	mux.HandleFunc("PATCH /api/admin/users/{id}", func(w http.ResponseWriter, r *http.Request) {
 		f.calls = append(f.calls, "patch "+r.PathValue("id"))
@@ -221,20 +227,27 @@ func TestCreateOrAdoptUser(t *testing.T) {
 		users        []map[string]any
 		createStatus int
 		managed      bool
-		wantID       string
-		wantCalls    []string
+		// emailVerified is the spec's, emailsVerified the instance's.
+		emailVerified  *bool
+		emailsVerified string
+		wantVerified   bool
+		wantID         string
+		wantCalls      []string
 	}{
 		// Creating would be rejected as a duplicate primary key.
 		{name: "adopts the user carrying the declared ID", declaredID: declaredUserID,
 			users:  []map[string]any{pocketIDUser(declaredUserID, "renamed-alice", "")},
 			wantID: declaredUserID, wantCalls: []string{"get " + declaredUserID}},
 		{name: "creates with the declared ID when absent", declaredID: declaredUserID,
-			wantID: declaredUserID, wantCalls: []string{"get " + declaredUserID, "create"}},
-		{name: "creates without an ID lookup when none is declared",
+			wantID: declaredUserID, wantCalls: []string{"get " + declaredUserID, "config", "create"}},
+		// The Pocket-ID UI also defaults a new user's emailVerified to the instance's setting.
+		{name: "creates without an ID lookup when none is declared", emailsVerified: "true",
+			wantVerified: true, wantID: "generated-id", wantCalls: []string{"config", "create"}},
+		{name: "creates with the spec's emailVerified over the instance's", emailVerified: new(false), emailsVerified: "true",
 			wantID: "generated-id", wantCalls: []string{"create"}},
 		{name: "adopts by username when the create conflicts", createStatus: http.StatusConflict,
 			users:  []map[string]any{pocketIDUser("existing-id", "alice", "alice@example.com")},
-			wantID: "existing-id", wantCalls: []string{"create", "list alice"}},
+			wantID: "existing-id", wantCalls: []string{"config", "create", "list alice"}},
 		{name: "refuses a user another resource manages", declaredID: declaredUserID, managed: true,
 			users:     []map[string]any{pocketIDUser(declaredUserID, "renamed-alice", "")},
 			wantCalls: []string{"get " + declaredUserID}},
@@ -244,8 +257,9 @@ func TestCreateOrAdoptUser(t *testing.T) {
 			user := &pocketidinternalv1alpha1.PocketIDUser{
 				ObjectMeta: metav1.ObjectMeta{Name: "alice", Namespace: "default"},
 				Spec: pocketidinternalv1alpha1.PocketIDUserSpec{
-					UserID: tt.declaredID,
-					Email:  pocketidinternalv1alpha1.StringValue{Value: "alice@example.com"},
+					UserID:        tt.declaredID,
+					Email:         pocketidinternalv1alpha1.StringValue{Value: "alice@example.com"},
+					EmailVerified: tt.emailVerified,
 				},
 			}
 			objs := []client.Object{user}
@@ -256,7 +270,7 @@ func TestCreateOrAdoptUser(t *testing.T) {
 			}
 			fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(objs...).WithStatusSubresource(user).Build()
 			r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
-			f := &fakeUsers{users: tt.users, createStatus: tt.createStatus}
+			f := &fakeUsers{users: tt.users, createStatus: tt.createStatus, emailsVerified: tt.emailsVerified}
 			requeue, err := r.createOrAdoptUser(context.Background(), user, f.client(t))
 			if tt.managed {
 				if !errors.Is(err, common.ErrAlreadyManaged) {
@@ -270,6 +284,9 @@ func TestCreateOrAdoptUser(t *testing.T) {
 			}
 			if f.created != nil && f.created["id"] != nil != (tt.declaredID != "") {
 				t.Errorf("create body id = %v, want present only when declared", f.created["id"])
+			}
+			if f.created != nil && f.created["emailVerified"] != tt.wantVerified {
+				t.Errorf("create body emailVerified = %v, want %v", f.created["emailVerified"], tt.wantVerified)
 			}
 
 			latest := &pocketidinternalv1alpha1.PocketIDUser{}

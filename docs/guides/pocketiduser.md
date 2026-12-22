@@ -33,6 +33,8 @@ Unset fields fall back to defaults, since Pocket-ID requires some of them:
 
 `email` has no default. Pocket-ID rejects a user without one unless the instance sets `spec.userManagement.requireUserEmail: false`, and the error shows on the user's `Ready` condition.
 
+`spec.emailVerified` is kept in sync with Pocket-ID once set. Left unset, a new user starts with the instance's `emailsVerified` setting, and the operator never changes it afterwards.
+
 The operator writes the profile as stored in Pocket-ID to a Secret named `<user>-user-data`, with the same five keys. Its name is recorded in `status.userInfoSecretName`.
 
 ## Adopting Existing Users

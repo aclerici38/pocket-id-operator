@@ -362,19 +362,31 @@ func (r *Reconciler) buildUserInput(ctx context.Context, user *pocketidinternalv
 	return userInput{username: username, firstName: firstName, lastName: lastName, email: email, displayName: displayName}, nil
 }
 
-// userPatch is every profile field the operator manages. emailVerified is managed by Pocket-ID,
-// and the ID can only be set at creation.
+// userPatch is every profile field the operator manages. An unset emailVerified is left to
+// Pocket-ID, and the ID can only be set at creation.
 func userPatch(user *pocketidinternalv1alpha1.PocketIDUser, input userInput) pid.PatchUserJSONRequestBody {
 	return pid.PatchUserJSONRequestBody{
-		Username:    &input.username,
-		FirstName:   &input.firstName,
-		LastName:    &input.lastName,
-		Email:       pocketid.NullIfEmpty(input.email),
-		DisplayName: &input.displayName,
-		IsAdmin:     &user.Spec.Admin,
-		Disabled:    &user.Spec.Disabled,
-		Locale:      pocketid.NullIfEmpty(user.Spec.Locale),
+		Username:      &input.username,
+		FirstName:     &input.firstName,
+		LastName:      &input.lastName,
+		Email:         pocketid.NullIfEmpty(input.email),
+		EmailVerified: user.Spec.EmailVerified,
+		DisplayName:   &input.displayName,
+		IsAdmin:       &user.Spec.Admin,
+		Disabled:      &user.Spec.Disabled,
+		Locale:        pocketid.NullIfEmpty(user.Spec.Locale),
 	}
+}
+
+// emailsVerified reads the instance's emailsVerified setting, which the Pocket-ID UI also
+// defaults a new user's emailVerified to.
+func emailsVerified(ctx context.Context, apiClient *pocketid.Client) (bool, error) {
+	configs, err := pid.Decode[[]pid.AppConfigVariableDto](apiClient.ListAllApplicationConfigurations(ctx))
+	if err != nil {
+		return false, fmt.Errorf("read application configuration: %w", err)
+	}
+	i := slices.IndexFunc(configs, func(c pid.AppConfigVariableDto) bool { return c.Key == "emailsVerified" })
+	return i >= 0 && configs[i].Value == "true", nil
 }
 
 // createOrAdoptUser handles creation or adoption when no status ID exists.
@@ -405,14 +417,22 @@ func (r *Reconciler) createOrAdoptUser(ctx context.Context, user *pocketidintern
 	created, _, err := common.CreateOrAdopt(ctx, "PocketIDUser", input.username,
 		func() (*pid.UserDto, error) {
 			body := pid.UserCreateDto{
-				Username:    input.username,
-				FirstName:   patch.FirstName,
-				LastName:    patch.LastName,
-				Email:       patch.Email,
-				DisplayName: patch.DisplayName,
-				IsAdmin:     patch.IsAdmin,
-				Disabled:    patch.Disabled,
-				Locale:      patch.Locale,
+				Username:      input.username,
+				FirstName:     patch.FirstName,
+				LastName:      patch.LastName,
+				Email:         patch.Email,
+				EmailVerified: patch.EmailVerified,
+				DisplayName:   patch.DisplayName,
+				IsAdmin:       patch.IsAdmin,
+				Disabled:      patch.Disabled,
+				Locale:        patch.Locale,
+			}
+			if body.EmailVerified == nil {
+				verified, err := emailsVerified(ctx, apiClient)
+				if err != nil {
+					return nil, err
+				}
+				body.EmailVerified = &verified
 			}
 			// Pocket-ID generates an ID unless the spec declares one.
 			if id != "" {

@@ -24,9 +24,9 @@ import (
 )
 
 // A field left out of a PATCH keeps its value in Pocket-ID, so every managed field has to be
-// sent every time, empty ones included. emailVerified, userGroupIds and id are left to Pocket-ID.
+// sent every time, empty ones included. An unset emailVerified, userGroupIds and id are left to Pocket-ID.
 func TestUserPatch(t *testing.T) {
-	full := &pocketidinternalv1alpha1.PocketIDUser{Spec: pocketidinternalv1alpha1.PocketIDUserSpec{Admin: true, Disabled: true, Locale: "de"}}
+	full := &pocketidinternalv1alpha1.PocketIDUser{Spec: pocketidinternalv1alpha1.PocketIDUserSpec{Admin: true, Disabled: true, EmailVerified: new(false), Locale: "de"}}
 	tests := map[string]struct {
 		user  *pocketidinternalv1alpha1.PocketIDUser
 		input userInput
@@ -37,7 +37,7 @@ func TestUserPatch(t *testing.T) {
 			input: userInput{username: "alice", firstName: "Alice", lastName: "Smith", email: "alice@example.com", displayName: "Alice Smith"},
 			want: map[string]any{
 				"username": "alice", "firstName": "Alice", "lastName": "Smith", "email": "alice@example.com",
-				"displayName": "Alice Smith", "isAdmin": true, "disabled": true, "locale": "de",
+				"displayName": "Alice Smith", "isAdmin": true, "disabled": true, "emailVerified": false, "locale": "de",
 			},
 		},
 		// An empty email collides on the unique index, so it goes out as null, like locale.
