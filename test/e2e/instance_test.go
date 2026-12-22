@@ -242,7 +242,7 @@ var _ = Describe("PocketIDInstance Multi-Instance Features", func() {
 				Namespace: instanceNS,
 				APIAccess: []APIAccessGrant{{
 					BuiltIn:           true,
-					ClientPermissions: []string{"users:read", "users:write", "users:login-codes"},
+					ClientPermissions: []string{"config:read", "users:read", "users:write", "users:login-codes"},
 				}},
 			})
 			appURL := getField("pocketidinstance", instanceName, instanceNS, ".spec.appUrl")
