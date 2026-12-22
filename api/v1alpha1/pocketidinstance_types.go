@@ -117,7 +117,7 @@ type S3Config struct {
 	DisableDefaultIntegrityChecks *bool `json:"disableDefaultIntegrityChecks,omitempty"`
 }
 
-// FrancisConfig connects Pocket-ID to a standalone Francis actor runtime. Set one of hostPSK or hostJWTFile.
+// FrancisConfig connects Pocket-ID to a standalone Francis actor runtime. Set at most one of hostPSK or hostJWTFile.
 type FrancisConfig struct {
 	// Addresses (host:port) of the runtime.
 	// Sets FRANCIS_RUNTIME_ADDRESS. See https://pocket-id.org/docs/configuration/environment-variables.

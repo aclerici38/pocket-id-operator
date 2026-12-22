@@ -91,7 +91,7 @@ PodDisruptionBudgetConfig configures the instance's PodDisruptionBudget.
 
 <sup>[↩ PocketIDInstance.spec](#pocketidinstancespec)</sup>
 
-FrancisConfig connects Pocket-ID to a standalone Francis actor runtime. Set one of hostPSK or hostJWTFile.
+FrancisConfig connects Pocket-ID to a standalone Francis actor runtime. Set at most one of hostPSK or hostJWTFile.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
