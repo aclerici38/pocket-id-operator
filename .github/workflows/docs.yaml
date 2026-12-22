@@ -74,7 +74,6 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.6.2
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: "2026.12.14"
           install_args: uv pypi:zensical
 

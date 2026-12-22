@@ -32,7 +32,6 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.6.2
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: "2026.12.14"
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           install_args: golangci-lint

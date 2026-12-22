@@ -69,7 +69,6 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.6.2
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: "2026.12.14"
           install_args: "yq"
 
@@ -248,7 +247,6 @@ jobs:
         if: ${{ needs.plan.outputs.needs_bump == 'true' || needs.plan.outputs.bump_main == 'true' }}
         uses: jdx/mise-action@v5.6.2
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: "2026.12.14"
           install_args: "sd yq"
 
@@ -347,7 +345,6 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.6.2
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: "2026.12.14"
           install_args: "aqua:orhun/git-cliff"
 
@@ -464,7 +461,6 @@ jobs:
         if: ${{ needs.prepare.outputs.promote != 'true' }}
         uses: jdx/mise-action@v5.6.2
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: "2026.12.14"
           install_args: "aqua:orhun/git-cliff"
 
