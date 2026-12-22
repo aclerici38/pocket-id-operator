@@ -1918,6 +1918,11 @@ func (in *PocketIDUserSpec) DeepCopyInto(out *PocketIDUserSpec) {
 		*out = new(corev1.LocalObjectReference)
 		**out = **in
 	}
+	if in.EmailVerified != nil {
+		in, out := &in.EmailVerified, &out.EmailVerified
+		*out = new(bool)
+		**out = **in
+	}
 	if in.APIKeys != nil {
 		in, out := &in.APIKeys, &out.APIKeys
 		*out = make([]APIKeySpec, len(*in))

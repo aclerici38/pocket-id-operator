@@ -6536,6 +6536,11 @@ spec:
                 x-kubernetes-validations:
                 - message: set at most one of value or valueFrom
                   rule: '!(has(self.value) && has(self.valueFrom))'
+              emailVerified:
+                description: |-
+                  EmailVerified marks the user's email as verified, and is kept in sync when set.
+                  If unset, a new user follows the instance's emailsVerified setting and Pocket-ID manages it afterwards.
+                type: boolean
               firstName:
                 description: First name of the user. Defaults to the username. Can
                   be a plain value or reference a secret.

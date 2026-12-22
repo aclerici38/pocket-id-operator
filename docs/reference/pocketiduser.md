@@ -24,6 +24,7 @@ PocketIDUserSpec defines the desired state of PocketIDUser.
 | `userInfoSecretRef` | [LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#localobjectreference-v1-core) |  |  | UserInfoSecretRef references a single Secret containing sensitive user profile fields. Values from the secret are evaluated last, so spec.username will override the username key in this secret.<br />Keys: username, firstName, lastName, email, displayName |
 | `admin` | boolean |  | `false` | Set this user as an admin. |
 | `disabled` | boolean |  | `false` | Disabled indicates whether the user account is disabled. |
+| `emailVerified` | boolean |  |  | EmailVerified marks the user's email as verified, and is kept in sync when set.<br />If unset, a new user follows the instance's emailsVerified setting and Pocket-ID manages it afterwards. |
 | `locale` | string |  |  | Locale is the user's preferred locale (e.g., "en", "de", "fr"). |
 | [`apiKeys`](#pocketiduserspecapikeys) | []object |  |  | APIKeys is a list of API keys to create for this user. |
 | [`customClaims`](#pocketiduserspeccustomclaims) | []object |  |  | CustomClaims are additional claims to attach to this user. User claims take precedence over claims inherited from the user's groups. |

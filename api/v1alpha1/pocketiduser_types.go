@@ -136,6 +136,11 @@ type PocketIDUserSpec struct {
 	// +optional
 	Disabled bool `json:"disabled,omitempty"`
 
+	// EmailVerified marks the user's email as verified, and is kept in sync when set.
+	// If unset, a new user follows the instance's emailsVerified setting and Pocket-ID manages it afterwards.
+	// +optional
+	EmailVerified *bool `json:"emailVerified,omitempty"`
+
 	// Locale is the user's preferred locale (e.g., "en", "de", "fr").
 	// +optional
 	Locale string `json:"locale,omitempty"`

@@ -12,6 +12,6 @@ The scopes an API key or OIDC client needs for the operator to manage each resou
 | [PocketIDCustomScope](pocketidcustomscope.md) | `claim-mapping-policies:read`, `claim-mapping-policies:write` |
 | [PocketIDInstance](pocketidinstance.md) | `apis:read`, `apis:write`, `config:write` |
 | [PocketIDOIDCClient](pocketidoidcclient.md) | `apis:read`, `apis:write`, `claim-mapping-policies:read`, `clients:read`, `clients:write`, `groups:read`, `users:read` |
-| [PocketIDUser](pocketiduser.md) | `users:login-codes`, `users:read`, `users:write` |
+| [PocketIDUser](pocketiduser.md) | `config:read`, `users:login-codes`, `users:read`, `users:write` |
 | [PocketIDUserGroup](pocketidusergroup.md) | `groups:read`, `groups:write`, `users:read` |
-| All | `apis:read`, `apis:write`, `claim-mapping-policies:read`, `claim-mapping-policies:write`, `clients:read`, `clients:write`, `config:write`, `groups:read`, `groups:write`, `users:login-codes`, `users:read`, `users:write` |
+| All | `apis:read`, `apis:write`, `claim-mapping-policies:read`, `claim-mapping-policies:write`, `clients:read`, `clients:write`, `config:read`, `config:write`, `groups:read`, `groups:write`, `users:login-codes`, `users:read`, `users:write` |

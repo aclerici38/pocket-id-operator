@@ -7506,6 +7506,13 @@
                           }
                         ]
                       },
+                      "emailVerified": {
+                        "description": "EmailVerified marks the user's email as verified, and is kept in sync when set.\nIf unset, a new user follows the instance's emailsVerified setting and Pocket-ID manages it afterwards.",
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
                       "firstName": {
                         "additionalProperties": false,
                         "description": "First name of the user. Defaults to the username. Can be a plain value or reference a secret.",
