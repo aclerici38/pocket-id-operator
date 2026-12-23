@@ -65,6 +65,39 @@ func TestReconcile_FailedStepRunsTheRestAndSetsNotReady(t *testing.T) {
 	}
 }
 
+// With PVCs disabled, enabling persistence must leave the running workload alone.
+func TestReconcile_DisabledPVCKeepsWorkload(t *testing.T) {
+	ctx := context.Background()
+	inst := managedInstance("ghcr.io/pocket-id/pocket-id:v3.3.0")
+	inst.Spec.Persistence.Enabled = true
+	r := newManagedReconciler(t, inst, "3.3.0")
+	r.Disabled.PersistentVolumeClaims = true
+
+	key := client.ObjectKeyFromObject(inst)
+	running := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: inst.Name, Namespace: inst.Namespace}}
+	if err := r.Create(ctx, running); err != nil {
+		t.Fatalf("create Deployment: %v", err)
+	}
+	if _, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: key}); err == nil {
+		t.Fatal("Reconcile: want the disabled PVC error, got nil")
+	}
+
+	deployment := &appsv1.Deployment{}
+	if err := r.Get(ctx, key, deployment); err != nil {
+		t.Fatalf("get Deployment: %v", err)
+	}
+	if deployment.ResourceVersion != running.ResourceVersion {
+		t.Error("the Deployment was updated to use a PVC that will never exist")
+	}
+	got := &pocketidinternalv1alpha1.PocketIDInstance{}
+	if err := r.Get(ctx, key, got); err != nil {
+		t.Fatalf("get instance: %v", err)
+	}
+	if c := meta.FindStatusCondition(got.Status.Conditions, "Ready"); c == nil || c.Status != metav1.ConditionFalse || c.Reason != "VolumeFailed" {
+		t.Errorf("Ready = %+v, want False/VolumeFailed", c)
+	}
+}
+
 // Without Gateway API at startup, an enabled route restarts the operator once the CRD is
 // installed, and otherwise fails the step.
 func TestReconcileHTTPRoute_RestartsOnceTheCRDIsInstalled(t *testing.T) {

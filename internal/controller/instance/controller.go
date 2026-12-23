@@ -225,6 +225,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	var draining bool
 	apiKey, err := r.ensureStaticAPIKeySecret(ctx, instance)
 	check("StaticAPIKeySecretFailed", err)
+	// With PVCs disabled this only checks the spec. Don't replace a running pod with one whose PVC will never exist.
+	if err == nil && r.Disabled.PersistentVolumeClaims {
+		err = r.reconcileVolume(ctx, instance)
+	}
 	if err == nil {
 		draining, err = r.reconcileWorkload(ctx, instance, apiKey)
 		check("WorkloadFailed", err)
