@@ -9663,6 +9663,11 @@
                   "default": 1,
                   "minimum": 1
                 },
+                "leaderElection": {
+                  "type": "boolean",
+                  "description": "Use leader election to keep one operator pod active. Can only be false with 1 replica, and sets the Recreate strategy",
+                  "default": true
+                },
                 "image": {
                   "type": "object",
                   "additionalProperties": false,

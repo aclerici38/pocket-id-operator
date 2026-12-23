@@ -4,6 +4,9 @@
 operator:
   # replicas is the number of operator pods. Leader election keeps one active.
   replicas: 1
+  # leaderElection makes sure only one operator pod is active. Set to false if you only need 1 replica
+  # and want fewer API server requests. Updates then stop the old pod before starting the new one.
+  leaderElection: true
 
   # image is the operator container image.
   image:
