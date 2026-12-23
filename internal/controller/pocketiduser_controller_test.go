@@ -313,6 +313,36 @@ var _ = Describe("PocketIDUser Controller", func() {
 		)
 	})
 
+	Context("API key name validation", func() {
+		newUser := func(name, key string) *pocketidinternalv1alpha1.PocketIDUser {
+			return &pocketidinternalv1alpha1.PocketIDUser{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+				Spec: pocketidinternalv1alpha1.PocketIDUserSpec{
+					APIKeys: []pocketidinternalv1alpha1.APIKeySpec{{Name: key, Scopes: []string{"account:read"}}},
+				},
+			}
+		}
+
+		It("Should accept a name with hyphens and dots", func() {
+			user := newUser("test-key-name-valid", "ci-key.v2")
+			Expect(k8sClient.Create(ctx, user)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, user) })
+		})
+
+		DescribeTable("Should reject a name that can't be used in a Secret name",
+			func(key string) {
+				err := k8sClient.Create(ctx, newUser("test-key-name-invalid", key))
+				Expect(errors.IsInvalid(err)).To(BeTrue(), "got %v", err)
+				Expect(err.Error()).To(ContainSubstring("spec.apiKeys[0].name"))
+			},
+			Entry("uppercase", "CI-key"),
+			Entry("space", "ci key"),
+			Entry("underscore", "ci_key"),
+			Entry("slash", "ci/key"),
+			Entry("consecutive dots", "ci..key"),
+		)
+	})
+
 	Context("List key uniqueness", func() {
 		It("Should reject two API keys with the same name", func() {
 			key := pocketidinternalv1alpha1.APIKeySpec{Name: "ci", Scopes: []string{"account:read"}}

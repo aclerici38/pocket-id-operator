@@ -35,10 +35,11 @@ type StringValue struct {
 
 // APIKeySpec defines the desired state of an API key.
 type APIKeySpec struct {
-	// Name of the API key (3-50 characters).
+	// Name of the API key (3-50 characters). Used in the name of its token Secret, so only lowercase letters, digits, '-' and '.' are allowed.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=3
 	// +kubebuilder:validation:MaxLength=50
+	// +kubebuilder:validation:Pattern=`^[a-z0-9-]+(\.[a-z0-9-]+)*$`
 	Name string `json:"name"`
 
 	// ExpiresAt is the expiration time in RFC3339 format (e.g., "2030-01-01T00:00:00Z").
