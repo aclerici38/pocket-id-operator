@@ -75,8 +75,8 @@ var _ = Describe("OIDC Client Group Restriction Back-Channel Logout", Ordered, f
 	BeforeAll(func() {
 		deployLogoutReceiver(receiverName)
 
-		createUserAndWaitReady(UserOptions{Name: memberName})
-		createUserAndWaitReady(UserOptions{Name: outsiderName})
+		createUserAndWaitReady(UserOptions{Name: memberName, LoginCodeOnCreate: true})
+		createUserAndWaitReady(UserOptions{Name: outsiderName, LoginCodeOnCreate: true})
 		memberID = waitForStatusFieldNotEmpty("pocketiduser", memberName, userNS, ".status.userID")
 		outsiderID = waitForStatusFieldNotEmpty("pocketiduser", outsiderName, userNS, ".status.userID")
 
@@ -94,7 +94,7 @@ var _ = Describe("OIDC Client Group Restriction Back-Channel Logout", Ordered, f
 		clientID = waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 
 		for _, user := range []string{memberName, outsiderName} {
-			token := waitForStatusFieldNotEmpty("pocketiduser", user, userNS, ".status.oneTimeLoginToken")
+			token := waitForSecretKey(user+"-login-code", userNS, "code")
 			authorizeOIDCClient(pocketIDSessionForOneTimeToken(token), clientID, callbackURL)
 		}
 	})

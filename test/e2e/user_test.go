@@ -44,18 +44,6 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 		It("should leave email unset", func() {
 			Expect(secretData(userName+"-user-data", userNS, "email")).To(BeEmpty())
 		})
-
-		It("should set one-time login status fields", func() {
-			Eventually(func(g Gomega) {
-				token := getField("pocketiduser", userName, userNS, ".status.oneTimeLoginToken")
-				loginURL := getField("pocketiduser", userName, userNS, ".status.oneTimeLoginURL")
-				expiresAt := getField("pocketiduser", userName, userNS, ".status.oneTimeLoginExpiresAt")
-				g.Expect(token).NotTo(BeEmpty())
-				g.Expect(loginURL).To(ContainSubstring("/lc/"))
-				g.Expect(loginURL).To(ContainSubstring(token))
-				g.Expect(expiresAt).NotTo(BeEmpty())
-			}).Should(Succeed())
-		})
 	})
 
 	// Pocket-ID requires an email by default, and the operator must not invent one to get past it.
@@ -469,68 +457,50 @@ var _ = Describe("PocketIDUser", Ordered, func() {
 		)
 	})
 
-	Context("One-Time Login Token", func() {
-		It("should store login details in status with future expiry", func() {
-			const userName = "test-login-token-user"
-
-			createUserAndWaitReady(UserOptions{Name: userName})
-
-			Eventually(func(g Gomega) {
-				token := getField("pocketiduser", userName, userNS, ".status.oneTimeLoginToken")
-				loginURL := getField("pocketiduser", userName, userNS, ".status.oneTimeLoginURL")
-				expiresAt := getField("pocketiduser", userName, userNS, ".status.oneTimeLoginExpiresAt")
-
-				g.Expect(token).NotTo(BeEmpty())
-				g.Expect(loginURL).To(ContainSubstring("/lc/"))
-				g.Expect(loginURL).To(ContainSubstring(token))
-				g.Expect(expiresAt).NotTo(BeEmpty())
-
-				parsed, err := time.Parse(time.RFC3339, expiresAt)
-				g.Expect(err).NotTo(HaveOccurred())
-				g.Expect(parsed.After(time.Now().Add(-time.Second))).To(BeTrue())
-			}).Should(Succeed())
-		})
-
+	Context("Login Codes", func() {
 		// Pocket-ID derives the login code's length from the TTL requested when minting
 		// it: a TTL of 15m or less yields the short 6-character code built for the email
-		// login flow, anything longer yields the long link code. The page behind
-		// status.oneTimeLoginURL only submits a 6-character code when
+		// login flow, anything longer yields the long link code. The page behind the
+		// Secret's url only submits a 6-character code when
 		// emailLoginCodes is not disabled, so a short code leaves the
 		// link unusable in a browser even though the exchange endpoint still accepts it.
-		// That is why the session-exchange test below cannot catch this on its own.
+		// That is why redeeming codes below cannot catch this on its own.
 		It("should issue the long link login code", func() {
 			const userName = "test-login-code-length"
 			// Pocket-ID's shortTokenLength, the code the browser login page cannot submit.
 			const shortLoginCodeLength = 6
 
-			createUserAndWaitReady(UserOptions{Name: userName})
+			createUserAndWaitReady(UserOptions{Name: userName, LoginCodeOnCreate: true})
 
-			token := waitForStatusFieldNotEmpty("pocketiduser", userName, userNS,
-				".status.oneTimeLoginToken")
+			code := waitForSecretKey(userName+"-login-code", userNS, "code")
 
 			By("confirming email login codes are disabled, so the page requires the long code")
 			Expect(getAppConfigFieldFromPocketID("emailLoginCodes")).To(Equal("disabled"))
 
-			Expect(len(token)).To(BeNumerically(">", shortLoginCodeLength),
+			Expect(len(code)).To(BeNumerically(">", shortLoginCodeLength),
 				"expected the long link code; a %d-character code means either "+
 					"DefaultLoginTokenExpiryMin dropped to Pocket-ID's short-code threshold "+
 					"or Pocket-ID raised that threshold past the TTL we request",
 				shortLoginCodeLength)
 		})
 
-		It("should exchange the one-time access token for a session", func() {
-			const userName = "test-login-token-exchange"
+		It("should sign the user in with the codes from creation and from the annotation", func() {
+			const userName = "test-login-code-exchange"
 
-			createUserAndWaitReady(UserOptions{Name: userName})
+			createUserAndWaitReady(UserOptions{Name: userName, LoginCodeOnCreate: true})
 
-			var token string
+			secretName := waitForStatusFieldNotEmpty("pocketiduser", userName, userNS, ".status.loginCode.secretName")
+			code := secretData(secretName, userNS, "code")
+			Expect(secretData(secretName, userNS, "url")).To(HaveSuffix("/lc/" + code))
+			Expect(pocketIDUsernameForOneTimeToken(code)).To(Equal(userName))
+
+			Expect(annotateObject("pocketiduser", userName, userNS, "pocketid.internal/generate-login-code=true")).To(Succeed())
+			var newCode string
 			Eventually(func(g Gomega) {
-				token = getField("pocketiduser", userName, userNS, ".status.oneTimeLoginToken")
-				g.Expect(token).NotTo(BeEmpty())
+				newCode = secretData(secretName, userNS, "code")
+				g.Expect(newCode).NotTo(Or(BeEmpty(), Equal(code)))
 			}).Should(Succeed())
-
-			By("redeeming the token and verifying the session belongs to that user")
-			Expect(pocketIDUsernameForOneTimeToken(token)).To(Equal(userName))
+			Expect(pocketIDUsernameForOneTimeToken(newCode)).To(Equal(userName))
 		})
 	})
 

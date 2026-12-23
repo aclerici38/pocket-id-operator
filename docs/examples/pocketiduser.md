@@ -77,6 +77,14 @@ spec:
     value: "jsmith@example.com"
 ```
 
+## Generate a Login Code
+
+```sh
+kubectl annotate pocketiduser <name> -n <namespace> pocketid.internal/generate-login-code='true'
+kubectl get secret <name>-login-code -n <namespace> -o jsonpath='{.data.code}' | base64 -d
+kubectl get secret <name>-login-code -n <namespace> -o jsonpath='{.data.url}' | base64 -d
+```
+
 ## Custom Claims
 
 ```yaml

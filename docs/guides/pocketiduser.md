@@ -49,7 +49,19 @@ By default Pocket-ID assigns the user ID. Set `spec.userID` to pin it instead, w
 
 ## Logging In
 
-The first time the operator reconciles a user, whether created or adopted, it generates a one-time login code valid for 60 minutes and writes it to `status.oneTimeLoginToken`. `status.oneTimeLoginURL` holds a link that signs the user in with the code, built from the instance's `spec.appUrl` (or `spec.external.url` for an external instance), falling back to its internal Service URL. Both are cleared from status once the code expires, and the operator does not generate another.
+The operator can generate a one-time login code for a user, valid for 60 minutes:
+
+- **On creation:** set `spec.loginCodeOnCreate: true`. Only a user the operator creates in Pocket-ID gets a code, not an [adopted](#adopting-existing-users) one.
+- **At any time:** set the [`pocketid.internal/generate-login-code: "true"`](annotations.md#pocketiduser) annotation. It replaces any code already in the Secret, but the replaced code still works until its own 60 minutes are up. See [example](../examples/pocketiduser.md#generate-a-login-code).
+
+The code is written to a Secret named `<user>-login-code`, with these keys:
+
+- `code`: the login code.
+- `url`: a link that signs the user in with the code, built from the instance's `spec.appUrl` (or `spec.external.url` for an external instance). Left out if the instance sets no `spec.appUrl`.
+
+`status.loginCode` holds the Secret's name and when the code expires. Once it does, the operator deletes the Secret and clears the status, whether or not the code was used. Deleting the Secret earlier clears the status too.
+
+If a code can't be generated, the user reports `Ready=False` with reason `LoginCodeError` and the operator retries.
 
 ## Custom Claims
 
@@ -75,4 +87,4 @@ During key issuance, a status entry without an ID records the pending request. O
 
 By default, deleting a `PocketIDUser` does **not** delete the user from Pocket-ID, so an accidental deletion of the resource doesn't force the user to re-register their passkeys. To delete the user from Pocket-ID along with the resource, set the [`pocketid.internal/delete-from-pocket-id: "true"`](annotations.md#pocketiduser) annotation. See [example](../examples/pocketiduser.md#delete-from-pocket-id-with-the-resource).
 
-Either way, the operator-created API key Secrets and the `<user>-user-data` Secret are removed with the resource. Deletion is blocked while a [`PocketIDUserGroup`](pocketidusergroup.md) still references the user in `spec.users.userRefs`.
+Either way, the operator-created API key Secrets, the `<user>-user-data` Secret and any `<user>-login-code` Secret are removed with the resource. Deletion is blocked while a [`PocketIDUserGroup`](pocketidusergroup.md) still references the user in `spec.users.userRefs`.
