@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	corev1apply "k8s.io/client-go/applyconfigurations/core/v1"
@@ -41,6 +42,29 @@ func userInfoInputSecretName(user *pocketidinternalv1alpha1.PocketIDUser) string
 
 func userInfoOutputSecretName(userName string) string {
 	return fmt.Sprintf("%s-user-data", userName)
+}
+
+var errSecretConflict = errors.New("user Secret conflict")
+
+// checkSecretWritable returns errSecretConflict when the Secret at name exists and isn't controlled by the user.
+// The cache holds only managed Secrets, so a miss is confirmed against the API server.
+func (r *Reconciler) checkSecretWritable(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, name string) error {
+	key := client.ObjectKey{Namespace: user.Namespace, Name: name}
+	secret := &corev1.Secret{}
+	err := r.Get(ctx, key, secret)
+	if apierrors.IsNotFound(err) {
+		err = r.APIReader.Get(ctx, key, secret)
+	}
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !metav1.IsControlledBy(secret, user) {
+		return fmt.Errorf("%w: Secret %s belongs to another owner", errSecretConflict, name)
+	}
+	return nil
 }
 
 // applyUserSecret applies a Secret owned by the user.

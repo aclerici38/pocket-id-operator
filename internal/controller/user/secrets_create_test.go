@@ -7,6 +7,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -63,5 +64,26 @@ func TestReconcile_SecretsCreateDisabled(t *testing.T) {
 				t.Errorf("got %d Secrets, %v; want only the admin token", len(secrets.Items), err)
 			}
 		})
+	}
+}
+
+func TestReconcile_LeavesForeignUserDataSecretAlone(t *testing.T) {
+	user := loginCodeUser(nil)
+	foreign := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "alice-user-data", Namespace: "default"}, Data: map[string][]byte{"mine": []byte("x")}}
+	f := &fakeUsers{users: []map[string]any{pocketIDUser("alice-id", "alice", "")}}
+	objs := append(externalInstance(t, f.handler()), user, foreign)
+	fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(objs...).WithStatusSubresource(objs[0], user).Build()
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
+
+	if _, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(user)}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := getLoginCode(t, fc)
+	if ready := meta.FindStatusCondition(got.Status.Conditions, "Ready"); ready == nil || ready.Reason != "SecretConflict" {
+		t.Errorf("Ready = %+v, want reason SecretConflict", ready)
+	}
+	secret := &corev1.Secret{}
+	if err := fc.Get(t.Context(), client.ObjectKeyFromObject(foreign), secret); err != nil || len(secret.Data) != 1 || len(secret.Labels) != 0 || len(secret.OwnerReferences) != 0 {
+		t.Errorf("secret = %+v, %v; want it unchanged", secret, err)
 	}
 }

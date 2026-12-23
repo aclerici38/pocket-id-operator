@@ -157,6 +157,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	if err := r.updateUserStatus(ctx, user, pUser); err != nil {
 		log.Error(err, "Failed to update user status")
+		reason := "ReconcileError"
+		if stderrors.Is(err, errSecretConflict) {
+			reason = "SecretConflict"
+		}
+		_ = r.SetReadyCondition(ctx, user, metav1.ConditionFalse, reason, err.Error())
 		return ctrl.Result{RequeueAfter: common.Requeue}, nil
 	}
 
@@ -510,6 +515,8 @@ func (r *Reconciler) updateUserStatus(ctx context.Context, user *pocketidinterna
 	if r.Disabled.SecretsCreate {
 		logf.FromContext(ctx).Info("Skipping user data Secret because enable-secrets-create is false", "secret", secretName)
 		secretName = ""
+	} else if err := r.checkSecretWritable(ctx, user, secretName); err != nil {
+		return err
 	} else if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme(), user, secretName, pUser); err != nil {
 		return fmt.Errorf("ensure user info secret: %w", err)
 	}
@@ -535,13 +542,9 @@ func (r *Reconciler) generateLoginCode(ctx context.Context, user *pocketidintern
 		return fmt.Errorf("%w, so login codes can't be used", errSecretsCreateDisabled)
 	}
 
-	// Read live, since the cache only holds Secrets the operator manages.
 	secretName := loginCodeSecretName(user.Name)
-	existing := &corev1.Secret{}
-	if err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, existing); client.IgnoreNotFound(err) != nil {
+	if err := r.checkSecretWritable(ctx, user, secretName); err != nil {
 		return err
-	} else if err == nil && !metav1.IsControlledBy(existing, user) {
-		return fmt.Errorf("login code Secret %s belongs to another owner", secretName)
 	}
 
 	expiresAt := metav1.NewTime(time.Now().Add(loginTokenTTL))
