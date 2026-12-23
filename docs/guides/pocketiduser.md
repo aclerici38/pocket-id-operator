@@ -35,7 +35,7 @@ Unset fields fall back to defaults, since Pocket-ID requires some of them:
 
 `spec.emailVerified` is kept in sync with Pocket-ID once set. Left unset, a new user starts with the instance's `emailsVerified` setting, and the operator never changes it afterwards.
 
-The operator writes the profile as stored in Pocket-ID to a Secret named `<user>-user-data`, with the same five keys. Its name is recorded in `status.userInfoSecretName`.
+The operator writes the profile as stored in Pocket-ID to a Secret named `<user>-user-data`, with the same five keys. Its name is recorded in `status.userInfoSecretName`. If a Secret with that name already exists and the operator didn't create it for this user, the operator leaves it unchanged and sets `Ready` to `False` with reason `SecretConflict`.
 
 ## Adopting Existing Users
 
@@ -87,4 +87,4 @@ During key issuance, a status entry without an ID records the pending request. O
 
 By default, deleting a `PocketIDUser` does **not** delete the user from Pocket-ID, so an accidental deletion of the resource doesn't force the user to re-register their passkeys. To delete the user from Pocket-ID along with the resource, set the [`pocketid.internal/delete-from-pocket-id: "true"`](annotations.md#pocketiduser) annotation. See [example](../examples/pocketiduser.md#delete-from-pocket-id-with-the-resource).
 
-Either way, the operator-created API key Secrets, the `<user>-user-data` Secret and any `<user>-login-code` Secret are removed with the resource. Deletion is blocked while a [`PocketIDUserGroup`](pocketidusergroup.md) still references the user in `spec.users.userRefs`.
+Either way, the Secrets the operator created for the user, holding API key tokens, `<user>-user-data` and any `<user>-login-code`, are removed with the resource. Secrets it didn't create are left alone. Deletion is blocked while a [`PocketIDUserGroup`](pocketidusergroup.md) still references the user in `spec.users.userRefs`.
