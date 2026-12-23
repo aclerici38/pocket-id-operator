@@ -1,0 +1,54 @@
+name: Actions Lock
+
+# Fails when .github/workflows/actions.lock is out of sync with the workflows,
+# or a locked commit no longer matches its action's repository upstream
+# (https://github.com/github/gh-actions-lock). Fix it locally with
+# `mise run actions-lock`.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/**"
+      - ".mise.toml"
+      - "mise.lock"
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - ".mise.toml"
+      - "mise.lock"
+  workflow_dispatch:
+
+concurrency:
+  group: actions-lock-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # install_args installs only gh-actions-lock; don't let `mise run` install the rest.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+jobs:
+  verify:
+    name: Verify lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup mise
+        uses: jdx/mise-action@v5.6.2
+        with:
+          version: "2026.12.14"
+          install_args: gh-actions-lock
+
+      - name: Verify actions.lock
+        env:
+          # Read-only token for resolving locked actions against their
+          # repositories. Every action here is public.
+          GH_TOKEN: ${{ github.token }}
+        run: mise run actions-lock:verify

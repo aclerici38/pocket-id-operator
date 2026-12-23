@@ -30,6 +30,20 @@ pre-push:
     lint-chart:
       glob: "charts/pocket-id-operator/**"
       run: mise run lint-chart
+    # Onboards new workflows and re-pins changed refs (needs network and gh
+    # auth, hence pre-push). Fails if that changed anything so it gets committed.
+    actions-lock:
+      glob: ".github/workflows/*.{yml,yaml,lock}"
+      run: |-
+        mise run actions-lock
+        if ! git diff --quiet -- .github/workflows; then
+          echo "" >&2
+          echo "✖ actions.lock was out of date — 'mise run actions-lock' just updated:" >&2
+          git --no-pager diff --stat -- .github/workflows >&2
+          echo "" >&2
+          echo "  Review and commit the changes above, then push again." >&2
+          exit 1
+        fi
 
 # Keep derived files reconciled after pulling or rebasing in upstream changes,
 # so a merge that touches the API types never leaves stale CRDs/schemas behind.

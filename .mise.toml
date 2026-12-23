@@ -1,8 +1,9 @@
 # Install everything with `mise install`. Run `mise tasks` to list tasks,
 # `mise run <task>` to run one. Multi-line tasks live in ./.mise-tasks.
 
-# 2026.10.12 added the per-tool `python` option used by pypi:zensical.
-min_version = "2026.10.12"
+# 2026.10.12 added the per-tool `python` option used by pypi:zensical;
+# 2026.12.7 added gh-actions-lock to the registry.
+min_version = "2026.12.7"
 
 [settings]
 experimental = true
@@ -29,6 +30,9 @@ setup-envtest = "0.25.3"
 # Linting
 golangci-lint = "2.16.0"
 zizmor = "1.33.1"
+# Writes and verifies .github/workflows/actions.lock. Normally a gh extension,
+# but the release binary runs standalone with gh's auth.
+gh-actions-lock = "0.5.1"
 
 # Local cluster / cluster CLIs for e2e and chart tests
 kind = "0.33.0"
@@ -110,6 +114,14 @@ run = "golangci-lint run --fix"
 [tasks.lint-config]
 description = "Verify golangci-lint configuration"
 run = "golangci-lint config verify"
+
+[tasks.actions-lock]
+description = "Lock every action the workflows use into .github/workflows/actions.lock (rerun after changing any uses:)"
+run = "gh-actions-lock"
+
+[tasks."actions-lock:verify"]
+description = "Fail if actions.lock is out of sync with the workflows or a locked commit no longer verifies upstream"
+run = "gh-actions-lock --verify --fail-on-warning"
 
 [tasks.helm-deps]
 description = "Vendor the pocket-id-instance subchart into pocket-id-operator/charts as an unpacked directory. The dependency is declared in Chart.yaml (Helm 3.4+ lints for it), but helm v4 will not load a local file:// dependency from the .tgz that `helm dependency update` produces. `helm package` respects .helmignore and gives canonical content; we unpack it to the directory form helm v4 loads. Do not run `helm dependency update` here."
