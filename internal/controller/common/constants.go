@@ -17,6 +17,4 @@ const (
 var (
 	// ErrAPIClientNotReady indicates the API client cannot be created yet
 	ErrAPIClientNotReady = errors.New("api client not ready")
-	// ErrSecretsCreateDisabled indicates a spec that needs a Secret the operator may not write
-	ErrSecretsCreateDisabled = errors.New("creating Secrets is disabled in the operator")
 )

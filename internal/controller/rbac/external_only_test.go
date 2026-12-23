@@ -45,8 +45,11 @@ func fakePocketID(t *testing.T) string {
 	reply("PUT /api/admin/custom-claims/", http.StatusOK, []any{})
 	reply("GET /api/admin/api-access/", http.StatusOK, []any{})
 	reply("GET /api/admin/oidc/clients/{id}/scim-service-provider", http.StatusNotFound, pocketidtest.Problem("", "not found"))
+	mux.HandleFunc("POST /api/admin/clients/{id}/secrets", func(http.ResponseWriter, *http.Request) {
+		t.Error("minted a client secret that can't be stored")
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		pocketidtest.WriteJSON(w, http.StatusOK, map[string]any{"id": path.Base(r.URL.Path), "username": "alice", "name": "app", "isPublic": true})
+		pocketidtest.WriteJSON(w, http.StatusOK, map[string]any{"id": path.Base(r.URL.Path), "username": "alice", "name": "app"})
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -138,11 +141,8 @@ func TestExternalOnly(t *testing.T) {
 			InstanceSelector: external, UserID: id,
 		}}, "Reconciled"},
 		{&v1alpha1.PocketIDOIDCClient{ObjectMeta: object("app"), Spec: v1alpha1.PocketIDOIDCClientSpec{
-			InstanceSelector: external, ClientID: "app", IsPublic: true, Secret: &v1alpha1.OIDCClientSecretSpec{Enabled: new(false)},
+			InstanceSelector: external, ClientID: "app",
 		}}, "Reconciled"},
-		{&v1alpha1.PocketIDOIDCClient{ObjectMeta: object("app-with-secret"), Spec: v1alpha1.PocketIDOIDCClientSpec{
-			InstanceSelector: external, ClientID: "app-with-secret", IsPublic: true,
-		}}, "SecretsCreateDisabled"},
 	} {
 		must(admin.Create(ctx, tc.obj))
 		reason := func() string {

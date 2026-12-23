@@ -506,12 +506,12 @@ func (r *Reconciler) clearUserStatus(ctx context.Context, user *pocketidinternal
 func (r *Reconciler) updateUserStatus(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, pUser pid.UserDto) error {
 	base := user.DeepCopy()
 
-	secretName := ""
-	if !r.Disabled.SecretsCreate {
-		secretName = userInfoOutputSecretName(user.Name)
-		if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme(), user, secretName, pUser); err != nil {
-			return fmt.Errorf("ensure user info secret: %w", err)
-		}
+	secretName := userInfoOutputSecretName(user.Name)
+	if r.Disabled.SecretsCreate {
+		logf.FromContext(ctx).Info("Skipping user data Secret because enable-secrets-create is false", "secret", secretName)
+		secretName = ""
+	} else if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme(), user, secretName, pUser); err != nil {
+		return fmt.Errorf("ensure user info secret: %w", err)
 	}
 
 	user.Status.UserID = pUser.ID
@@ -532,7 +532,7 @@ func (r *Reconciler) generateLoginCode(ctx context.Context, user *pocketidintern
 		return nil
 	}
 	if r.Disabled.SecretsCreate {
-		return fmt.Errorf("%w, so login codes can't be used", common.ErrSecretsCreateDisabled)
+		return fmt.Errorf("%w, so login codes can't be used", errSecretsCreateDisabled)
 	}
 
 	// Read live, since the cache only holds Secrets the operator manages.
@@ -599,7 +599,7 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 		return nil
 	}
 	if r.Disabled.SecretsCreate && len(user.Spec.APIKeys) > 0 {
-		return fmt.Errorf("%w, so spec.apiKeys can't be used", common.ErrSecretsCreateDisabled)
+		return fmt.Errorf("%w, so spec.apiKeys can't be used", errSecretsCreateDisabled)
 	}
 	missing := make(map[string]bool)
 	tokens := make(map[string]string)

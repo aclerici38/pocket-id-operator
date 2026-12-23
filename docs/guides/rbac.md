@@ -33,7 +33,7 @@ features:
 
 If you also don't want the operator to create Secrets, set `features.secretsCreate` to `false`. This has a few limitations:
 
-- `PocketIDOIDCClient`: `spec.secret.enabled` must be `false`, otherwise the client reports `SecretsCreateDisabled`. To use a client secret, create it yourself and set `spec.clientSecretRef`.
+- `PocketIDOIDCClient`: the credentials Secret isn't created, even if `spec.secret.enabled` is `true`. To use a client secret, create it yourself and set `spec.clientSecretRef`.
 - `PocketIDUser`: the `<user>-user-data` Secret isn't created, and `spec.apiKeys` and login codes can't be used.
 
 The operator can still read every Secret in the cluster. To only allow the ones your custom resources use, list their names in `rbac.secretNames`. Each name is allowed in every namespace.

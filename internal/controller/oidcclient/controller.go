@@ -248,8 +248,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		reason := "SecretReconcileError"
 		if stderrors.Is(err, errSecretConflict) {
 			reason = "SecretConflict"
-		} else if stderrors.Is(err, common.ErrSecretsCreateDisabled) {
-			reason = "SecretsCreateDisabled"
 		}
 		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionFalse, reason, err.Error())
 		return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
@@ -283,6 +281,8 @@ func (r *Reconciler) clearRegenerateClientSecretAnnotation(ctx context.Context, 
 
 	log := logf.FromContext(ctx)
 	switch {
+	case r.Disabled.SecretsCreate:
+		log.Info("Removed regenerate-client-secret annotation without regenerating: enable-secrets-create is false")
 	case hasDeclaredClientSecret(oidcClient):
 		log.Info("Removed regenerate-client-secret annotation without regenerating: spec.clientSecretRef is set")
 	case !storeClientSecret(oidcClient):
@@ -1111,7 +1111,7 @@ func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidin
 	enabled := secretEnabled(oidcClient)
 	if r.Disabled.SecretsCreate {
 		if enabled {
-			return fmt.Errorf("%w; set spec.secret.enabled to false", common.ErrSecretsCreateDisabled)
+			logf.FromContext(ctx).Info("Skipping OIDC credentials Secret because enable-secrets-create is false", "secret", r.GetSecretName(oidcClient))
 		}
 		return r.clearRegenerateClientSecretAnnotation(ctx, oidcClient)
 	}
