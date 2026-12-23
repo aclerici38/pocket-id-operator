@@ -20,6 +20,8 @@ import (
 	"context"
 	"flag"
 	"os"
+	goruntime "runtime"
+	"runtime/debug"
 	"time"
 
 	// Embed the Go timezone database so the operator works in distroless images
@@ -70,6 +72,16 @@ func init() {
 }
 
 func main() {
+	// The operator is I/O-bound and needs a few millicores, so one P is plenty. Go would otherwise
+	// size per-P caches and GC workers for every node core. GOGC 50 keeps the heap closer to the
+	// live set. The standard GOMAXPROCS and GOGC env vars still override both.
+	if os.Getenv("GOMAXPROCS") == "" {
+		goruntime.GOMAXPROCS(1)
+	}
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(50)
+	}
+
 	var metricsAddr string
 	var enableLeaderElection bool
 	var probeAddr string
@@ -93,6 +105,8 @@ func main() {
 	}
 
 	cfg := ctrl.GetConfigOrDie()
+	// In-cluster traffic gains nothing from gzip, and every watch would hold its own decompressor.
+	cfg.DisableCompression = true
 
 	// Metrics endpoint is enabled in 'config/default/kustomization.yaml'.
 	// More info: https://book.kubebuilder.io/reference/metrics.html
