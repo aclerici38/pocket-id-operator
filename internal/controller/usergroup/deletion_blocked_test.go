@@ -11,6 +11,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
@@ -78,6 +79,15 @@ func TestReconcileDelete_BlockedGroupBecomesReady(t *testing.T) {
 	}
 	if !slices.Contains(updated.Finalizers, UserGroupFinalizer) {
 		t.Fatalf("expected finalizer to remain while blocked, got %v", updated.Finalizers)
+	}
+
+	// Only the deleting group is enqueued, not every group the client allows.
+	oidcClient.Spec.AllowedUserGroups = append(oidcClient.Spec.AllowedUserGroups, pocketidinternalv1alpha1.NamespacedUserGroupReference{Name: "live-group"})
+	if err := c.Create(context.Background(), &pocketidinternalv1alpha1.PocketIDUserGroup{ObjectMeta: metav1.ObjectMeta{Name: "live-group", Namespace: "default"}}); err != nil {
+		t.Fatalf("failed to create live group: %v", err)
+	}
+	if got, want := r.requestsForOIDCClient(context.Background(), oidcClient), []reconcile.Request{{NamespacedName: types.NamespacedName{Name: group.Name, Namespace: group.Namespace}}}; !slices.Equal(got, want) {
+		t.Fatalf("requestsForOIDCClient() = %v, want %v", got, want)
 	}
 }
 

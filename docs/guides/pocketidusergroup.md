@@ -44,7 +44,7 @@ A group can restrict which OIDC clients its members may access. This can be conf
 1. From the user group, with `spec.allowedOIDCClients` listing `PocketIDOIDCClient` custom resources, defaulting to the group's namespace. Each client must be `Ready`. See [example](../examples/pocketidusergroup.md#allowed-oidc-clients).
 2. From the OIDC client, with [`spec.allowedUserGroups`](pocketidoidcclient.md#allowed-user-groups) on a `PocketIDOIDCClient`.
 
-The relationship is always written to Pocket-ID by the OIDC client's reconcile, which a change on either side triggers. `status.allowedOIDCClientIDs` reports the clients the group is allowed in Pocket-ID.
+The relationship is always written to Pocket-ID by the OIDC client's reconcile, which a change on either side triggers. `status.allowedOIDCClientIDs` reports the clients the group is allowed in Pocket-ID. A change made from the client side shows up there on the group's next resync.
 
 `spec.allowedOIDCClients` can only reference clients with a `PocketIDOIDCClient` in this cluster. To attach a client to a group that has no `PocketIDUserGroup` here, such as one owned by another cluster or created in the UI, use `groupName` or `groupID` in the client's `spec.allowedUserGroups` instead.
 

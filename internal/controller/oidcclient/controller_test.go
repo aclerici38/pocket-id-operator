@@ -3168,7 +3168,7 @@ func TestCredentialsSecretPredicate(t *testing.T) {
 	}
 }
 
-// A group becoming usable wakes the clients that reference it; other group status writes don't (#103).
+// Only the group changes a client reads wake it (#103).
 func TestUserGroupPredicate(t *testing.T) {
 	group := func(reason string) *pocketidinternalv1alpha1.PocketIDUserGroup {
 		return &pocketidinternalv1alpha1.PocketIDUserGroup{Status: pocketidinternalv1alpha1.PocketIDUserGroupStatus{
@@ -3181,6 +3181,33 @@ func TestUserGroupPredicate(t *testing.T) {
 	}
 	if userGroupPredicate().Update(event.UpdateEvent{ObjectOld: group("ReconcileError"), ObjectNew: group("APIClientError")}) {
 		t.Error("Update() for a still unusable group = true, want false")
+	}
+	if userGroupPredicate().Update(event.UpdateEvent{ObjectOld: group(helpers.ReasonWaitingForOIDCClients), ObjectNew: group("ReconcileError")}) {
+		t.Error("Update() for a group becoming unusable = true, want false")
+	}
+	if userGroupPredicate().Create(event.CreateEvent{Object: group("")}) {
+		t.Error("Create() = true, want false")
+	}
+
+	unusable := group("ReconcileError")
+	for name, mutate := range map[string]func(*pocketidinternalv1alpha1.PocketIDUserGroup){
+		"new groupID": func(g *pocketidinternalv1alpha1.PocketIDUserGroup) { g.Status.GroupID = "other" },
+		"allowedOIDCClients changed": func(g *pocketidinternalv1alpha1.PocketIDUserGroup) {
+			g.Spec.AllowedOIDCClients = []pocketidinternalv1alpha1.NamespacedOIDCClientReference{{Name: "c"}}
+		},
+		"deletion started": func(g *pocketidinternalv1alpha1.PocketIDUserGroup) { now := metav1.Now(); g.DeletionTimestamp = &now },
+	} {
+		changed := unusable.DeepCopy()
+		mutate(changed)
+		if !userGroupPredicate().Update(event.UpdateEvent{ObjectOld: unusable, ObjectNew: changed}) {
+			t.Errorf("Update() for %s = false, want true", name)
+		}
+	}
+	other := unusable.DeepCopy()
+	other.Generation = 2
+	other.Spec.FriendlyName = "other"
+	if userGroupPredicate().Update(event.UpdateEvent{ObjectOld: unusable, ObjectNew: other}) {
+		t.Error("Update() for another spec change = true, want false")
 	}
 }
 

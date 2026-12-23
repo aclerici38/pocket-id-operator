@@ -146,22 +146,28 @@ func TestUserPredicate(t *testing.T) {
 		return u
 	}
 
+	notReady := func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Status.Conditions[0].Status = metav1.ConditionFalse }
 	tests := []struct {
-		name   string
-		mutate func(*pocketidinternalv1alpha1.PocketIDUser)
-		want   bool
+		name     string
+		old, new func(*pocketidinternalv1alpha1.PocketIDUser)
+		want     bool
 	}{
-		{"userID changed", func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Status.UserID = "other" }, true},
-		{"became not ready", func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Status.Conditions[0].Status = metav1.ConditionFalse }, true},
-		{"spec changed", func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Generation = 2 }, false},
-		{"other status changed", func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Status.IsAdmin = true }, false},
+		{"userID changed", nil, func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Status.UserID = "other" }, true},
+		{"became ready", notReady, nil, true},
+		{"became not ready", nil, notReady, false},
+		{"userID cleared", nil, func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Status.UserID = "" }, false},
+		{"spec changed", nil, func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Generation = 2 }, false},
+		{"other status changed", nil, func(u *pocketidinternalv1alpha1.PocketIDUser) { u.Status.IsAdmin = true }, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := userPredicate().Update(event.UpdateEvent{ObjectOld: user(nil), ObjectNew: user(tc.mutate)}); got != tc.want {
+			if got := userPredicate().Update(event.UpdateEvent{ObjectOld: user(tc.old), ObjectNew: user(tc.new)}); got != tc.want {
 				t.Errorf("Update() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+	if userPredicate().Create(event.CreateEvent{Object: user(nil)}) {
+		t.Error("Create() = true, want false")
 	}
 }
 
@@ -177,24 +183,29 @@ func TestOIDCClientPredicate(t *testing.T) {
 		return c
 	}
 
+	notReady := func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) {
+		c.Status.Conditions[0].Status = metav1.ConditionFalse
+	}
 	tests := []struct {
-		name   string
-		mutate func(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-		want   bool
+		name     string
+		old, new func(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+		want     bool
 	}{
-		{"spec changed", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Generation = 2 }, false},
-		{"clientID changed", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Status.ClientID = "other" }, true},
-		{"became not ready", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) {
-			c.Status.Conditions[0].Status = metav1.ConditionFalse
-		}, true},
-		{"allowed groups changed", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Status.AllowedUserGroupIDs = []string{"g"} }, true},
-		{"other status changed", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Status.Name = "other" }, false},
+		{"spec changed", nil, func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Generation = 2 }, false},
+		{"became ready", notReady, nil, true},
+		{"got a clientID", func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Status.ClientID = "" }, nil, true},
+		{"became not ready", nil, notReady, false},
+		{"allowed groups changed", nil, func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Status.AllowedUserGroupIDs = []string{"g"} }, false},
+		{"other status changed", nil, func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) { c.Status.Name = "other" }, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := oidcClientPredicate().Update(event.UpdateEvent{ObjectOld: oidcClient(nil), ObjectNew: oidcClient(tc.mutate)}); got != tc.want {
+			if got := oidcClientPredicate().Update(event.UpdateEvent{ObjectOld: oidcClient(tc.old), ObjectNew: oidcClient(tc.new)}); got != tc.want {
 				t.Errorf("Update() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+	if oidcClientPredicate().Create(event.CreateEvent{Object: oidcClient(nil)}) {
+		t.Error("Create() = true, want false")
 	}
 }
