@@ -89,7 +89,7 @@ operator:
   # A field here replaces the chart's own value, and its containers run after the operator container.
   podSpec: {}
 
-# features configures what the operator can do. Disable the ones you don't use to reduce its access to your cluster.
+# features configures what the operator can do. Disabling the ones you don't use also removes their RBAC.
 # See https://pocket-id-operator.pages.dev/guides/rbac/
 features:
   # workloads configures deploying Pocket-ID in the cluster.
