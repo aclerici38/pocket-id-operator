@@ -57,6 +57,7 @@ containers:
       {{- end }}
       - --health-probe-bind-address=:8081
       - --leader-elect
+      {{- include "pocket-id-operator.featureArgs" . | indent 6 }}
       {{- range .Values.operator.args }}
       - {{ . | quote }}
       {{- end }}
@@ -141,7 +142,7 @@ securityContext:
   {{- else }}
   {}
   {{- end }}
-serviceAccountName: pocket-id-operator
+serviceAccountName: {{ include "pocket-id-operator.serviceAccountName" . }}
 terminationGracePeriodSeconds: 10
 {{- with .Values.operator.tolerations }}
 tolerations:

@@ -126,6 +126,8 @@ type Reconciler struct {
 	// only cached, watched and managed when it is.
 	GatewayAPI bool
 
+	Disabled common.DisabledFeatures
+
 	// NewAPIClient builds the Pocket-ID API client for an instance. When nil it
 	// defaults to common.GetAPIClient; tests override it to avoid real network I/O.
 	NewAPIClient APIClientFactory
@@ -159,17 +161,20 @@ func (r *Reconciler) apiClientFor(ctx context.Context, instance *pocketidinterna
 	return common.GetAPIClient(ctx, r.Client, r.APIReader, instance)
 }
 
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/status,verbs=patch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/finalizers,verbs=update
-// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core,resources=services,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core,resources=persistentvolumeclaims,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core,resources=pods,verbs=list
-// +kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=httproutes,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=apps,resources=deployments;statefulsets,verbs=get;list;watch;create;patch;delete,roleName=pocket-id-operator-workloads-role
+// +kubebuilder:rbac:groups=core,resources=services,verbs=get;list;watch;create;patch;delete,roleName=pocket-id-operator-workloads-role
+// +kubebuilder:rbac:groups=core,resources=secrets,verbs=get,roleName=pocket-id-operator-secret-refs-role
+// +kubebuilder:rbac:groups=core,resources=secrets,verbs=list;watch;create;update;patch;delete,roleName=pocket-id-operator-secrets-create-role
+// +kubebuilder:rbac:groups=core,resources=persistentvolumeclaims,verbs=get;list;watch;create;patch;delete,roleName=pocket-id-operator-persistentvolumeclaims-role
+// +kubebuilder:rbac:groups=core,resources=pods,verbs=list,roleName=pocket-id-operator-workloads-role
+// +kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=httproutes,verbs=get;list;watch;create;patch;delete,roleName=pocket-id-operator-httproutes-role
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;patch;delete,roleName=pocket-id-operator-poddisruptionbudgets-role
+//
+// Deployments, StatefulSets and Services are never deleted, but OpenShift's OwnerReferencesPermissionEnforcement
+// requires delete to change their owner references.
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -200,6 +205,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// clients/users/groups via the existing instance's API.
 	if instance.Spec.External != nil {
 		return r.reconcileExternal(ctx, instance)
+	}
+	if r.Disabled.Workloads {
+		return ctrl.Result{}, r.reportWorkloadsDisabled(ctx, instance)
 	}
 
 	// Run every step so one failure doesn't block the others, and report the first on Ready.
@@ -315,6 +323,22 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	// Only a version observed just now halts: a stored one may be stale.
 	r.haltIfUnsupportedVersion(log, instance, instance.Status.Version)
 	return r.reconcileSettings(ctx, apiCtx, instance, apiClient)
+}
+
+// reportWorkloadsDisabled marks a non-external instance not Ready. Clearing the version keeps dependents off its API.
+func (r *Reconciler) reportWorkloadsDisabled(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
+	base := instance.DeepCopy()
+	instance.Status.Version = ""
+	meta.SetStatusCondition(&instance.Status.Conditions, metav1.Condition{
+		Type:               "Ready",
+		Status:             metav1.ConditionFalse,
+		Reason:             "WorkloadsDisabled",
+		Message:            "Workloads are disabled in the operator, so only external instances can be used",
+		ObservedGeneration: instance.Generation,
+	})
+	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, false)
+	metrics.RecordInstanceInfo(instance.Namespace, instance.Name, "", instance.Spec.DeploymentType, instance.Spec.AppURL)
+	return common.PatchStatus(ctx, r.Client, instance, base)
 }
 
 // reconcileWorkload applies the Deployment or StatefulSet, and reports whether it's stopping every pod first.
@@ -789,9 +813,21 @@ func (r *Reconciler) reconcileService(ctx context.Context, instance *pocketidint
 	return common.Apply(ctx, r.Client, service)
 }
 
+// disabledError fails a spec that wants something from a disabled feature.
+func disabledError(wanted bool, what, feature string) error {
+	if !wanted {
+		return nil
+	}
+	return fmt.Errorf("%s requires %s, which is disabled in the operator", what, feature)
+}
+
 // reconcilePodDisruptionBudget keeps a node drain from stopping more than one of several replicas at once.
 func (r *Reconciler) reconcilePodDisruptionBudget(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
-	if cfg := instance.Spec.PodDisruptionBudget; cfg == nil || !cfg.Enabled || ptr.Deref(instance.Spec.Replicas, 1) <= 1 {
+	wanted := instance.Spec.PodDisruptionBudget != nil && instance.Spec.PodDisruptionBudget.Enabled && ptr.Deref(instance.Spec.Replicas, 1) > 1
+	if r.Disabled.PodDisruptionBudgets {
+		return disabledError(wanted, "spec.podDisruptionBudget", "podDisruptionBudgets")
+	}
+	if !wanted {
 		pdb := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: instance.Name, Namespace: instance.Namespace}}
 		return r.deleteIfManaged(ctx, pdb, "Deleting PodDisruptionBudget (disabled or single replica)", "pdb", instance.Name)
 	}
@@ -865,6 +901,9 @@ func setServicePort(ports *[]corev1.ServicePort, port corev1.ServicePort) {
 
 func (r *Reconciler) reconcileHTTPRoute(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
 	enabled := instance.Spec.Route != nil && instance.Spec.Route.Enabled
+	if r.Disabled.HTTPRoutes {
+		return disabledError(enabled, "spec.route", "httpRoutes")
+	}
 	if !r.GatewayAPI {
 		if !enabled {
 			return nil
@@ -1020,7 +1059,11 @@ func (r *Reconciler) reconcilePVC(ctx context.Context, instance *pocketidinterna
 	}
 
 	// The volume doesn't use its default PVC when disabled, using StatefulSet or using an existing claim
-	if !v.cfg.Enabled || instance.Spec.DeploymentType == "StatefulSet" || v.cfg.ExistingClaim != "" {
+	wanted := v.cfg.Enabled && instance.Spec.DeploymentType != "StatefulSet" && v.cfg.ExistingClaim == ""
+	if r.Disabled.PersistentVolumeClaims {
+		return disabledError(wanted, "a "+v.name+" volume without an existingClaim", "persistentVolumeClaims")
+	}
+	if !wanted {
 		// If no volume mounts the default PVC as its existingClaim, delete it
 		if !slices.ContainsFunc(persistentVolumes(instance), func(o namedPVC) bool {
 			return o.cfg.Enabled && o.cfg.ExistingClaim == defaultPVCName
@@ -1306,15 +1349,21 @@ func (r *Reconciler) ensureStaticAPIKeySecret(ctx context.Context, instance *poc
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	b := ctrl.NewControllerManagedBy(mgr).
-		For(&pocketidinternalv1alpha1.PocketIDInstance{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		Owns(&appsv1.Deployment{}).
-		Owns(&appsv1.StatefulSet{}).
-		Owns(&corev1.Service{}).
-		Owns(&corev1.PersistentVolumeClaim{}).
-		Owns(&corev1.Secret{}).
-		Owns(&policyv1.PodDisruptionBudget{})
-	if r.GatewayAPI {
-		b = b.Owns(&gatewayv1.HTTPRoute{})
+		For(&pocketidinternalv1alpha1.PocketIDInstance{}, builder.WithPredicates(predicate.GenerationChangedPredicate{}))
+	if !r.Disabled.Workloads {
+		b = b.Owns(&appsv1.Deployment{}).
+			Owns(&appsv1.StatefulSet{}).
+			Owns(&corev1.Service{}).
+			Owns(&corev1.Secret{})
+		if !r.Disabled.PersistentVolumeClaims {
+			b = b.Owns(&corev1.PersistentVolumeClaim{})
+		}
+		if !r.Disabled.PodDisruptionBudgets {
+			b = b.Owns(&policyv1.PodDisruptionBudget{})
+		}
+		if r.GatewayAPI && !r.Disabled.HTTPRoutes {
+			b = b.Owns(&gatewayv1.HTTPRoute{})
+		}
 	}
 	return b.Named("pocketidinstance").Complete(r)
 }

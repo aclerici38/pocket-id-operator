@@ -116,16 +116,17 @@ type Reconciler struct {
 	pendingInitialMint map[types.NamespacedName]*pid.ClientSecretCreatedDto
 }
 
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients,verbs=get;list;watch;patch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients/status,verbs=patch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients/finalizers,verbs=update
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances/status,verbs=patch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusergroups,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidclaimmappingpolicies,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core,resources=configmaps,verbs=get
+// +kubebuilder:rbac:groups=core,resources=secrets,verbs=get,roleName=pocket-id-operator-secret-refs-role
+// +kubebuilder:rbac:groups=core,resources=secrets,verbs=list;watch;create;update;patch;delete,roleName=pocket-id-operator-secrets-create-role
+// +kubebuilder:rbac:groups=core,resources=configmaps,verbs=get,roleName=pocket-id-operator-configmap-refs-role
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -247,6 +248,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		reason := "SecretReconcileError"
 		if stderrors.Is(err, errSecretConflict) {
 			reason = "SecretConflict"
+		} else if stderrors.Is(err, common.ErrSecretsCreateDisabled) {
+			reason = "SecretsCreateDisabled"
 		}
 		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionFalse, reason, err.Error())
 		return ctrl.Result{RequeueAfter: common.RequeueAfterFor(err)}, nil
@@ -1105,9 +1108,12 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidin
 }
 
 func (r *Reconciler) ReconcileSecret(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, instance *pocketidinternalv1alpha1.PocketIDInstance, apiClient *pocketid.Client, observed []pid.ClientSecretDto, declared string) error {
-	enabled := true
-	if oidcClient.Spec.Secret != nil && oidcClient.Spec.Secret.Enabled != nil {
-		enabled = *oidcClient.Spec.Secret.Enabled
+	enabled := secretEnabled(oidcClient)
+	if r.Disabled.SecretsCreate {
+		if enabled {
+			return fmt.Errorf("%w; set spec.secret.enabled to false", common.ErrSecretsCreateDisabled)
+		}
+		return r.clearRegenerateClientSecretAnnotation(ctx, oidcClient)
 	}
 
 	secretName := r.GetSecretName(oidcClient)
@@ -1673,6 +1679,11 @@ func (r *Reconciler) deleteSecrets(ctx context.Context, oidcClient *pocketidinte
 	return nil
 }
 
+// secretEnabled reports whether the client wants a credentials Secret. Defaults to true.
+func secretEnabled(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) bool {
+	return oidcClient.Spec.Secret == nil || ptr.Deref(oidcClient.Spec.Secret.Enabled, true)
+}
+
 // storeClientSecret reports whether the client secret should be stored in the
 // Secret (and therefore regenerated when needed). Defaults to true.
 func storeClientSecret(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) bool {
@@ -1937,9 +1948,12 @@ func instancePredicate() predicate.Predicate {
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewControllerManagedBy(mgr).
-		For(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, builder.WithPredicates(oidcClientPredicate())).
-		Owns(&corev1.Secret{}, builder.WithPredicates(credentialsSecretPredicate())).
+	b := ctrl.NewControllerManagedBy(mgr).
+		For(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, builder.WithPredicates(oidcClientPredicate()))
+	if !r.Disabled.SecretsCreate {
+		b = b.Owns(&corev1.Secret{}, builder.WithPredicates(credentialsSecretPredicate()))
+	}
+	return b.
 		Watches(
 			&pocketidinternalv1alpha1.PocketIDUserGroup{},
 			handler.EnqueueRequestsFromMapFunc(r.requestsForUserGroup),

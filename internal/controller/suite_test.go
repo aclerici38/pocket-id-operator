@@ -42,6 +42,7 @@ import (
 	pocketidapi "github.com/aclerici38/pocket-id-operator/internal/controller/api"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/claimmappingpolicy"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/customscope"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/instance"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/oidcclient"
@@ -95,6 +96,8 @@ var _ = BeforeSuite(func() {
 		},
 		ErrorIfCRDPathMissing: true,
 	}
+	// OpenShift enables this, and it requires extra RBAC.
+	testEnv.ControlPlane.GetAPIServer().Configure().Append("enable-admission-plugins", "OwnerReferencesPermissionEnforcement")
 
 	// Retrieve the first found binary directory to allow running tests from IDEs
 	if getFirstFoundEnvTestBinaryDir() != "" {
@@ -111,8 +114,10 @@ var _ = BeforeSuite(func() {
 	Expect(k8sClient).NotTo(BeNil())
 
 	// Start the controller manager with the production cache and client options, so specs
-	// run against the label-filtered, read-your-writes cache the operator ships with.
-	k8sManager, err := ctrl.NewManager(cfg, ctrl.Options{
+	// run against the label-filtered, read-your-writes cache the operator ships with, and with its RBAC.
+	operatorCfg, err := commontest.OperatorConfig(ctx, testEnv, k8sClient, filepath.Join("..", "..", "config", "rbac", "role.yaml"))
+	Expect(err).NotTo(HaveOccurred())
+	k8sManager, err := ctrl.NewManager(operatorCfg, ctrl.Options{
 		Scheme: scheme.Scheme,
 		Cache:  common.ManagerCacheOptions(true),
 		Client: common.ManagerClientOptions(),

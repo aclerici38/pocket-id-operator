@@ -9820,6 +9820,87 @@
                 }
               }
             },
+            "features": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Disable features you don't use to reduce the access the operator has to your cluster",
+              "properties": {
+                "workloads": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Deploying Pocket-ID in the cluster",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Set to false if you only use external instances. This also disables the other workloads options",
+                      "default": true
+                    },
+                    "persistentVolumeClaims": {
+                      "type": "boolean",
+                      "description": "Set to false if you don't need the operator to create PVCs, e.g. when using an existingClaim or a StatefulSet",
+                      "default": true
+                    },
+                    "httpRoutes": {
+                      "type": "boolean",
+                      "description": "Set to false if you don't use spec.route",
+                      "default": true
+                    },
+                    "podDisruptionBudgets": {
+                      "type": "boolean",
+                      "description": "Set to false if you don't use spec.podDisruptionBudget",
+                      "default": true
+                    }
+                  }
+                },
+                "secretsCreate": {
+                  "type": "boolean",
+                  "description": "Set to false to stop the operator from creating Secrets for OIDC clients and users. Requires workloads.enabled to be false",
+                  "default": true
+                },
+                "configMapRefs": {
+                  "type": "boolean",
+                  "description": "Set to false if you don't use ConfigMaps for federated identity public keys",
+                  "default": true
+                }
+              }
+            },
+            "rbac": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "RBAC for the operator",
+              "properties": {
+                "create": {
+                  "type": "boolean",
+                  "description": "Set to false to create the roles and bindings yourself",
+                  "default": true
+                },
+                "secretNames": {
+                  "type": "array",
+                  "description": "Names of the Secrets the operator is allowed to read. Leave empty to allow all of them. Requires features.secretsCreate to be false",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                }
+              }
+            },
+            "serviceAccount": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "ServiceAccount for the operator",
+              "properties": {
+                "create": {
+                  "type": "boolean",
+                  "description": "Set to false to use an existing ServiceAccount",
+                  "default": true
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Defaults to pocket-id-operator",
+                  "default": ""
+                }
+              }
+            },
             "metrics": {
               "type": "object",
               "additionalProperties": false,

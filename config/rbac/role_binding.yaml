@@ -13,3 +13,115 @@ subjects:
 - kind: ServiceAccount
   name: pocket-id-operator
   namespace: pocket-id-operator-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: pocket-id-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: pocket-id-operator-workloads-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pocket-id-operator-workloads-role
+subjects:
+- kind: ServiceAccount
+  name: pocket-id-operator
+  namespace: pocket-id-operator-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: pocket-id-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: pocket-id-operator-persistentvolumeclaims-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pocket-id-operator-persistentvolumeclaims-role
+subjects:
+- kind: ServiceAccount
+  name: pocket-id-operator
+  namespace: pocket-id-operator-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: pocket-id-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: pocket-id-operator-httproutes-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pocket-id-operator-httproutes-role
+subjects:
+- kind: ServiceAccount
+  name: pocket-id-operator
+  namespace: pocket-id-operator-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: pocket-id-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: pocket-id-operator-poddisruptionbudgets-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pocket-id-operator-poddisruptionbudgets-role
+subjects:
+- kind: ServiceAccount
+  name: pocket-id-operator
+  namespace: pocket-id-operator-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: pocket-id-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: pocket-id-operator-secrets-create-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pocket-id-operator-secrets-create-role
+subjects:
+- kind: ServiceAccount
+  name: pocket-id-operator
+  namespace: pocket-id-operator-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: pocket-id-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: pocket-id-operator-secret-refs-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pocket-id-operator-secret-refs-role
+subjects:
+- kind: ServiceAccount
+  name: pocket-id-operator
+  namespace: pocket-id-operator-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/name: pocket-id-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: pocket-id-operator-configmap-refs-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pocket-id-operator-configmap-refs-role
+subjects:
+- kind: ServiceAccount
+  name: pocket-id-operator
+  namespace: pocket-id-operator-system

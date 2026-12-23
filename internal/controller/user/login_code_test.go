@@ -21,6 +21,7 @@ import (
 func loginCodeUser(code *pocketidinternalv1alpha1.LoginCodeStatus) *pocketidinternalv1alpha1.PocketIDUser {
 	return &pocketidinternalv1alpha1.PocketIDUser{
 		ObjectMeta: metav1.ObjectMeta{Name: "alice", Namespace: "default", UID: "alice-uid"},
+		Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{LoginCodeOnCreate: true},
 		Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "alice-id", LoginCode: code},
 	}
 }

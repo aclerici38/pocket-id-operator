@@ -91,6 +91,11 @@ func main() {
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false,
 		"Enable leader election for controller manager. "+
 			"Enabling this will ensure there is only one active controller manager.")
+	enableWorkloads := flag.Bool("enable-workloads", true, "")
+	enablePersistentVolumeClaims := flag.Bool("enable-persistent-volume-claims", true, "")
+	enableHTTPRoutes := flag.Bool("enable-http-routes", true, "")
+	enablePodDisruptionBudgets := flag.Bool("enable-pod-disruption-budgets", true, "")
+	enableSecretsCreate := flag.Bool("enable-secrets-create", true, "")
 	opts := zap.Options{
 		Level: zapcore.Level(0), // info by default; use --zap-log-level=debug for V(1)
 	}
@@ -101,6 +106,19 @@ func main() {
 
 	if err := common.LoadResyncInterval(); err != nil {
 		setupLog.Error(err, "invalid resync interval")
+		os.Exit(1)
+	}
+
+	disabled := common.DisabledFeatures{
+		Workloads:              !*enableWorkloads,
+		PersistentVolumeClaims: !*enablePersistentVolumeClaims,
+		HTTPRoutes:             !*enableHTTPRoutes,
+		PodDisruptionBudgets:   !*enablePodDisruptionBudgets,
+		SecretsCreate:          !*enableSecretsCreate,
+	}
+	// A deployed instance reads its static API key from a Secret the operator writes.
+	if disabled.SecretsCreate && !disabled.Workloads {
+		setupLog.Error(nil, "--enable-secrets-create=false requires --enable-workloads=false")
 		os.Exit(1)
 	}
 
@@ -156,7 +174,7 @@ func main() {
 		setupLog.Error(err, "unable to add field indexes")
 		os.Exit(1)
 	}
-	base := common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader()}
+	base := common.BaseReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader(), Disabled: disabled}
 	for _, c := range []struct {
 		kind       string
 		reconciler interface{ SetupWithManager(ctrl.Manager) error }
@@ -166,6 +184,7 @@ func main() {
 			APIReader:  mgr.GetAPIReader(),
 			Scheme:     mgr.GetScheme(),
 			GatewayAPI: gatewayAPI,
+			Disabled:   disabled,
 		}},
 		{"PocketIDUser", &user.Reconciler{BaseReconciler: base}},
 		{"PocketIDOIDCClient", &oidcclient.Reconciler{

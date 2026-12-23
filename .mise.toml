@@ -157,6 +157,16 @@ run = [
     --set-json 'operator.podSpec={"containers":[{"name":"sidecar","image":"busybox"}]}' |
     yq -e '.spec.template.spec.containers | map(.name) | join(",") == "operator,sidecar"' >/dev/null
   ''',
+  # Turning features off must drop their rules and tell the operator.
+  '''
+  helm template charts/pocket-id-operator --set features.workloads.enabled=false --set features.secretsCreate=false \
+    --set features.configMapRefs=false --set 'rbac.secretNames={admin-token}' |
+    yq ea -e -o=json -I0 '[
+      (select(.kind == "ClusterRole") | .rules[] | select(.apiGroups[0] != "pocketid.internal")),
+      (select(.kind == "Deployment") | .spec.template.spec.containers[0].args[] | select(test("^--enable-")))
+    ]' |
+    grep -qxF '[{"apiGroups":[""],"resourceNames":["admin-token"],"resources":["secrets"],"verbs":["get"]},"--enable-secrets-create=false","--enable-workloads=false"]'
+  ''',
   # A leftover root instance must fail the render
   "helm template charts/pocket-id-operator --set instance.enabled=true 2>&1 | grep -q 'were removed from this chart'",
   "helm lint --strict charts/pocket-id-instance --values .github/helm-test-values-instance.yaml",

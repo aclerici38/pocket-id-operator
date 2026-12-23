@@ -73,12 +73,13 @@ type Reconciler struct {
 	apiKeysChecked sync.Map
 }
 
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers,verbs=get;list;watch;patch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers/status,verbs=patch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusers/finalizers,verbs=update
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidusergroups,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=core,resources=secrets,verbs=get,roleName=pocket-id-operator-secret-refs-role
+// +kubebuilder:rbac:groups=core,resources=secrets,verbs=list;watch;create;update;patch;delete,roleName=pocket-id-operator-secrets-create-role
 
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
@@ -505,9 +506,12 @@ func (r *Reconciler) clearUserStatus(ctx context.Context, user *pocketidinternal
 func (r *Reconciler) updateUserStatus(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, pUser pid.UserDto) error {
 	base := user.DeepCopy()
 
-	secretName := userInfoOutputSecretName(user.Name)
-	if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme(), user, secretName, pUser); err != nil {
-		return fmt.Errorf("ensure user info secret: %w", err)
+	secretName := ""
+	if !r.Disabled.SecretsCreate {
+		secretName = userInfoOutputSecretName(user.Name)
+		if err := ensureUserInfoSecret(ctx, r.Client, r.Scheme(), user, secretName, pUser); err != nil {
+			return fmt.Errorf("ensure user info secret: %w", err)
+		}
 	}
 
 	user.Status.UserID = pUser.ID
@@ -526,6 +530,9 @@ func (r *Reconciler) generateLoginCode(ctx context.Context, user *pocketidintern
 	pending := user.Status.LoginCode != nil && user.Status.LoginCode.ExpiresAt == nil
 	if !pending && !helpers.HasAnnotation(user, GenerateLoginCodeAnnotation, "true") {
 		return nil
+	}
+	if r.Disabled.SecretsCreate {
+		return fmt.Errorf("%w, so login codes can't be used", common.ErrSecretsCreateDisabled)
 	}
 
 	// Read live, since the cache only holds Secrets the operator manages.
@@ -562,21 +569,21 @@ func (r *Reconciler) generateLoginCode(ctx context.Context, user *pocketidintern
 	return err
 }
 
-// cleanupLoginCode removes the login code's Secret and status, unless the code is pending or still live.
+// cleanupLoginCode removes the login code's Secret and status, unless the code is still wanted or live.
 func (r *Reconciler) cleanupLoginCode(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser) error {
 	secretName := loginCodeSecretName(user.Name)
-	if code := user.Status.LoginCode; code != nil {
-		if code.ExpiresAt == nil {
-			return nil
-		}
-		if time.Now().Before(code.ExpiresAt.Time) {
-			// A live code whose Secret was deleted is gone too.
-			if err := r.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, &corev1.Secret{}); !apierrors.IsNotFound(err) {
-				return err
-			}
+	now := metav1.Now()
+	switch code := user.Status.LoginCode; {
+	case code == nil:
+	case code.ExpiresAt == nil && user.Spec.LoginCodeOnCreate:
+		return nil
+	case now.Before(code.ExpiresAt) && !r.Disabled.SecretsCreate:
+		// A live code whose Secret was deleted is gone too.
+		if err := r.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, &corev1.Secret{}); !apierrors.IsNotFound(err) {
+			return err
 		}
 	}
-	if err := helpers.DeleteSecretIfManaged(ctx, r.Client, user, secretName); err != nil {
+	if err := r.deleteSecret(ctx, user, secretName); err != nil {
 		return err
 	}
 	return r.ClearStatusField(ctx, user, func() { user.Status.LoginCode = nil })
@@ -590,6 +597,9 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 	// Re-enabling the user changes the spec, which checks the keys again.
 	if user.Spec.Disabled || (len(user.Spec.APIKeys) == 0 && len(user.Status.APIKeys) == 0) {
 		return nil
+	}
+	if r.Disabled.SecretsCreate && len(user.Spec.APIKeys) > 0 {
+		return fmt.Errorf("%w, so spec.apiKeys can't be used", common.ErrSecretsCreateDisabled)
 	}
 	missing := make(map[string]bool)
 	tokens := make(map[string]string)
@@ -869,7 +879,7 @@ func (r *Reconciler) pruneAPIKeys(ctx context.Context, user *pocketidinternalv1a
 
 		// Keep the status entry on failure so the next reconcile retries the delete.
 		if keyStatus.SecretName != "" {
-			if err := helpers.DeleteSecretIfManaged(ctx, r.Client, user, keyStatus.SecretName); err != nil {
+			if err := r.deleteSecret(ctx, user, keyStatus.SecretName); err != nil {
 				return err
 			}
 		}
@@ -935,9 +945,12 @@ func loginCodeRequested() predicate.Predicate {
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewControllerManagedBy(mgr).
-		For(&pocketidinternalv1alpha1.PocketIDUser{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, loginCodeRequested()))).
-		Owns(&corev1.Secret{}).
+	b := ctrl.NewControllerManagedBy(mgr).
+		For(&pocketidinternalv1alpha1.PocketIDUser{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, loginCodeRequested())))
+	if !r.Disabled.SecretsCreate {
+		b = b.Owns(&corev1.Secret{})
+	}
+	return b.
 		Watches(&pocketidinternalv1alpha1.PocketIDInstance{}, common.EnqueueInstanceDependents(r.Client, &pocketidinternalv1alpha1.PocketIDUserList{}),
 			builder.WithPredicates(common.InstanceBecameUsable())).
 		Named("pocketiduser").
