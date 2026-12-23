@@ -71,9 +71,12 @@ spec:
                       format: date-time
                       type: string
                     name:
-                      description: Name of the API key (3-50 characters).
+                      description: Name of the API key (3-50 characters). Used in
+                        the name of its token Secret, so only lowercase letters, digits,
+                        '-' and '.' are allowed.
                       maxLength: 50
                       minLength: 3
+                      pattern: ^[a-z0-9-]+(\.[a-z0-9-]+)*$
                       type: string
                     scopes:
                       description: Scopes granted to the API key, e.g. "account:read".
