@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
@@ -14,6 +15,7 @@ import (
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/helpers"
 )
 
 const (
@@ -79,6 +81,16 @@ func ensureUserInfoSecret(ctx context.Context, c client.Client, scheme *runtime.
 		UserInfoSecretKeyEmail:       []byte(pUser.Email),
 		UserInfoSecretKeyDisplayName: []byte(pUser.DisplayName),
 	})
+}
+
+var errSecretsCreateDisabled = errors.New("creating Secrets is disabled in the operator")
+
+// deleteSecret deletes a Secret the user owns, or leaves it to garbage collection when creating Secrets is disabled.
+func (r *Reconciler) deleteSecret(ctx context.Context, user *pocketidinternalv1alpha1.PocketIDUser, name string) error {
+	if r.Disabled.SecretsCreate {
+		return nil
+	}
+	return helpers.DeleteSecretIfManaged(ctx, r.Client, user, name)
 }
 
 func loginCodeSecretName(user string) string { return user + "-login-code" }

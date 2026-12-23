@@ -17,6 +17,7 @@ nav = [
     "guides/pocketidcustomscope.md",
     "guides/pocketidclaimmappingpolicy.md",
     "guides/annotations.md",
+    "guides/rbac.md",
     "guides/metrics.md",
     "guides/upgrading-to-v1.md",
   ] },

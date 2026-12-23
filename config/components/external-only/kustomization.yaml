@@ -1,0 +1,20 @@
+# Use this if you only have external instances. It removes the access needed to deploy Pocket ID.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: Deployment
+      name: pocket-id-operator
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --enable-workloads=false
+  - target:
+      kind: ClusterRole(Binding)?
+      name: pocket-id-operator-(workloads|persistentvolumeclaims|httproutes|poddisruptionbudgets)-.*
+    patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: pocket-id-operator

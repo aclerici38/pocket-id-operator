@@ -18,10 +18,8 @@ package controller
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -42,6 +40,7 @@ import (
 	pocketidapi "github.com/aclerici38/pocket-id-operator/internal/controller/api"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/claimmappingpolicy"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
+	"github.com/aclerici38/pocket-id-operator/internal/controller/common/commontest"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/customscope"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/instance"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/oidcclient"
@@ -88,13 +87,17 @@ var _ = BeforeSuite(func() {
 	// +kubebuilder:scaffold:scheme
 
 	By("bootstrapping test environment")
+	gatewayAPI, err := commontest.ModuleDir("sigs.k8s.io/gateway-api")
+	Expect(err).NotTo(HaveOccurred())
 	testEnv = &envtest.Environment{
 		CRDDirectoryPaths: []string{
 			filepath.Join("..", "..", "config", "crd", "bases"),
-			filepath.Join(findModCacheDir("sigs.k8s.io/gateway-api"), "config", "crd", "standard"),
+			filepath.Join(gatewayAPI, "config", "crd", "standard"),
 		},
 		ErrorIfCRDPathMissing: true,
 	}
+	// OpenShift enables this, and it requires extra RBAC.
+	testEnv.ControlPlane.GetAPIServer().Configure().Append("enable-admission-plugins", "OwnerReferencesPermissionEnforcement")
 
 	// Retrieve the first found binary directory to allow running tests from IDEs
 	if getFirstFoundEnvTestBinaryDir() != "" {
@@ -111,10 +114,13 @@ var _ = BeforeSuite(func() {
 	Expect(k8sClient).NotTo(BeNil())
 
 	// Start the controller manager with the production cache and client options, so specs
-	// run against the label-filtered, read-your-writes cache the operator ships with.
-	k8sManager, err := ctrl.NewManager(cfg, ctrl.Options{
+	// run against the label-filtered, read-your-writes cache the operator ships with, and with its RBAC.
+	operatorCfg, err := commontest.OperatorConfig(ctx, testEnv, k8sClient, filepath.Join("..", "..", "config", "rbac", "role.yaml"),
+		func(string) []string { return []string{""} })
+	Expect(err).NotTo(HaveOccurred())
+	k8sManager, err := ctrl.NewManager(operatorCfg, ctrl.Options{
 		Scheme: scheme.Scheme,
-		Cache:  common.ManagerCacheOptions(true),
+		Cache:  common.ManagerCacheOptions(true, nil, nil),
 		Client: common.ManagerClientOptions(),
 		Metrics: metricsserver.Options{
 			BindAddress: "0", // Disable metrics server for tests
@@ -177,23 +183,6 @@ var _ = AfterSuite(func() {
 // This function streamlines the process by finding the required binaries, similar to
 // setting the 'KUBEBUILDER_ASSETS' environment variable. To ensure the binaries are
 // properly set up, run 'mise run setup-envtest' beforehand.
-
-// findModCacheDir returns the on-disk path inside the Go module cache for the given module.
-// It runs "go list -m -json <module>" to discover the directory.
-func findModCacheDir(module string) string {
-	cmd := exec.Command("go", "list", "-m", "-json", module)
-	out, err := cmd.Output()
-	if err != nil {
-		logf.Log.Error(err, "Failed to find module cache dir", "module", module)
-		return ""
-	}
-	var info struct{ Dir string }
-	if err := json.Unmarshal(out, &info); err != nil {
-		logf.Log.Error(err, "Failed to parse go list output", "module", module)
-		return ""
-	}
-	return info.Dir
-}
 
 func getFirstFoundEnvTestBinaryDir() string {
 	basePath := filepath.Join("..", "..", "bin", "k8s")

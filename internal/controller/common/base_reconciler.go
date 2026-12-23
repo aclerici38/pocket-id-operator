@@ -35,6 +35,7 @@ type BaseReconciler struct {
 	client.Client
 	// APIReader reads from the API server directly, for objects the cache doesn't hold or may hold stale.
 	APIReader client.Reader
+	Disabled  DisabledFeatures
 }
 
 // SetReadyCondition updates the Ready condition on a resource

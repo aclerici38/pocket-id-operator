@@ -1,115 +1,47 @@
+{{- if .Values.rbac.create }}
+{{- $workloads := .Values.features.workloads }}
+{{- $enabled := dict
+  "pocket-id-operator-manager-role" true
+  "pocket-id-operator-workloads-role" $workloads.enabled
+  "pocket-id-operator-persistentvolumeclaims-role" (and $workloads.enabled $workloads.persistentVolumeClaims)
+  "pocket-id-operator-httproutes-role" (and $workloads.enabled $workloads.httpRoutes)
+  "pocket-id-operator-poddisruptionbudgets-role" (and $workloads.enabled $workloads.podDisruptionBudgets)
+  "pocket-id-operator-secrets-create-role" .Values.features.secretsCreate
+  "pocket-id-operator-secret-refs-role" true
+  "pocket-id-operator-configmap-refs-role" .Values.features.configMapRefs
+}}
+{{- if and .Values.rbac.secretNames .Values.features.secretsCreate }}
+{{- fail "rbac.secretNames can only be set when features.secretsCreate is false" }}
+{{- end }}
+{{- /* The workloads role is only separate when it's bound to specific namespaces */}}
+{{- $rules := dict "manager" list "workloads" list }}
+{{- range splitList "\n---\n" (.Files.Get "files/manager-roles.yaml") }}
+{{- $role := fromYaml . }}
+{{- $name := $role.metadata.name }}
+{{- if required (printf "unhandled role %s" $name) (get $enabled $name) }}
+{{- $target := "manager" }}
+{{- if and $workloads.namespaces (regexMatch "-(workloads|persistentvolumeclaims|httproutes|poddisruptionbudgets)-role$" $name) }}
+{{- $target = "workloads" }}
+{{- end }}
+{{- range $role.rules }}
+{{- if and (eq $name "pocket-id-operator-secret-refs-role") $.Values.rbac.secretNames }}
+{{- $_ := set . "resourceNames" $.Values.rbac.secretNames }}
+{{- end }}
+{{- $_ := set $rules $target (append (get $rules $target) .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $role, $roleRules := $rules }}
+{{- with $roleRules }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   labels:
-    {{- include "pocket-id-operator.labels" . | nindent 4 }}
-  name: pocket-id-operator-manager-role
+    {{- include "pocket-id-operator.labels" $ | nindent 4 }}
+  name: pocket-id-operator-{{ $role }}-role
 rules:
-- apiGroups:
-  - ""
-  resources:
-  - configmaps
-  verbs:
-  - get
-- apiGroups:
-  - ""
-  resources:
-  - persistentvolumeclaims
-  - secrets
-  - services
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - ""
-  resources:
-  - pods
-  verbs:
-  - list
-- apiGroups:
-  - apps
-  resources:
-  - deployments
-  - statefulsets
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - gateway.networking.k8s.io
-  resources:
-  - httproutes
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - pocketid.internal
-  resources:
-  - pocketidapis
-  - pocketidclaimmappingpolicies
-  - pocketidcustomscopes
-  - pocketidinstances
-  - pocketidoidcclients
-  - pocketidusergroups
-  - pocketidusers
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - pocketid.internal
-  resources:
-  - pocketidapis/finalizers
-  - pocketidclaimmappingpolicies/finalizers
-  - pocketidcustomscopes/finalizers
-  - pocketidinstances/finalizers
-  - pocketidoidcclients/finalizers
-  - pocketidusergroups/finalizers
-  - pocketidusers/finalizers
-  verbs:
-  - update
-- apiGroups:
-  - pocketid.internal
-  resources:
-  - pocketidapis/status
-  - pocketidclaimmappingpolicies/status
-  - pocketidcustomscopes/status
-  - pocketidinstances/status
-  - pocketidoidcclients/status
-  - pocketidusergroups/status
-  - pocketidusers/status
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - policy
-  resources:
-  - poddisruptionbudgets
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- end }}

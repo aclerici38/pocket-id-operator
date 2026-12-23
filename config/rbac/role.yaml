@@ -2,7 +2,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: pocket-id-operator-manager-role
+  name: pocket-id-operator-configmap-refs-role
 rules:
 - apiGroups:
   - ""
@@ -10,39 +10,12 @@ rules:
   - configmaps
   verbs:
   - get
-- apiGroups:
-  - ""
-  resources:
-  - persistentvolumeclaims
-  - secrets
-  - services
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - ""
-  resources:
-  - pods
-  verbs:
-  - list
-- apiGroups:
-  - apps
-  resources:
-  - deployments
-  - statefulsets
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pocket-id-operator-httproutes-role
+rules:
 - apiGroups:
   - gateway.networking.k8s.io
   resources:
@@ -53,38 +26,27 @@ rules:
   - get
   - list
   - patch
-  - update
   - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pocket-id-operator-manager-role
+rules:
 - apiGroups:
   - pocketid.internal
   resources:
   - pocketidapis
   - pocketidclaimmappingpolicies
   - pocketidcustomscopes
-  - pocketidinstances
   - pocketidoidcclients
   - pocketidusergroups
   - pocketidusers
   verbs:
-  - create
-  - delete
   - get
   - list
   - patch
-  - update
   - watch
-- apiGroups:
-  - pocketid.internal
-  resources:
-  - pocketidapis/finalizers
-  - pocketidclaimmappingpolicies/finalizers
-  - pocketidcustomscopes/finalizers
-  - pocketidinstances/finalizers
-  - pocketidoidcclients/finalizers
-  - pocketidusergroups/finalizers
-  - pocketidusers/finalizers
-  verbs:
-  - update
 - apiGroups:
   - pocketid.internal
   resources:
@@ -96,9 +58,46 @@ rules:
   - pocketidusergroups/status
   - pocketidusers/status
   verbs:
-  - get
   - patch
+- apiGroups:
+  - pocketid.internal
+  resources:
+  - pocketidinstances
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - pocketid.internal
+  resources:
+  - pocketidinstances/finalizers
+  - pocketidoidcclients/finalizers
+  - pocketidusers/finalizers
+  verbs:
   - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pocket-id-operator-persistentvolumeclaims-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumeclaims
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pocket-id-operator-poddisruptionbudgets-role
+rules:
 - apiGroups:
   - policy
   resources:
@@ -109,5 +108,68 @@ rules:
   - get
   - list
   - patch
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pocket-id-operator-secret-refs-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pocket-id-operator-secrets-create-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - create
+  - delete
+  - list
+  - patch
   - update
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pocket-id-operator-workloads-role
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - list
+- apiGroups:
+  - ""
+  resources:
+  - services
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - watch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - statefulsets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
   - watch

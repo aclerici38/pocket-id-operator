@@ -89,6 +89,49 @@ operator:
   # A field here replaces the chart's own value, and its containers run after the operator container.
   podSpec: {}
 
+# features configures what the operator can do. Disabling the ones you don't use also removes their RBAC.
+# See https://pocket-id-operator.pages.dev/guides/rbac/
+features:
+  # workloads configures deploying Pocket-ID in the cluster.
+  workloads:
+    # enabled lets the operator deploy Pocket-ID. Set to false if you only use external instances.
+    # This also disables the three options below.
+    enabled: true
+    # namespaces only limits where the operator can deploy Pocket-ID itself (its Deployment, Service, PVC, etc.), e.g. [pocket-id].
+    # Users, OIDC clients, Secrets and external instances aren't affected, use the top-level namespaces to limit those too.
+    # Leave empty to deploy in any namespace the operator has access to.
+    namespaces: []
+    # persistentVolumeClaims lets the operator create PVCs. Not needed when using an existingClaim or a StatefulSet.
+    persistentVolumeClaims: true
+    # httpRoutes lets the operator create HTTPRoutes. Only needed if you use spec.route.
+    httpRoutes: true
+    # podDisruptionBudgets lets the operator create PodDisruptionBudgets. Only needed if you use spec.podDisruptionBudget.
+    podDisruptionBudgets: true
+  # secretsCreate lets the operator create Secrets for OIDC clients and users.
+  # Can only be false when workloads.enabled is also false.
+  secretsCreate: true
+  # configMapRefs lets the operator read ConfigMaps. Only needed if you use them for federated identity public keys.
+  configMapRefs: true
+
+# namespaces limits the operator to these namespaces, including which Secrets it can read. Leave empty to allow all of them.
+# If you use pocket-id-instance, include the release's namespace.
+namespaces: []
+
+# rbac configures the operator's roles and bindings.
+rbac:
+  # create creates the roles and bindings. Set to false to create them yourself.
+  create: true
+  # secretNames limits which Secrets the operator can read. Leave empty to allow all of them.
+  # Can only be set when features.secretsCreate is false.
+  secretNames: []
+
+# serviceAccount configures the operator's ServiceAccount.
+serviceAccount:
+  # create creates the ServiceAccount. Set to false to use an existing one.
+  create: true
+  # name is the name of the ServiceAccount. Defaults to pocket-id-operator.
+  name: ""
+
 # metrics configures operator metrics. See https://pocket-id-operator.pages.dev/guides/metrics/
 metrics:
   # enabled serves metrics and creates the metrics Service.

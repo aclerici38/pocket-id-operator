@@ -51,9 +51,8 @@ type Reconciler struct {
 	common.BaseReconciler
 }
 
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis/finalizers,verbs=update
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis,verbs=get;list;watch;patch
+// +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidapis/status,verbs=patch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidinstances,verbs=get;list;watch
 // +kubebuilder:rbac:groups=pocketid.internal,resources=pocketidoidcclients,verbs=get;list;watch
 

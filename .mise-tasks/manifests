@@ -9,9 +9,5 @@ rm -rf charts/pocket-id-operator/crds
 mkdir -p charts/pocket-id-operator/crds
 cp config/crd/bases/*.yaml charts/pocket-id-operator/crds/
 
-awk '/^metadata:$/ {
-  print
-  print "  labels:"
-  print "    {{- include \"pocket-id-operator.labels\" . | nindent 4 }}"
-  next
-} 1' config/rbac/role.yaml > charts/pocket-id-operator/templates/rbac/manager-role.yaml
+# templates/rbac/manager-role.yaml merges the rules of the enabled features into one ClusterRole.
+cp config/rbac/role.yaml charts/pocket-id-operator/files/manager-roles.yaml
