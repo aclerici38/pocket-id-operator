@@ -368,14 +368,20 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, userGroup *pocketidint
 	return result, err
 }
 
-// requestsForOIDCClient enqueues the user groups the OIDC client allows, and those that allow it.
+// requestsForOIDCClient enqueues the user groups that allow the OIDC client, and the deleting
+// groups it blocks. Other groups it allows pick up status.allowedOIDCClientIDs on resync.
 func (r *Reconciler) requestsForOIDCClient(ctx context.Context, obj client.Object) []reconcile.Request {
 	oidcClient := obj.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
 	requests := common.ReferrerRequests(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{},
 		common.UserGroupAllowedOIDCClientIndexKey, client.ObjectKeyFromObject(oidcClient).String())
 	for _, ref := range oidcClient.Spec.AllowedUserGroups {
-		if ref.Name != "" {
-			requests = append(requests, reconcile.Request{NamespacedName: common.RefKey(ref.Namespace, ref.Name, oidcClient.Namespace)})
+		if ref.Name == "" {
+			continue
+		}
+		key := common.RefKey(ref.Namespace, ref.Name, oidcClient.Namespace)
+		group := &pocketidinternalv1alpha1.PocketIDUserGroup{}
+		if err := r.Get(ctx, key, group); err == nil && !group.DeletionTimestamp.IsZero() {
+			requests = append(requests, reconcile.Request{NamespacedName: key})
 		}
 	}
 	return requests
@@ -395,26 +401,34 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Complete(r)
 }
 
-// userPredicate passes only the user changes a group resolves members from. Any other update
-// would rewrite the group in Pocket-ID for nothing.
+// userPredicate passes a user becoming resolvable or changing ID. Any other event would rewrite
+// the group in Pocket-ID for nothing.
 func userPredicate() predicate.Predicate {
-	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
-		oldUser, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDUser)
-		newUser, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDUser)
-		return okOld && okNew && (oldUser.Status.UserID != newUser.Status.UserID ||
-			meta.IsStatusConditionTrue(oldUser.Status.Conditions, "Ready") != meta.IsStatusConditionTrue(newUser.Status.Conditions, "Ready"))
-	}}
+	resolvable := func(u *pocketidinternalv1alpha1.PocketIDUser) bool {
+		return u.Status.UserID != "" && meta.IsStatusConditionTrue(u.Status.Conditions, "Ready")
+	}
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldUser, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDUser)
+			newUser, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDUser)
+			return okOld && okNew && resolvable(newUser) && (!resolvable(oldUser) || oldUser.Status.UserID != newUser.Status.UserID)
+		},
+	}
 }
 
-// oidcClientPredicate passes only the status a group checks clients by. allowedUserGroupIDs is
-// included because the client writes the group's allowed clients in Pocket-ID, which the group
-// reports in its status.
+// oidcClientPredicate passes a client becoming resolvable, and deletions, which unblock a
+// deleting group.
 func oidcClientPredicate() predicate.Predicate {
-	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
-		oldClient, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-		newClient, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
-		return okOld && okNew && (oldClient.Status.ClientID != newClient.Status.ClientID ||
-			meta.IsStatusConditionTrue(oldClient.Status.Conditions, "Ready") != meta.IsStatusConditionTrue(newClient.Status.Conditions, "Ready") ||
-			!slices.Equal(oldClient.Status.AllowedUserGroupIDs, newClient.Status.AllowedUserGroupIDs))
-	}}
+	resolvable := func(c *pocketidinternalv1alpha1.PocketIDOIDCClient) bool {
+		return c.Status.ClientID != "" && meta.IsStatusConditionTrue(c.Status.Conditions, "Ready")
+	}
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldClient, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+			newClient, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+			return okOld && okNew && resolvable(newClient) && !resolvable(oldClient)
+		},
+	}
 }

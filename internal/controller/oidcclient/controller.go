@@ -1907,20 +1907,24 @@ func oidcClientPredicate() predicate.Predicate {
 	return predicate.Or(predicate.GenerationChangedPredicate{}, predicate.AnnotationChangedPredicate{})
 }
 
-// userGroupPredicate also passes a change to status.groupID, or to whether the group is usable,
-// which is what clients resolve group references from, so a newly created group is granted
-// access without waiting for a retry. Other status updates stay filtered: a client reconcile
-// rewrites the group's allowed clients in Pocket-ID, so reacting to them would ping-pong
-// between the two controllers (#103).
+// userGroupPredicate passes changes to spec.allowedOIDCClients, a new groupID, the group becoming
+// usable, and deletion starting, which unblocks clients it references. Other status updates would
+// ping-pong between the two controllers (#103).
 func userGroupPredicate() predicate.Predicate {
-	return predicate.Or(predicate.GenerationChangedPredicate{}, predicate.Funcs{
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
 		UpdateFunc: func(e event.UpdateEvent) bool {
 			oldGroup, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDUserGroup)
 			newGroup, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDUserGroup)
-			return okOld && okNew && (oldGroup.Status.GroupID != newGroup.Status.GroupID ||
-				helpers.UserGroupUsable(oldGroup) != helpers.UserGroupUsable(newGroup))
+			if !okOld || !okNew {
+				return false
+			}
+			return !slices.Equal(oldGroup.Spec.AllowedOIDCClients, newGroup.Spec.AllowedOIDCClients) ||
+				(oldGroup.DeletionTimestamp.IsZero() && !newGroup.DeletionTimestamp.IsZero()) ||
+				(newGroup.Status.GroupID != "" && newGroup.Status.GroupID != oldGroup.Status.GroupID) ||
+				(helpers.UserGroupUsable(newGroup) && !helpers.UserGroupUsable(oldGroup))
 		},
-	})
+	}
 }
 
 // credentialsSecretPredicate passes a deleted credentials Secret, or one whose data changed, so it is repaired
