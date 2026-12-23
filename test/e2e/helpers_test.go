@@ -193,20 +193,21 @@ metadata:
 
 // UserOptions configures a PocketIDUser YAML.
 type UserOptions struct {
-	Name             string
-	Namespace        string
-	UserID           string
-	Username         string
-	FirstName        string
-	LastName         string
-	Email            string
-	DisplayName      string
-	Admin            *bool
-	CustomClaims     []CustomClaim
-	APIKeys          []APIKeySpec
-	UserInfoSecret   string
-	InstanceSelector map[string]string
-	Annotations      map[string]string
+	Name              string
+	Namespace         string
+	UserID            string
+	Username          string
+	FirstName         string
+	LastName          string
+	Email             string
+	DisplayName       string
+	Admin             *bool
+	CustomClaims      []CustomClaim
+	APIKeys           []APIKeySpec
+	UserInfoSecret    string
+	LoginCodeOnCreate bool
+	InstanceSelector  map[string]string
+	Annotations       map[string]string
 }
 
 type APIKeySpec struct {
@@ -263,6 +264,9 @@ func buildUserYAML(opts UserOptions) string {
 	}
 	if opts.Admin != nil {
 		fmt.Fprintf(&spec, "  admin: %t\n", *opts.Admin)
+	}
+	if opts.LoginCodeOnCreate {
+		spec.WriteString("  loginCodeOnCreate: true\n")
 	}
 	if opts.UserInfoSecret != "" {
 		fmt.Fprintf(&spec, "  userInfoSecretRef:\n    name: %s\n", opts.UserInfoSecret)

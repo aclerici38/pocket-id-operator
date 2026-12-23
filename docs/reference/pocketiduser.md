@@ -26,6 +26,7 @@ PocketIDUserSpec defines the desired state of PocketIDUser.
 | `disabled` | boolean |  | `false` | Disabled indicates whether the user account is disabled. |
 | `emailVerified` | boolean |  |  | EmailVerified marks the user's email as verified, and is kept in sync when set.<br />If unset, a new user follows the instance's emailsVerified setting and Pocket-ID manages it afterwards. |
 | `locale` | string |  |  | Locale is the user's preferred locale (e.g., "en", "de", "fr"). |
+| `loginCodeOnCreate` | boolean |  | `false` | LoginCodeOnCreate generates a one-time login code when the operator creates the user in Pocket-ID. Adopted users don't get one. |
 | [`apiKeys`](#pocketiduserspecapikeys) | []object |  |  | APIKeys is a list of API keys to create for this user. |
 | [`customClaims`](#pocketiduserspeccustomclaims) | []object |  |  | CustomClaims are additional claims to attach to this user. User claims take precedence over claims inherited from the user's groups. |
 
@@ -140,12 +141,21 @@ PocketIDUserStatus defines the observed state of PocketIDUser.
 | `disabled` | boolean |  |  | Disabled reflects whether the user is disabled in Pocket-ID. |
 | `locale` | string |  |  | Locale of the user from Pocket-ID. |
 | `emailVerified` | boolean |  |  | EmailVerified reflects whether the user's email has been verified in Pocket-ID. |
-| `oneTimeLoginToken` | string |  |  | OneTimeLoginToken is the one-time login token for a newly created user. |
-| `oneTimeLoginURL` | string |  |  | OneTimeLoginURL is the login URL built from the one-time login token. |
-| `oneTimeLoginExpiresAt` | string |  |  | OneTimeLoginExpiresAt is the RFC3339 timestamp when the login token expires. |
+| [`loginCode`](#pocketiduserstatuslogincode) | object |  |  | LoginCode is the user's one-time login code, present until it expires. |
 | [`apiKeys`](#pocketiduserstatusapikeys) | []object |  |  | APIKeys reflects the observed state of each API key. |
 | [`customClaims`](#pocketiduserstatuscustomclaims) | []object |  |  | CustomClaims are the resolved custom claims on the user. |
 | `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDUser resource. |
+
+## `PocketIDUser.status.loginCode`
+
+<sup>[↩ PocketIDUser.status](#pocketiduserstatus)</sup>
+
+LoginCodeStatus points to the Secret holding a one-time login code. It is empty while the code is pending.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `secretName` | string |  |  | SecretName of the Secret storing the login code under the key "code", and its login URL under "url" if the instance has an app URL. |
+| `expiresAt` | [Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta) |  |  | ExpiresAt is when the code expires and its Secret is deleted. |
 
 ## `PocketIDUser.status.apiKeys[]`
 

@@ -18,6 +18,11 @@ package controller
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -29,8 +34,10 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/retry"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
+	"github.com/aclerici38/pocket-id-operator/internal/pocketid/pocketidtest"
 )
 
 var _ = Describe("PocketIDUser Controller", func() {
@@ -114,6 +121,76 @@ var _ = Describe("PocketIDUser Controller", func() {
 				return cond.Reason
 			}, timeout, interval).ShouldNot(SatisfyAny(BeEmpty(), Equal("InstanceSelectionError")))
 		})
+	})
+
+	// Resyncs are 10 minutes apart, so each step only passes in time if its own event triggers the reconcile.
+	It("should generate login codes on creation and by annotation, and drop one whose Secret is deleted", func() {
+		var codes atomic.Int32
+		pocketID := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/one-time-access-token"):
+				pocketidtest.WriteJSON(w, http.StatusCreated, map[string]string{"token": fmt.Sprintf("code-%d", codes.Add(1))})
+			case r.Method == http.MethodPost:
+				pocketidtest.WriteJSON(w, http.StatusCreated, map[string]string{"id": "user-id"})
+			case r.Method == http.MethodPatch:
+				pocketidtest.WriteJSON(w, http.StatusOK, map[string]string{"id": "user-id"})
+			default:
+				pocketidtest.WriteJSON(w, http.StatusOK, []any{})
+			}
+		}))
+		DeferCleanup(pocketID.Close)
+
+		apiKey := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "login-code-api-key", Namespace: namespace},
+			StringData: map[string]string{"token": "key"},
+		}
+		labels := map[string]string{"test": "login-code"}
+		instance := &pocketidinternalv1alpha1.PocketIDInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "login-code", Namespace: namespace, Labels: labels},
+			Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{External: &pocketidinternalv1alpha1.ExternalInstanceConfig{
+				URL: pocketID.URL,
+				APIKeySecretRef: &corev1.SecretKeySelector{
+					LocalObjectReference: corev1.LocalObjectReference{Name: apiKey.Name}, Key: "token",
+				},
+			}},
+		}
+		user := &pocketidinternalv1alpha1.PocketIDUser{
+			ObjectMeta: metav1.ObjectMeta{Name: "login-code-user", Namespace: namespace},
+			Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{InstanceSelector: &metav1.LabelSelector{MatchLabels: labels}, LoginCodeOnCreate: true},
+		}
+		for _, obj := range []client.Object{apiKey, instance, user} {
+			Expect(k8sClient.Create(ctx, obj)).To(Succeed())
+			DeferCleanup(func() {
+				Expect(k8sClient.Delete(ctx, obj)).To(Succeed())
+				Eventually(func() bool {
+					return errors.IsNotFound(k8sClient.Get(ctx, client.ObjectKeyFromObject(obj), obj))
+				}, timeout, interval).Should(BeTrue())
+			})
+		}
+
+		secret := &corev1.Secret{}
+		expectCode := func(want string) {
+			GinkgoHelper()
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(user), user)).To(Succeed())
+				g.Expect(user.Annotations).To(BeEmpty())
+				g.Expect(user.Status.LoginCode).NotTo(BeNil())
+				g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: user.Status.LoginCode.SecretName, Namespace: namespace}, secret)).To(Succeed())
+				g.Expect(string(secret.Data["code"])).To(Equal(want))
+			}, timeout, interval).Should(Succeed())
+		}
+		expectCode("code-1")
+
+		base := user.DeepCopy()
+		user.Annotations = map[string]string{"pocketid.internal/generate-login-code": "true"}
+		Expect(k8sClient.Patch(ctx, user, client.MergeFrom(base))).To(Succeed())
+		expectCode("code-2")
+
+		Expect(k8sClient.Delete(ctx, secret)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(user), user)).To(Succeed())
+			g.Expect(user.Status.LoginCode).To(BeNil())
+		}, timeout, interval).Should(Succeed())
 	})
 
 	Context("UserID validation", func() {

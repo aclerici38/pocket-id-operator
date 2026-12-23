@@ -86,6 +86,17 @@ type APIKeyStatus struct {
 	SecretName string `json:"secretName,omitempty"`
 }
 
+// LoginCodeStatus points to the Secret holding a one-time login code. It is empty while the code is pending.
+type LoginCodeStatus struct {
+	// SecretName of the Secret storing the login code under the key "code", and its login URL under "url" if the instance has an app URL.
+	// +optional
+	SecretName string `json:"secretName,omitempty"`
+
+	// ExpiresAt is when the code expires and its Secret is deleted.
+	// +optional
+	ExpiresAt *metav1.Time `json:"expiresAt,omitempty"`
+}
+
 // PocketIDUserSpec defines the desired state of PocketIDUser.
 // +kubebuilder:validation:XValidation:rule="has(self.userID) == has(oldSelf.userID) && (!has(self.userID) || self.userID == oldSelf.userID)",message="userID is immutable"
 type PocketIDUserSpec struct {
@@ -145,6 +156,11 @@ type PocketIDUserSpec struct {
 	// +optional
 	Locale string `json:"locale,omitempty"`
 
+	// LoginCodeOnCreate generates a one-time login code when the operator creates the user in Pocket-ID. Adopted users don't get one.
+	// +kubebuilder:default=false
+	// +optional
+	LoginCodeOnCreate bool `json:"loginCodeOnCreate,omitempty"`
+
 	// APIKeys is a list of API keys to create for this user.
 	// +optional
 	// +listType=map
@@ -184,17 +200,9 @@ type PocketIDUserStatus struct {
 	// +optional
 	EmailVerified bool `json:"emailVerified,omitempty"`
 
-	// OneTimeLoginToken is the one-time login token for a newly created user.
+	// LoginCode is the user's one-time login code, present until it expires.
 	// +optional
-	OneTimeLoginToken string `json:"oneTimeLoginToken,omitempty"`
-
-	// OneTimeLoginURL is the login URL built from the one-time login token.
-	// +optional
-	OneTimeLoginURL string `json:"oneTimeLoginURL,omitempty"`
-
-	// OneTimeLoginExpiresAt is the RFC3339 timestamp when the login token expires.
-	// +optional
-	OneTimeLoginExpiresAt string `json:"oneTimeLoginExpiresAt,omitempty"`
+	LoginCode *LoginCodeStatus `json:"loginCode,omitempty"`
 
 	// APIKeys reflects the observed state of each API key.
 	// +optional

@@ -231,8 +231,11 @@ func TestCreateOrAdoptUser(t *testing.T) {
 		emailVerified  *bool
 		emailsVerified string
 		wantVerified   bool
-		wantID         string
-		wantCalls      []string
+		// loginCodeOnCreate is the spec's, and only a user that was created gets a code.
+		loginCodeOnCreate bool
+		wantCode          bool
+		wantID            string
+		wantCalls         []string
 	}{
 		// Creating would be rejected as a duplicate primary key.
 		{name: "adopts the user carrying the declared ID", declaredID: declaredUserID,
@@ -245,7 +248,9 @@ func TestCreateOrAdoptUser(t *testing.T) {
 			wantVerified: true, wantID: "generated-id", wantCalls: []string{"config", "create"}},
 		{name: "creates with the spec's emailVerified over the instance's", emailVerified: new(false), emailsVerified: "true",
 			wantID: "generated-id", wantCalls: []string{"create"}},
-		{name: "adopts by username when the create conflicts", createStatus: http.StatusConflict,
+		{name: "creates with a pending login code when asked to", loginCodeOnCreate: true,
+			wantID: "generated-id", wantCode: true, wantCalls: []string{"config", "create"}},
+		{name: "adopts by username when the create conflicts", loginCodeOnCreate: true, createStatus: http.StatusConflict,
 			users:  []map[string]any{pocketIDUser("existing-id", "alice", "alice@example.com")},
 			wantID: "existing-id", wantCalls: []string{"config", "create", "list alice"}},
 		{name: "refuses a user another resource manages", declaredID: declaredUserID, managed: true,
@@ -257,9 +262,10 @@ func TestCreateOrAdoptUser(t *testing.T) {
 			user := &pocketidinternalv1alpha1.PocketIDUser{
 				ObjectMeta: metav1.ObjectMeta{Name: "alice", Namespace: "default"},
 				Spec: pocketidinternalv1alpha1.PocketIDUserSpec{
-					UserID:        tt.declaredID,
-					Email:         pocketidinternalv1alpha1.StringValue{Value: "alice@example.com"},
-					EmailVerified: tt.emailVerified,
+					UserID:            tt.declaredID,
+					Email:             pocketidinternalv1alpha1.StringValue{Value: "alice@example.com"},
+					EmailVerified:     tt.emailVerified,
+					LoginCodeOnCreate: tt.loginCodeOnCreate,
 				},
 			}
 			objs := []client.Object{user}
@@ -296,34 +302,9 @@ func TestCreateOrAdoptUser(t *testing.T) {
 			if latest.Status.UserID != tt.wantID {
 				t.Errorf("status.userID = %q, want %q", latest.Status.UserID, tt.wantID)
 			}
+			if code := latest.Status.LoginCode; (code != nil) != tt.wantCode {
+				t.Errorf("status.loginCode = %+v, want pending %v", code, tt.wantCode)
+			}
 		})
-	}
-}
-
-// A user gets one one-time login token, which lasts the login token TTL.
-func TestCreateOneTimeToken(t *testing.T) {
-	user := &pocketidinternalv1alpha1.PocketIDUser{
-		ObjectMeta: metav1.ObjectMeta{Name: "alice", Namespace: "default"},
-		Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "alice-id"},
-	}
-	fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(user).WithStatusSubresource(user).Build()
-	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
-	f := &fakeUsers{}
-	instance := &pocketidinternalv1alpha1.PocketIDInstance{ObjectMeta: metav1.ObjectMeta{Name: "instance", Namespace: "default"}}
-
-	for range 2 {
-		if err := r.createOneTimeToken(context.Background(), user, f.client(t), instance); err != nil {
-			t.Fatalf("createOneTimeToken: %v", err)
-		}
-	}
-	if !slices.Equal(f.calls, []string{"token alice-id"}) {
-		t.Errorf("calls = %v, want one token request", f.calls)
-	}
-	if user.Status.OneTimeLoginToken == "" {
-		t.Error("one-time login token not set")
-	}
-	// The TTL is in seconds.
-	if f.tokenTTL != float64(DefaultLoginTokenExpiryMin*60) {
-		t.Errorf("token ttl = %v, want %d", f.tokenTTL, DefaultLoginTokenExpiryMin*60)
 	}
 }

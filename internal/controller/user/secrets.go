@@ -20,6 +20,9 @@ const (
 	APIKeySecretKey    = "token"
 	apiKeyIDAnnotation = "pocketid.internal/api-key-id"
 
+	LoginCodeSecretKeyCode = "code"
+	LoginCodeSecretKeyURL  = "url"
+
 	UserInfoSecretKeyUsername    = "username"
 	UserInfoSecretKeyFirstName   = "firstName"
 	UserInfoSecretKeyLastName    = "lastName"
@@ -38,22 +41,23 @@ func userInfoOutputSecretName(userName string) string {
 	return fmt.Sprintf("%s-user-data", userName)
 }
 
-func ensureAPIKeySecret(ctx context.Context, c client.Client, scheme *runtime.Scheme, user *pocketidinternalv1alpha1.PocketIDUser, secretName, id, token string) error {
+// applyUserSecret applies a Secret owned by the user.
+func applyUserSecret(ctx context.Context, c client.Client, scheme *runtime.Scheme, user *pocketidinternalv1alpha1.PocketIDUser, name string, annotations map[string]string, data map[string][]byte) error {
 	ownerRef, err := common.ControllerOwnerReference(user, scheme)
 	if err != nil {
 		return err
 	}
 
-	secret := corev1apply.Secret(secretName, user.Namespace).
+	return common.Apply(ctx, c, corev1apply.Secret(name, user.Namespace).
 		WithLabels(common.ManagedByLabels(nil)).
 		WithOwnerReferences(ownerRef).
 		WithType(corev1.SecretTypeOpaque).
-		WithAnnotations(map[string]string{apiKeyIDAnnotation: id}).
-		WithData(map[string][]byte{
-			APIKeySecretKey: []byte(token),
-		})
+		WithAnnotations(annotations).
+		WithData(data))
+}
 
-	return common.Apply(ctx, c, secret)
+func ensureAPIKeySecret(ctx context.Context, c client.Client, scheme *runtime.Scheme, user *pocketidinternalv1alpha1.PocketIDUser, secretName, id, token string) error {
+	return applyUserSecret(ctx, c, scheme, user, secretName, map[string]string{apiKeyIDAnnotation: id}, map[string][]byte{APIKeySecretKey: []byte(token)})
 }
 
 func mergeAPIKeyStatus(user *pocketidinternalv1alpha1.PocketIDUser, keyStatus pocketidinternalv1alpha1.APIKeyStatus) {
@@ -68,25 +72,16 @@ func mergeAPIKeyStatus(user *pocketidinternalv1alpha1.PocketIDUser, keyStatus po
 }
 
 func ensureUserInfoSecret(ctx context.Context, c client.Client, scheme *runtime.Scheme, user *pocketidinternalv1alpha1.PocketIDUser, secretName string, pUser pid.UserDto) error {
-	ownerRef, err := common.ControllerOwnerReference(user, scheme)
-	if err != nil {
-		return err
-	}
-
-	secret := corev1apply.Secret(secretName, user.Namespace).
-		WithLabels(common.ManagedByLabels(nil)).
-		WithOwnerReferences(ownerRef).
-		WithType(corev1.SecretTypeOpaque).
-		WithData(map[string][]byte{
-			UserInfoSecretKeyUsername:    []byte(pUser.Username),
-			UserInfoSecretKeyFirstName:   []byte(pUser.FirstName),
-			UserInfoSecretKeyLastName:    []byte(pUser.LastName),
-			UserInfoSecretKeyEmail:       []byte(pUser.Email),
-			UserInfoSecretKeyDisplayName: []byte(pUser.DisplayName),
-		})
-
-	return common.Apply(ctx, c, secret)
+	return applyUserSecret(ctx, c, scheme, user, secretName, nil, map[string][]byte{
+		UserInfoSecretKeyUsername:    []byte(pUser.Username),
+		UserInfoSecretKeyFirstName:   []byte(pUser.FirstName),
+		UserInfoSecretKeyLastName:    []byte(pUser.LastName),
+		UserInfoSecretKeyEmail:       []byte(pUser.Email),
+		UserInfoSecretKeyDisplayName: []byte(pUser.DisplayName),
+	})
 }
+
+func loginCodeSecretName(user string) string { return user + "-login-code" }
 
 func apiKeySecretName(user, key string) string { return user + "-" + key + "-key" }
 
