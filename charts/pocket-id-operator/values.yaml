@@ -97,6 +97,10 @@ features:
     # enabled lets the operator deploy Pocket-ID. Set to false if you only use external instances.
     # This also disables the three options below.
     enabled: true
+    # namespaces only limits where the operator can deploy Pocket-ID itself (its Deployment, Service, PVC, etc.), e.g. [pocket-id].
+    # Users, OIDC clients, Secrets and external instances aren't affected, use the top-level namespaces to limit those too.
+    # Leave empty to deploy in any namespace the operator has access to.
+    namespaces: []
     # persistentVolumeClaims lets the operator create PVCs. Not needed when using an existingClaim or a StatefulSet.
     persistentVolumeClaims: true
     # httpRoutes lets the operator create HTTPRoutes. Only needed if you use spec.route.
@@ -108,6 +112,10 @@ features:
   secretsCreate: true
   # configMapRefs lets the operator read ConfigMaps. Only needed if you use them for federated identity public keys.
   configMapRefs: true
+
+# namespaces limits the operator to these namespaces, including which Secrets it can read. Leave empty to allow all of them.
+# If you use pocket-id-instance, include the release's namespace.
+namespaces: []
 
 # rbac configures the operator's roles and bindings.
 rbac:

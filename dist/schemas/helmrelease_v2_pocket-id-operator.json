@@ -9835,6 +9835,16 @@
                       "description": "Set to false if you only use external instances. This also disables the other workloads options",
                       "default": true
                     },
+                    "namespaces": {
+                      "type": "array",
+                      "description": "Namespaces the operator can deploy Pocket-ID itself in. Everything else is only limited by the top-level namespaces. Leave empty to deploy in any namespace the operator has access to",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "uniqueItems": true,
+                      "default": []
+                    },
                     "persistentVolumeClaims": {
                       "type": "boolean",
                       "description": "Set to false if you don't need the operator to create PVCs, e.g. when using an existingClaim or a StatefulSet",
@@ -9863,6 +9873,16 @@
                   "default": true
                 }
               }
+            },
+            "namespaces": {
+              "type": "array",
+              "description": "Namespaces the operator is limited to. Leave empty to allow all of them",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true,
+              "default": []
             },
             "rbac": {
               "type": "object",

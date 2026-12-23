@@ -35,6 +35,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if and $workloads.enabled (not .Values.features.secretsCreate) }}
 {{- fail "features.secretsCreate can only be false when features.workloads.enabled is also false" }}
 {{- end }}
+{{- if and $workloads.enabled $workloads.namespaces }}
+{{- range $workloads.namespaces }}
+{{- if and $.Values.namespaces (not (has . $.Values.namespaces)) }}
+{{- fail (printf "features.workloads.namespaces has %s, which is missing from namespaces" .) }}
+{{- end }}
+{{- end }}
+- --workload-namespaces={{ join "," $workloads.namespaces }}
+{{- end }}
 {{- range $name, $enabled := dict
   "workloads" $workloads.enabled
   "persistent-volume-claims" $workloads.persistentVolumeClaims

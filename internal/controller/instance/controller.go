@@ -127,6 +127,8 @@ type Reconciler struct {
 	GatewayAPI bool
 
 	Disabled common.DisabledFeatures
+	// WorkloadNamespaces are the only namespaces to deploy instances in. Empty allows all of them.
+	WorkloadNamespaces []string
 
 	// NewAPIClient builds the Pocket-ID API client for an instance. When nil it
 	// defaults to common.GetAPIClient; tests override it to avoid real network I/O.
@@ -206,7 +208,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if instance.Spec.External != nil {
 		return r.reconcileExternal(ctx, instance)
 	}
-	if r.Disabled.Workloads {
+	if r.workloadsDisabled(instance.Namespace) {
 		return ctrl.Result{}, r.reportWorkloadsDisabled(ctx, instance)
 	}
 
@@ -325,6 +327,10 @@ func (r *Reconciler) reconcileExternal(ctx context.Context, instance *pocketidin
 	return r.reconcileSettings(ctx, apiCtx, instance, apiClient)
 }
 
+func (r *Reconciler) workloadsDisabled(namespace string) bool {
+	return r.Disabled.Workloads || len(r.WorkloadNamespaces) > 0 && !slices.Contains(r.WorkloadNamespaces, namespace)
+}
+
 // reportWorkloadsDisabled marks a non-external instance not Ready. Clearing the version keeps dependents off its API.
 func (r *Reconciler) reportWorkloadsDisabled(ctx context.Context, instance *pocketidinternalv1alpha1.PocketIDInstance) error {
 	base := instance.DeepCopy()
@@ -333,7 +339,7 @@ func (r *Reconciler) reportWorkloadsDisabled(ctx context.Context, instance *pock
 		Type:               "Ready",
 		Status:             metav1.ConditionFalse,
 		Reason:             "WorkloadsDisabled",
-		Message:            "Workloads are disabled in the operator, so only external instances can be used",
+		Message:            "Workloads are disabled in this namespace by the operator, so only external instances can be used",
 		ObservedGeneration: instance.Generation,
 	})
 	metrics.RecordReadiness("PocketIDInstance", instance.Namespace, instance.Name, false)

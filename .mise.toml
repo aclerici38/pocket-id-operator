@@ -160,13 +160,26 @@ run = [
   # Turning features off must drop their rules and tell the operator.
   '''
   helm template charts/pocket-id-operator --set features.workloads.enabled=false --set features.secretsCreate=false \
-    --set features.configMapRefs=false --set 'rbac.secretNames={admin-token}' |
+    --set features.configMapRefs=false --set 'rbac.secretNames={admin-token}' --set 'namespaces={a,b}' \
+    --set 'features.workloads.namespaces={c}' |
     yq ea -e -o=json -I0 '[
       (select(.kind == "ClusterRole") | .rules[] | select(.apiGroups[0] != "pocketid.internal")),
-      (select(.kind == "Deployment") | .spec.template.spec.containers[0].args[] | select(test("^--enable-")))
+      (select(.kind == "*RoleBinding" and .metadata.name != "*-leader-election-*") | .kind + "/" + .metadata.namespace),
+      (select(.kind == "Deployment") | .spec.template.spec.containers[0].args[] | select(test("^--enable|namespaces")))
     ]' |
-    grep -qxF '[{"apiGroups":[""],"resourceNames":["admin-token"],"resources":["secrets"],"verbs":["get"]},"--enable-secrets-create=false","--enable-workloads=false"]'
+    grep -qxF '[{"apiGroups":[""],"resourceNames":["admin-token"],"resources":["secrets"],"verbs":["get"]},"RoleBinding/a","RoleBinding/b","--enable-secrets-create=false","--enable-workloads=false","--namespaces=a,b"]'
   ''',
+  # Limiting workloads to a namespace must leave no cluster-wide access to them.
+  '''
+  helm template charts/pocket-id-operator --set 'features.workloads.namespaces={a}' |
+    yq ea -e -o=json -I0 '[
+      (select(.kind == "ClusterRole" and .metadata.name == "*-manager-role") | .rules[] | select(.apiGroups[0] != "pocketid.internal") | .resources[]),
+      (select(.kind == "*RoleBinding" and .metadata.name != "*-leader-election-*") | .kind + "/" + .roleRef.name),
+      (select(.kind == "Deployment") | .spec.template.spec.containers[0].args[] | select(test("namespaces")))
+    ]' |
+    grep -qxF '["configmaps","secrets","secrets","ClusterRoleBinding/pocket-id-operator-manager-role","RoleBinding/pocket-id-operator-workloads-role","--workload-namespaces=a"]'
+  ''',
+  "helm template charts/pocket-id-operator --set 'features.workloads.namespaces={a}' --set 'namespaces={b}' 2>&1 | grep -q 'missing from namespaces'",
   # A leftover root instance must fail the render
   "helm template charts/pocket-id-operator --set instance.enabled=true 2>&1 | grep -q 'were removed from this chart'",
   "helm lint --strict charts/pocket-id-instance --values .github/helm-test-values-instance.yaml",

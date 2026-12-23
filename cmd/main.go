@@ -22,6 +22,7 @@ import (
 	"os"
 	goruntime "runtime"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	// Embed the Go timezone database so the operator works in distroless images
@@ -96,6 +97,9 @@ func main() {
 	enableHTTPRoutes := flag.Bool("enable-http-routes", true, "")
 	enablePodDisruptionBudgets := flag.Bool("enable-pod-disruption-budgets", true, "")
 	enableSecretsCreate := flag.Bool("enable-secrets-create", true, "")
+	namespaceList := flag.String("namespaces", "", "Comma-separated namespaces to limit the operator to.")
+	workloadNamespaceList := flag.String("workload-namespaces", "",
+		"Comma-separated namespaces to limit deploying Pocket-ID to. Defaults to --namespaces.")
 	opts := zap.Options{
 		Level: zapcore.Level(0), // info by default; use --zap-log-level=debug for V(1)
 	}
@@ -122,6 +126,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	namespaces := strings.Fields(strings.ReplaceAll(*namespaceList, ",", " "))
+	workloadNamespaces := strings.Fields(strings.ReplaceAll(*workloadNamespaceList, ",", " "))
 	cfg := ctrl.GetConfigOrDie()
 	// In-cluster traffic gains nothing from gzip, and every watch would hold its own decompressor.
 	cfg.DisableCompression = true
@@ -151,7 +157,7 @@ func main() {
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:                 scheme,
-		Cache:                  common.ManagerCacheOptions(gatewayAPI),
+		Cache:                  common.ManagerCacheOptions(gatewayAPI, namespaces, workloadNamespaces),
 		Client:                 common.ManagerClientOptions(),
 		Controller:             config.Controller{ReconciliationTimeout: reconcileTimeout},
 		Metrics:                metricsServerOptions,
@@ -170,6 +176,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Without access to a namespace its cache never syncs, and the manager would wait for it forever.
+	err = common.CheckNamespaces(context.Background(), mgr.GetAPIReader(), namespaces, workloadNamespaces)
+	if err != nil {
+		setupLog.Error(err, "unable to access a configured namespace, check that it exists")
+		os.Exit(1)
+	}
+
 	if err := common.AddIndexes(context.Background(), mgr.GetFieldIndexer()); err != nil {
 		setupLog.Error(err, "unable to add field indexes")
 		os.Exit(1)
@@ -185,6 +198,8 @@ func main() {
 			Scheme:     mgr.GetScheme(),
 			GatewayAPI: gatewayAPI,
 			Disabled:   disabled,
+
+			WorkloadNamespaces: workloadNamespaces,
 		}},
 		{"PocketIDUser", &user.Reconciler{BaseReconciler: base}},
 		{"PocketIDOIDCClient", &oidcclient.Reconciler{

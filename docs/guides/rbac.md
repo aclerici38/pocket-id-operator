@@ -19,6 +19,43 @@ If a custom resource needs a disabled feature it won't be `Ready`, and its statu
 
 Disabling a feature doesn't delete anything the operator already created. Those objects are deleted along with their custom resource.
 
+## Limiting Namespaces
+
+There are two separate settings, and both allow every namespace by default:
+
+| Value | What it limits |
+| --- | --- |
+| `features.workloads.namespaces` | Only where Pocket ID itself can be deployed |
+| `namespaces` | Everything the operator does, including the custom resources it reconciles and the Secrets it can read |
+
+If you set both, every namespace in `features.workloads.namespaces` also has to be in `namespaces`.
+
+### Only the Pocket ID Deployment
+
+Most clusters only have one `PocketIDInstance`, so the operator doesn't need access to deploy anything in other namespaces. List the instance's namespace in `features.workloads.namespaces`:
+
+```yaml
+features:
+  workloads:
+    namespaces: ["pocket-id"]
+```
+
+This limits the operator's access to Deployments, StatefulSets, Services, Pods, PersistentVolumeClaims, HTTPRoutes and PodDisruptionBudgets. An instance in any other namespace won't be `Ready` unless it's [external](pocketidinstance.md#external-instance).
+
+Users, OIDC clients and every other custom resource still work in all namespaces, so the operator can still read and create Secrets in the whole cluster. That's enough to get the access of any ServiceAccount. If that's a concern, set `namespaces` too.
+
+### The Whole Operator
+
+To limit everything the operator does, list every namespace it should work in, including the ones that only have users or OIDC clients:
+
+```yaml
+namespaces: ["pocket-id", "grafana"]
+```
+
+The operator can't access any other namespace, and ignores custom resources in them.
+
+Every namespace in either list has to exist. Remove a namespace from the list before deleting it, otherwise the operator won't start the next time it restarts.
+
 ## External Instances Only
 
 If you only use [external instances](pocketidinstance.md#external-instance), the operator doesn't need access to deploy anything:
@@ -36,7 +73,7 @@ If you also don't want the operator to create Secrets, set `features.secretsCrea
 - `PocketIDOIDCClient`: the credentials Secret isn't created, even if `spec.secret.enabled` is `true`. To use a client secret, create it yourself and set `spec.clientSecretRef`.
 - `PocketIDUser`: the `<user>-user-data` Secret isn't created, and `spec.apiKeys` and login codes can't be used.
 
-The operator can still read every Secret in the cluster. To only allow the ones your custom resources use, list their names in `rbac.secretNames`. Each name is allowed in every namespace.
+The operator can still read every Secret in the namespaces it can access. To only allow the ones your custom resources use, list their names in `rbac.secretNames`. Each name is allowed in all of those namespaces.
 
 ```yaml
 features:
@@ -66,3 +103,7 @@ To disable any other feature, remove its ClusterRole and ClusterRoleBinding and 
 - `--enable-secrets-create=false` (requires `--enable-workloads=false`)
 
 ConfigMaps don't have an argument, so only the ClusterRole and ClusterRoleBinding need to be removed.
+
+To limit the operator to specific namespaces, replace each ClusterRoleBinding with a RoleBinding in every namespace and add `--namespaces=pocket-id,grafana` to the operator.
+
+To only limit where it can deploy Pocket ID, do that for the `workloads`, `persistentvolumeclaims`, `httproutes` and `poddisruptionbudgets` ClusterRoleBindings and add `--workload-namespaces=pocket-id` instead.

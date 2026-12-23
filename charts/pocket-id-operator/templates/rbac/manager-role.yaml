@@ -13,25 +13,35 @@
 {{- if and .Values.rbac.secretNames .Values.features.secretsCreate }}
 {{- fail "rbac.secretNames can only be set when features.secretsCreate is false" }}
 {{- end }}
-{{- $rules := list }}
+{{- /* The workloads role is only separate when it's bound to specific namespaces */}}
+{{- $rules := dict "manager" list "workloads" list }}
 {{- range splitList "\n---\n" (.Files.Get "files/manager-roles.yaml") }}
 {{- $role := fromYaml . }}
 {{- $name := $role.metadata.name }}
 {{- if required (printf "unhandled role %s" $name) (get $enabled $name) }}
+{{- $target := "manager" }}
+{{- if and $workloads.namespaces (regexMatch "-(workloads|persistentvolumeclaims|httproutes|poddisruptionbudgets)-role$" $name) }}
+{{- $target = "workloads" }}
+{{- end }}
 {{- range $role.rules }}
 {{- if and (eq $name "pocket-id-operator-secret-refs-role") $.Values.rbac.secretNames }}
 {{- $_ := set . "resourceNames" $.Values.rbac.secretNames }}
 {{- end }}
-{{- $rules = append $rules . }}
+{{- $_ := set $rules $target (append (get $rules $target) .) }}
 {{- end }}
 {{- end }}
 {{- end }}
+{{- range $role, $roleRules := $rules }}
+{{- with $roleRules }}
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   labels:
-    {{- include "pocket-id-operator.labels" . | nindent 4 }}
-  name: pocket-id-operator-manager-role
+    {{- include "pocket-id-operator.labels" $ | nindent 4 }}
+  name: pocket-id-operator-{{ $role }}-role
 rules:
-  {{- toYaml $rules | nindent 2 }}
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
 {{- end }}

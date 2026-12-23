@@ -201,6 +201,22 @@ jobs:
           kubectl wait --for=condition=Ready pocketidinstance/pocket-id-instance \
             -n pocket-id-instance-test --timeout=5m
 
+      # The instance chart's namespace isn't in the workloads list, so its instance must stop being Ready.
+      - name: Verify limited namespaces
+        env:
+          NS: pocket-id-operator-system
+        run: |
+          helm upgrade test-release charts/pocket-id-operator-packages/*.tgz \
+            --namespace "$NS" \
+            --reuse-values \
+            --set "namespaces={$NS,pocket-id-instance-test}" \
+            --set "features.workloads.namespaces={$NS}" \
+            --wait \
+            --timeout 2m
+          kubectl wait pocketidinstance/pocket-id-instance -n pocket-id-instance-test --timeout=2m \
+            --for=jsonpath="{.status.conditions[?(@.type=='Ready')].reason}=WorkloadsDisabled"
+          kubectl wait --for=condition=Ready pocketidinstance/pocket-id -n "$NS" --timeout=2m
+
       - name: Debug instance chart on failure
         if: failure()
         run: |

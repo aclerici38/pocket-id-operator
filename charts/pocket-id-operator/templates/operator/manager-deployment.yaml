@@ -58,6 +58,9 @@ containers:
       - --health-probe-bind-address=:8081
       - --leader-elect
       {{- include "pocket-id-operator.featureArgs" . | indent 6 }}
+      {{- with .Values.namespaces }}
+      - --namespaces={{ join "," . }}
+      {{- end }}
       {{- range .Values.operator.args }}
       - {{ . | quote }}
       {{- end }}
