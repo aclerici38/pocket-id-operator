@@ -528,6 +528,15 @@ func (r *Reconciler) generateLoginCode(ctx context.Context, user *pocketidintern
 		return nil
 	}
 
+	// Read live, since the cache only holds Secrets the operator manages.
+	secretName := loginCodeSecretName(user.Name)
+	existing := &corev1.Secret{}
+	if err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: user.Namespace, Name: secretName}, existing); client.IgnoreNotFound(err) != nil {
+		return err
+	} else if err == nil && !metav1.IsControlledBy(existing, user) {
+		return fmt.Errorf("login code Secret %s belongs to another owner", secretName)
+	}
+
 	expiresAt := metav1.NewTime(time.Now().Add(loginTokenTTL))
 	token, err := pid.Decode[pid.TokenCreatedDto](apiClient.CreateOneTimeAccessTokenForUserAdmin(ctx, user.Status.UserID,
 		pid.TokenCreateDto{TTL: new(int64(loginTokenTTL.Seconds()))}))
@@ -539,7 +548,6 @@ func (r *Reconciler) generateLoginCode(ctx context.Context, user *pocketidintern
 	if appURL := instance.EffectiveAppURL(); appURL != "" {
 		data[LoginCodeSecretKeyURL] = []byte(appURL + "/lc/" + token.Token)
 	}
-	secretName := loginCodeSecretName(user.Name)
 	if err := applyUserSecret(ctx, r.Client, r.Scheme(), user, secretName, nil, data); err != nil {
 		return fmt.Errorf("write login code secret: %w", err)
 	}

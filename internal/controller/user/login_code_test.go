@@ -119,6 +119,20 @@ func TestGenerateLoginCode_NoURLWithoutAppURL(t *testing.T) {
 	}
 }
 
+func TestGenerateLoginCode_LeavesForeignSecretAlone(t *testing.T) {
+	user := loginCodeUser(&pocketidinternalv1alpha1.LoginCodeStatus{})
+	foreign := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "alice-login-code", Namespace: "default"}, Data: map[string][]byte{"mine": []byte("x")}}
+	fc := fake.NewClientBuilder().WithScheme(userTestScheme()).WithObjects(user, foreign).WithStatusSubresource(user).Build()
+	r := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc, APIReader: fc}}
+	f := &fakeUsers{}
+	if err := r.generateLoginCode(t.Context(), user, f.client(t), &pocketidinternalv1alpha1.PocketIDInstance{}); err == nil || f.tokenTTL != nil {
+		t.Errorf("err = %v, ttl = %v; want an error before a code is created", err, f.tokenTTL)
+	}
+	if _, secret := getLoginCode(t, fc); secret == nil || len(secret.Data) != 1 || len(secret.Labels) != 0 || len(secret.OwnerReferences) != 0 {
+		t.Errorf("secret = %+v, want it unchanged", secret)
+	}
+}
+
 // There is no instance, so this also proves the cleanup doesn't depend on Pocket-ID.
 func TestReconcile_CleansUpLoginCode(t *testing.T) {
 	tests := map[string]struct {
