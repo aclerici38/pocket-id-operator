@@ -86,7 +86,7 @@ rbac:
 
 ## Using Your Own RBAC
 
-To create the roles and bindings yourself, set `rbac.create` to `false`. This includes the ones for leader election. To use an existing ServiceAccount, set `serviceAccount.create` to `false` and `serviceAccount.name` to its name.
+To create the roles and bindings yourself, set `rbac.create` to `false`. This includes the ones for leader election, which aren't needed if `operator.leaderElection` is `false`. To use an existing ServiceAccount, set `serviceAccount.create` to `false` and `serviceAccount.name` to its name.
 
 See [`config/rbac/role.yaml`](https://github.com/aclerici38/pocket-id-operator/blob/main/config/rbac/role.yaml) for the role each feature needs. If you leave one out, disable its feature too, otherwise the operator may not start.
 

@@ -15,6 +15,20 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   replicas: {{ .Values.operator.replicas }}
+  strategy:
+    {{- if .Values.operator.leaderElection }}
+    # These are the Kubernetes defaults. Server-side apply can only remove them for Recreate if the chart sets them.
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    {{- else }}
+    {{- if gt (int .Values.operator.replicas) 1 }}
+    {{- fail "operator.leaderElection can only be false when operator.replicas is 1" }}
+    {{- end }}
+    # Stops the old pod first, since nothing else keeps both from reconciling.
+    type: Recreate
+    {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: pocket-id-operator
@@ -56,7 +70,9 @@ containers:
       - --metrics-bind-address=0
       {{- end }}
       - --health-probe-bind-address=:8081
+      {{- if .Values.operator.leaderElection }}
       - --leader-elect
+      {{- end }}
       {{- include "pocket-id-operator.featureArgs" . | indent 6 }}
       {{- with .Values.namespaces }}
       - --namespaces={{ join "," . }}

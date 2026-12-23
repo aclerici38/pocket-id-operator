@@ -180,6 +180,16 @@ run = [
     grep -qxF '["configmaps","secrets","secrets","ClusterRoleBinding/pocket-id-operator-manager-role","RoleBinding/pocket-id-operator-workloads-role","--workload-namespaces=a"]'
   ''',
   "helm template charts/pocket-id-operator --set 'features.workloads.namespaces={a}' --set 'namespaces={b}' 2>&1 | grep -q 'missing from namespaces'",
+  # Without leader election, its RBAC is dropped and updates must not run two operators at once.
+  '''
+  helm template charts/pocket-id-operator --set operator.leaderElection=false |
+    yq ea -e -o=json -I0 '[
+      (select(.metadata.name == "*-leader-election-*") | .kind),
+      (select(.kind == "Deployment") | .spec.strategy.type, (.spec.template.spec.containers[0].args[] | select(test("leader-elect"))))
+    ]' |
+    grep -qxF '["Recreate"]'
+  ''',
+  "helm template charts/pocket-id-operator --set operator.leaderElection=false --set operator.replicas=2 2>&1 | grep -q 'when operator.replicas is 1'",
   # A leftover root instance must fail the render
   "helm template charts/pocket-id-operator --set instance.enabled=true 2>&1 | grep -q 'were removed from this chart'",
   "helm lint --strict charts/pocket-id-instance --values .github/helm-test-values-instance.yaml",
