@@ -340,6 +340,8 @@ var _ = Describe("PocketIDUser Controller", func() {
 			Entry("underscore", "ci_key"),
 			Entry("slash", "ci/key"),
 			Entry("consecutive dots", "ci..key"),
+			Entry("hyphen before a dot", "ci-.key"),
+			Entry("hyphen after a dot", "ci.-key"),
 		)
 	})
 
