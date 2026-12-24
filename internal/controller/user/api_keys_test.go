@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -528,6 +529,33 @@ func TestReconcileAPIKeys_SkipsSessionOnceConverged(t *testing.T) {
 			}
 			if gotSession != tt.wantSession {
 				t.Errorf("session started = %v, want %v", gotSession, tt.wantSession)
+			}
+		})
+	}
+}
+
+func TestReconcileAPIKeys_InvalidSecretName(t *testing.T) {
+	tests := []struct{ name, user, key string }{
+		{name: "invalid key name", user: "user", key: "CI Key"},
+		{name: "too long with the user name", user: strings.Repeat("u", 246), key: "key"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user := &pocketidinternalv1alpha1.PocketIDUser{
+				ObjectMeta: metav1.ObjectMeta{Name: tt.user, Namespace: "default"},
+				Spec:       pocketidinternalv1alpha1.PocketIDUserSpec{APIKeys: []pocketidinternalv1alpha1.APIKeySpec{{Name: tt.key, Scopes: []string{"account:read"}}}},
+				Status:     pocketidinternalv1alpha1.PocketIDUserStatus{UserID: "user-1"},
+			}
+			r, _ := newAPIKeyReconciler(user)
+			apiClient := pocketidtest.NewClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Errorf("unexpected request to Pocket-ID: %s %s", r.Method, r.URL.Path)
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+
+			err := r.reconcileAPIKeys(t.Context(), user, apiClient, "default", "instance")
+			if err == nil || !strings.Contains(err.Error(), "invalid Secret name") {
+				t.Errorf("err = %v, want an invalid Secret name", err)
 			}
 		})
 	}

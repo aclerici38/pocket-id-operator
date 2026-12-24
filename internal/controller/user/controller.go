@@ -30,6 +30,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -607,6 +608,11 @@ func (r *Reconciler) reconcileAPIKeys(ctx context.Context, user *pocketidinterna
 	missing := make(map[string]bool)
 	tokens := make(map[string]string)
 	for _, key := range user.Spec.APIKeys {
+		// Fail before a session creates a key whose token can't be saved.
+		secretName := apiKeySecretName(user.Name, key.Name)
+		if errs := validation.IsDNS1123Subdomain(secretName); len(errs) > 0 {
+			return fmt.Errorf("API key %s: invalid Secret name %q: %s", key.Name, secretName, strings.Join(errs, ", "))
+		}
 		token, err := r.apiKeyToken(ctx, user, key.Name)
 		if err != nil {
 			return err

@@ -113,7 +113,7 @@ APIKeySpec defines the desired state of an API key.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `name` | string | yes |  | Name of the API key (3-50 characters). Used in the name of its token Secret, so only lowercase letters, digits, '-' and '.' are allowed.<br />_MaxLength: 50_<br />_MinLength: 3_<br />_Pattern: `^[a-z0-9-]+(\.[a-z0-9-]+)*$`_ |
+| `name` | string | yes |  | Name of the API key (3-50 characters). Used in the name of its token Secret, so only lowercase letters, digits, '-' and '.' are allowed, and it must start and end with a letter or digit.<br />_Format: k8s-long-name_<br />_MaxLength: 50_<br />_MinLength: 3_ |
 | `expiresAt` | string |  |  | ExpiresAt is the expiration time in RFC3339 format (e.g., "2030-01-01T00:00:00Z").<br />Defaults to 1 year in the future.<br />_Format: date-time_ |
 | `description` | string |  | `Created by pocket-id-operator` | Description of the API key. |
 | `scopes` | string array | yes |  | Scopes granted to the API key, e.g. "account:read". Must be scopes the user holds.<br />_MinItems: 1_<br />_items:XValidation: \{self != 'admin-access:write' admin-access:write requires a passkey; create this key in the Pocket ID UI    <nil>\}_ |
