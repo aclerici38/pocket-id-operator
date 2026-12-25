@@ -25,7 +25,7 @@ sd = "1.1.0"
 # Test tooling
 setup-envtest = "0.25.3"
 # ginkgo stays a go: build so the CLI matches the ginkgo library version
-"go:github.com/onsi/ginkgo/v2/ginkgo" = "v2.40.2"
+"go:github.com/onsi/ginkgo/v2/ginkgo" = "v2.40.3"
 
 # Linting
 golangci-lint = "2.16.0"
