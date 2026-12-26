@@ -67,7 +67,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup mise
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.7.1
         with:
           version: "2026.12.14"
           install_args: "yq"
@@ -245,7 +245,7 @@ jobs:
 
       - name: Setup mise
         if: ${{ needs.plan.outputs.needs_bump == 'true' || needs.plan.outputs.bump_main == 'true' }}
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.7.1
         with:
           version: "2026.12.14"
           install_args: "sd yq"
@@ -343,7 +343,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup mise
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.7.1
         with:
           version: "2026.12.14"
           install_args: "aqua:orhun/git-cliff"
@@ -459,7 +459,7 @@ jobs:
       #     so the assets are taken from the tree as-is. ---
       - name: Setup mise
         if: ${{ needs.prepare.outputs.promote != 'true' }}
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.7.1
         with:
           version: "2026.12.14"
           install_args: "aqua:orhun/git-cliff"
