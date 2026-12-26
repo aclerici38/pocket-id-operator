@@ -14,7 +14,7 @@ PocketIDCustomScopeSpec defines the desired state of PocketIDCustomScope
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
+| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
 | `key` | string | yes |  | Key is the scope clients request, e.g. "read:orders". It is the permanent identifier used to adopt an existing scope and is immutable once set.<br />It must be a valid RFC 6749 scope token, and may not be a scope Pocket ID reserves or an API permission's key.<br />_MaxLength: 128_<br />_MinLength: 1_<br />_Pattern: `^[\x21\x23-\x5B\x5D-\x7E]+$`_ |
 | `name` | string |  |  | Name is the scope's display name. If omitted, defaults to metadata.name of the PocketIDCustomScope resource.<br />_MaxLength: 255_<br />_MinLength: 1_ |
 | `description` | string | yes |  | Description explains what the scope releases, and is shown on the consent screen.<br />_MaxLength: 1000_<br />_MinLength: 1_ |
@@ -29,4 +29,4 @@ PocketIDCustomScopeStatus defines the observed state of PocketIDCustomScope.
 | `scopeID` | string |  |  | ScopeID is the ID assigned by Pocket-ID. |
 | `name` | string |  |  | Name is the resolved name from Pocket-ID. |
 | `createdAt` | string |  |  | CreatedAt is the creation timestamp from Pocket-ID. |
-| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDCustomScope resource. |
+| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDCustomScope resource. |

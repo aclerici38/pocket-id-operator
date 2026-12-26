@@ -10,7 +10,7 @@ PocketIDUserGroupSpec defines the desired state of PocketIDUserGroup.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
+| `instanceSelector` | [LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#labelselector-v1-meta) |  |  | InstanceSelector selects the PocketIDInstance to reconcile against.<br />If omitted, the controller expects exactly one instance in the cluster. |
 | `name` | string |  |  | Name of the user group in Pocket-ID. Defaults to metadata.name.<br />_MaxLength: 255_<br />_MinLength: 2_ |
 | `friendlyName` | string |  |  | FriendlyName is the display name of the user group. Defaults to the name.<br />_MaxLength: 50_<br />_MinLength: 2_ |
 | `notes` | string |  |  | Notes about the user group. Notes set outside the operator are overwritten.<br />_MaxLength: 5000_ |
@@ -77,7 +77,7 @@ PocketIDUserGroupStatus defines the observed state of PocketIDUserGroup.
 | `totalUserCount` | integer |  |  | TotalUserCount is the number of members in the group. |
 | [`customClaims`](#pocketidusergroupstatuscustomclaims) | []object |  |  | CustomClaims are the group's custom claims in Pocket-ID. |
 | `allowedOIDCClientIDs` | string array |  |  | AllowedOIDCClientIDs are the IDs of the OIDC clients this group is allowed to access in Pocket-ID. |
-| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDUserGroup resource. |
+| `conditions` | [Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.38/#condition-v1-meta) array |  |  | Conditions represent the current state of the PocketIDUserGroup resource. |
 
 ## `PocketIDUserGroup.status.customClaims[]`
 
