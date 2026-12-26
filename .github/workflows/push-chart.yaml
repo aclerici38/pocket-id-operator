@@ -62,7 +62,7 @@ jobs:
           echo "chart_repo=ghcr.io/$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')/charts" >> "$GITHUB_OUTPUT"
 
       - name: Setup mise
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.7.1
         with:
           version: "2026.12.14"
           install_args: "helm yq"
