@@ -69,7 +69,7 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.7.1
         with:
-          version: "2026.12.20"
+          version: "2026.12.21"
           install_args: "yq"
 
       - name: Setup Docker Buildx
@@ -247,7 +247,7 @@ jobs:
         if: ${{ needs.plan.outputs.needs_bump == 'true' || needs.plan.outputs.bump_main == 'true' }}
         uses: jdx/mise-action@v5.7.1
         with:
-          version: "2026.12.20"
+          version: "2026.12.21"
           install_args: "sd yq"
 
       - name: Generate GitHub App token
@@ -345,7 +345,7 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.7.1
         with:
-          version: "2026.12.20"
+          version: "2026.12.21"
           install_args: "aqua:orhun/git-cliff"
 
       # On a promotion the release tag already sits on this commit, so its history
@@ -461,7 +461,7 @@ jobs:
         if: ${{ needs.prepare.outputs.promote != 'true' }}
         uses: jdx/mise-action@v5.7.1
         with:
-          version: "2026.12.20"
+          version: "2026.12.21"
           install_args: "aqua:orhun/git-cliff"
 
       # cliff.toml declares [remote.github] and templates commit.remote.username,
