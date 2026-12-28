@@ -970,7 +970,7 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 		}
 	}
 
-	// Look up the client's provider before creating one, since pocket-id allows several per client.
+	// Adopt the client's existing provider: Pocket-ID 3.5+ rejects a second one, older versions would add it.
 	current, err := getSCIMProvider(ctx, apiClient, oidcClient.Status.ClientID)
 	if err != nil {
 		return err
@@ -990,8 +990,8 @@ func (r *Reconciler) ReconcileSCIM(ctx context.Context, oidcClient *pocketidinte
 	return r.setSCIMProviderID(ctx, oidcClient, created.ID)
 }
 
-// syncSCIM pushes users and groups to the SCIM endpoint now. Pocket-ID's own debounced sync is
-// postponed by every user, group and membership write, which the operator makes each reconcile.
+// syncSCIM pushes users and groups to the SCIM endpoint now, so a failure shows on the client.
+// Pocket-ID's own sync runs minutes later, and before 3.5 every write postpones it.
 func syncSCIM(ctx context.Context, apiClient *pocketid.Client, id string) error {
 	ctx, cancel := context.WithTimeout(ctx, scimSyncTimeout)
 	defer cancel()
