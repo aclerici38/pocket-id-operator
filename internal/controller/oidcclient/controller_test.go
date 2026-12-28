@@ -188,6 +188,9 @@ func TestGetSecretKeys_Defaults(t *testing.T) {
 	if keys.LogoutCallbackURLs != "logout_callback_urls" {
 		t.Errorf("expected LogoutCallbackURLs %q, got %q", "logout_callback_urls", keys.LogoutCallbackURLs)
 	}
+	if keys.RevocationURL != "revocation_url" {
+		t.Errorf("expected RevocationURL %q, got %q", "revocation_url", keys.RevocationURL)
+	}
 	if keys.Resource != "resource" {
 		t.Errorf("expected Resource %q, got %q", "resource", keys.Resource)
 	}
@@ -210,6 +213,7 @@ func TestGetSecretKeys_Custom(t *testing.T) {
 					IssuerURL:          "custom_issuer",
 					CallbackURLs:       "custom_callbacks",
 					LogoutCallbackURLs: "custom_logout",
+					RevocationURL:      "custom_revocation",
 					Resource:           "custom_resource",
 					Scopes:             "custom_scopes",
 				},
@@ -231,6 +235,9 @@ func TestGetSecretKeys_Custom(t *testing.T) {
 	}
 	if keys.LogoutCallbackURLs != "custom_logout" {
 		t.Errorf("expected LogoutCallbackURLs %q, got %q", "custom_logout", keys.LogoutCallbackURLs)
+	}
+	if keys.RevocationURL != "custom_revocation" {
+		t.Errorf("expected RevocationURL %q, got %q", "custom_revocation", keys.RevocationURL)
 	}
 	if keys.Resource != "custom_resource" {
 		t.Errorf("expected Resource %q, got %q", "custom_resource", keys.Resource)
@@ -949,6 +956,9 @@ func TestReconcileSecret_CreateForPublicClient(t *testing.T) {
 	}
 	if _, ok := secret.Data["issuer_url"]; !ok {
 		t.Error("expected secret to have issuer_url key")
+	}
+	if got, want := string(secret.Data["revocation_url"]), "http://test.example.com/api/oidc/revoke"; got != want {
+		t.Errorf("expected revocation_url %q, got %q", want, got)
 	}
 }
 

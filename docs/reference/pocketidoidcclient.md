@@ -216,6 +216,7 @@ OIDCClientSecretKeys defines customizable keys for secret data fields.
 | `userinfoUrl` | string |  | `userinfo_url` | UserinfoURL is the key name for the OIDC userinfo endpoint URL. |
 | `jwksUrl` | string |  | `jwks_url` | JwksURL is the key name for the OIDC JWKS (JSON Web Key Set) endpoint URL. |
 | `endSessionUrl` | string |  | `end_session_url` | EndSessionURL is the key name for the OIDC end session (logout) endpoint URL. |
+| `revocationUrl` | string |  | `revocation_url` | RevocationURL is the key name for the OIDC token revocation endpoint URL (Pocket ID 3.5+). |
 | `resource` | string |  | `resource` | Resource is the key name for the audience to request tokens for, taken from the APIs in apiAccess. It also prefixes the per-API key "<resource>_<apiRef.name>". |
 | `scopes` | string |  | `scopes` | Scopes is the key name for the space-delimited scopes apiAccess grants the client-credentials flow. It also prefixes the per-API key "<scopes>_<apiRef.name>". |
 

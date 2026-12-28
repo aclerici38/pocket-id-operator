@@ -5800,6 +5800,11 @@ spec:
                           request tokens for, taken from the APIs in apiAccess. It
                           also prefixes the per-API key "<resource>_<apiRef.name>".
                         type: string
+                      revocationUrl:
+                        default: revocation_url
+                        description: RevocationURL is the key name for the OIDC token
+                          revocation endpoint URL (Pocket ID 3.5+).
+                        type: string
                       scopes:
                         default: scopes
                         description: Scopes is the key name for the space-delimited
