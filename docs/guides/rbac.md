@@ -15,9 +15,11 @@ Set any of the following to `false` in the Helm values:
 | `features.secretsCreate` | Secrets, except for `get` | Secrets created by the operator. See [Read-Only Secrets](#read-only-secrets) |
 | `features.configMapRefs` | ConfigMaps | ConfigMaps for federated identity public keys |
 
-If a custom resource needs a disabled feature it won't be `Ready`, and its status will say why.
+If a custom resource needs a disabled feature it won't be `Ready`, and its status will say why. The exception is the Secrets created by default for OIDC clients and users, which are skipped. See [Read-Only Secrets](#read-only-secrets).
 
 Disabling a feature doesn't delete anything the operator already created. Those objects are deleted along with their custom resource.
+
+To keep a PVC the operator created, set it as the instance's `existingClaim` and let the operator reconcile before disabling `persistentVolumeClaims`. If you change both at once, the PVC is still deleted along with the instance.
 
 ## Limiting Namespaces
 
@@ -91,7 +93,7 @@ features:
 
 If you also don't want the operator to create Secrets, set `features.secretsCreate` to `false`. This has a few limitations:
 
-- `PocketIDOIDCClient`: the credentials Secret isn't created, even if `spec.secret.enabled` is `true`. To use a client secret, create it yourself and set `spec.clientSecretRef`.
+- `PocketIDOIDCClient`: the credentials Secret isn't created, even if `spec.secret.enabled` is `true`. To use a client secret, create it yourself and set `spec.clientSecretRef`. `spec.clientSecretRotation` and the `pocketid.internal/regenerate-client-secret` annotation do nothing.
 - `PocketIDUser`: the `<user>-user-data` Secret isn't created, and `spec.apiKeys` and login codes can't be used.
 
 The operator can still read every Secret in the namespaces it can access. To only allow the ones your custom resources use, list their names in `rbac.secretNames`. Each name is allowed in all of those namespaces.
