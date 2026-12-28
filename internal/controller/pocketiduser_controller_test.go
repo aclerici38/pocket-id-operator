@@ -125,7 +125,7 @@ var _ = Describe("PocketIDUser Controller", func() {
 
 	// Resyncs are 10 minutes apart, so each step only passes in time if its own event triggers the reconcile.
 	It("should generate login codes on creation and by annotation, and drop one whose Secret is deleted", func() {
-		var codes atomic.Int32
+		var codes, patches atomic.Int32
 		pocketID := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch {
 			case strings.HasSuffix(r.URL.Path, "/one-time-access-token"):
@@ -133,6 +133,7 @@ var _ = Describe("PocketIDUser Controller", func() {
 			case r.Method == http.MethodPost:
 				pocketidtest.WriteJSON(w, http.StatusCreated, map[string]string{"id": "user-id"})
 			case r.Method == http.MethodPatch:
+				patches.Add(1)
 				pocketidtest.WriteJSON(w, http.StatusOK, map[string]string{"id": "user-id"})
 			default:
 				pocketidtest.WriteJSON(w, http.StatusOK, []any{})
@@ -166,6 +167,12 @@ var _ = Describe("PocketIDUser Controller", func() {
 					return errors.IsNotFound(k8sClient.Get(ctx, client.ObjectKeyFromObject(obj), obj))
 				}, timeout, interval).Should(BeTrue())
 			})
+			if obj == instance {
+				Eventually(func() bool {
+					_ = k8sClient.Get(ctx, client.ObjectKeyFromObject(instance), instance)
+					return meta.IsStatusConditionTrue(instance.Status.Conditions, "Ready")
+				}, timeout, interval).Should(BeTrue())
+			}
 		}
 
 		secret := &corev1.Secret{}
@@ -180,6 +187,8 @@ var _ = Describe("PocketIDUser Controller", func() {
 			}, timeout, interval).Should(Succeed())
 		}
 		expectCode("code-1")
+		// Creating the user's own Secrets must not push it again.
+		Consistently(patches.Load, time.Second).Should(BeEquivalentTo(1))
 
 		base := user.DeepCopy()
 		user.Annotations = map[string]string{"pocketid.internal/generate-login-code": "true"}

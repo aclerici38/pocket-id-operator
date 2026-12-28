@@ -957,7 +957,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	b := ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDUser{}, builder.WithPredicates(predicate.Or(predicate.GenerationChangedPredicate{}, loginCodeRequested())))
 	if !r.Disabled.SecretsCreate {
-		b = b.Owns(&corev1.Secret{})
+		b = b.Owns(&corev1.Secret{}, builder.WithPredicates(common.OwnedSecretChanged()))
 	}
 	return b.
 		Watches(&pocketidinternalv1alpha1.PocketIDInstance{}, common.EnqueueInstanceDependents(r.Client, &pocketidinternalv1alpha1.PocketIDUserList{}),

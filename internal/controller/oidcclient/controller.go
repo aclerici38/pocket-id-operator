@@ -1932,20 +1932,6 @@ func userGroupPredicate() predicate.Predicate {
 	}
 }
 
-// credentialsSecretPredicate passes a deleted credentials Secret, or one whose data changed, so it is repaired
-// without waiting for a resync. Creates are dropped: the operator makes them, and the cache's
-// initial list duplicates the clients' own events.
-func credentialsSecretPredicate() predicate.Predicate {
-	return predicate.Funcs{
-		CreateFunc: func(event.CreateEvent) bool { return false },
-		UpdateFunc: func(e event.UpdateEvent) bool {
-			oldSecret, okOld := e.ObjectOld.(*corev1.Secret)
-			newSecret, okNew := e.ObjectNew.(*corev1.Secret)
-			return okOld && okNew && !maps.EqualFunc(oldSecret.Data, newSecret.Data, bytes.Equal)
-		},
-	}
-}
-
 // instancePredicate passes a change to the instance's app URL, which the credentials Secret carries.
 func instancePredicate() predicate.Predicate {
 	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
@@ -1960,7 +1946,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	b := ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, builder.WithPredicates(oidcClientPredicate()))
 	if !r.Disabled.SecretsCreate {
-		b = b.Owns(&corev1.Secret{}, builder.WithPredicates(credentialsSecretPredicate()))
+		b = b.Owns(&corev1.Secret{}, builder.WithPredicates(common.OwnedSecretChanged()))
 	}
 	return b.
 		Watches(
