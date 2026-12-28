@@ -8,12 +8,12 @@ Set any of the following to `false` in the Helm values:
 
 | Value | Access removed | What you can't use |
 | --- | --- | --- |
-| `features.workloads.enabled` | Deployments, StatefulSets, Services, Pods, PersistentVolumeClaims, HTTPRoutes, PodDisruptionBudgets | Any instance that isn't [external](pocketidinstance.md#external-instance) |
-| `features.workloads.persistentVolumeClaims` | PersistentVolumeClaims | PVCs created by the operator. An `existingClaim` or a StatefulSet still works |
-| `features.workloads.httpRoutes` | HTTPRoutes | `spec.route` |
-| `features.workloads.podDisruptionBudgets` | PodDisruptionBudgets | `spec.podDisruptionBudget` |
-| `features.secretsCreate` | Secrets, except for `get` | Secrets created by the operator. See [Read-Only Secrets](#read-only-secrets) |
-| `features.configMapRefs` | ConfigMaps | ConfigMaps for federated identity public keys |
+| `workloads.enabled` | Deployments, StatefulSets, Services, Pods, PersistentVolumeClaims, HTTPRoutes, PodDisruptionBudgets | Any instance that isn't [external](pocketidinstance.md#external-instance) |
+| `workloads.persistentVolumeClaims` | PersistentVolumeClaims | PVCs created by the operator. An `existingClaim` or a StatefulSet still works |
+| `workloads.httpRoutes` | HTTPRoutes | `spec.route` |
+| `workloads.podDisruptionBudgets` | PodDisruptionBudgets | `spec.podDisruptionBudget` |
+| `createSecrets` | Secrets, except for `get` | Secrets created by the operator. See [Read-Only Secrets](#read-only-secrets) |
+| `rbac.configMapRefs` | ConfigMaps | ConfigMaps for federated identity public keys |
 
 If a custom resource needs a disabled feature it won't be `Ready`, and its status will say why. The exception is the Secrets created by default for OIDC clients and users, which are skipped. See [Read-Only Secrets](#read-only-secrets).
 
@@ -27,19 +27,18 @@ There are two separate settings, and both allow every namespace by default:
 
 | Value | What it limits |
 | --- | --- |
-| `features.workloads.namespaces` | Only where Pocket ID itself can be deployed |
+| `workloads.namespaces` | Only where Pocket ID itself can be deployed |
 | `namespaces` | Everything the operator does, including the custom resources it reconciles and the Secrets it can read |
 
-If you set both, every namespace in `features.workloads.namespaces` also has to be in `namespaces`.
+If you set both, every namespace in `workloads.namespaces` also has to be in `namespaces`.
 
 ### Only the Pocket ID Deployment
 
-Most clusters only have one `PocketIDInstance`, so the operator doesn't need access to deploy anything in other namespaces. List the instance's namespace in `features.workloads.namespaces`:
+Most clusters only have one `PocketIDInstance`, so the operator doesn't need access to deploy anything in other namespaces. List the instance's namespace in `workloads.namespaces`:
 
 ```yaml
-features:
-  workloads:
-    namespaces: ["pocket-id"]
+workloads:
+  namespaces: ["pocket-id"]
 ```
 
 This limits the operator's access to Deployments, StatefulSets, Services, Pods, PersistentVolumeClaims, HTTPRoutes and PodDisruptionBudgets. An instance in any other namespace won't be `Ready` unless it's [external](pocketidinstance.md#external-instance).
@@ -84,14 +83,13 @@ kubectl patch -n grafana pocketidoidcclient grafana --type=merge -p '{"metadata"
 If you only use [external instances](pocketidinstance.md#external-instance), the operator doesn't need access to deploy anything:
 
 ```yaml
-features:
-  workloads:
-    enabled: false
+workloads:
+  enabled: false
 ```
 
 ### Read-Only Secrets
 
-If you also don't want the operator to create Secrets, set `features.secretsCreate` to `false`. This has a few limitations:
+If you also don't want the operator to create Secrets, set `createSecrets` to `false`. This has a few limitations:
 
 - `PocketIDOIDCClient`: the credentials Secret isn't created, even if `spec.secret.enabled` is `true`. To use a client secret, create it yourself and set `spec.clientSecretRef`. `spec.clientSecretRotation` and the `pocketid.internal/regenerate-client-secret` annotation do nothing.
 - `PocketIDUser`: the `<user>-user-data` Secret isn't created, and `spec.apiKeys` and login codes can't be used.
@@ -99,10 +97,9 @@ If you also don't want the operator to create Secrets, set `features.secretsCrea
 The operator can still read every Secret in the namespaces it can access. To only allow the ones your custom resources use, list their names in `rbac.secretNames`. Each name is allowed in all of those namespaces.
 
 ```yaml
-features:
-  workloads:
-    enabled: false
-  secretsCreate: false
+workloads:
+  enabled: false
+createSecrets: false
 rbac:
   secretNames: ["pocket-id-admin-token"]
 ```

@@ -210,7 +210,7 @@ jobs:
             --namespace "$NS" \
             --reuse-values \
             --set "namespaces={$NS,pocket-id-instance-test}" \
-            --set "features.workloads.namespaces={$NS}" \
+            --set "workloads.namespaces={$NS}" \
             --wait \
             --timeout 2m
           kubectl wait pocketidinstance/pocket-id-instance -n pocket-id-instance-test --timeout=2m \

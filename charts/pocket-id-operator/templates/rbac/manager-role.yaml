@@ -1,17 +1,17 @@
 {{- if .Values.rbac.create }}
-{{- $workloads := .Values.features.workloads }}
+{{- $workloads := .Values.workloads }}
 {{- $enabled := dict
   "pocket-id-operator-manager-role" true
   "pocket-id-operator-workloads-role" $workloads.enabled
   "pocket-id-operator-persistentvolumeclaims-role" (and $workloads.enabled $workloads.persistentVolumeClaims)
   "pocket-id-operator-httproutes-role" (and $workloads.enabled $workloads.httpRoutes)
   "pocket-id-operator-poddisruptionbudgets-role" (and $workloads.enabled $workloads.podDisruptionBudgets)
-  "pocket-id-operator-secrets-create-role" .Values.features.secretsCreate
+  "pocket-id-operator-secrets-create-role" .Values.createSecrets
   "pocket-id-operator-secret-refs-role" true
-  "pocket-id-operator-configmap-refs-role" .Values.features.configMapRefs
+  "pocket-id-operator-configmap-refs-role" .Values.rbac.configMapRefs
 }}
-{{- if and .Values.rbac.secretNames .Values.features.secretsCreate }}
-{{- fail "rbac.secretNames can only be set when features.secretsCreate is false" }}
+{{- if and .Values.rbac.secretNames .Values.createSecrets }}
+{{- fail "rbac.secretNames can only be set when createSecrets is false" }}
 {{- end }}
 {{- /* The workloads role is only separate when it's bound to specific namespaces */}}
 {{- $rules := dict "manager" list "workloads" list }}

@@ -31,14 +31,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{/* Arguments turning features off */}}
 {{- define "pocket-id-operator.featureArgs" -}}
-{{- $workloads := .Values.features.workloads }}
-{{- if and $workloads.enabled (not .Values.features.secretsCreate) }}
-{{- fail "features.secretsCreate can only be false when features.workloads.enabled is also false" }}
+{{- $workloads := .Values.workloads }}
+{{- if and $workloads.enabled (not .Values.createSecrets) }}
+{{- fail "createSecrets can only be false when workloads.enabled is also false" }}
 {{- end }}
 {{- if and $workloads.enabled $workloads.namespaces }}
 {{- range $workloads.namespaces }}
 {{- if and $.Values.namespaces (not (has . $.Values.namespaces)) }}
-{{- fail (printf "features.workloads.namespaces has %s, which is missing from namespaces" .) }}
+{{- fail (printf "workloads.namespaces has %s, which is missing from namespaces" .) }}
 {{- end }}
 {{- end }}
 - --workload-namespaces={{ join "," $workloads.namespaces }}
@@ -53,7 +53,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   "persistent-volume-claims" $workloads.persistentVolumeClaims
   "http-routes" $workloads.httpRoutes
   "pod-disruption-budgets" $workloads.podDisruptionBudgets
-  "secrets-create" .Values.features.secretsCreate
+  "secrets-create" .Values.createSecrets
 }}
 {{- if not $enabled }}
 - --enable-{{ $name }}=false
