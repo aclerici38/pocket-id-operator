@@ -43,6 +43,11 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 - --workload-namespaces={{ join "," $workloads.namespaces }}
 {{- end }}
+{{- $sub := index .Values "pocket-id-instance" }}
+{{- if and .Values.namespaces (not (has .Release.Namespace .Values.namespaces))
+  (or $sub.instance.enabled $sub.users $sub.userGroups $sub.oidcClients $sub.apis $sub.customScopes $sub.claimMappingPolicies) }}
+{{- fail (printf "pocket-id-instance creates resources in %s, which is missing from namespaces" .Release.Namespace) }}
+{{- end }}
 {{- range $name, $enabled := dict
   "workloads" $workloads.enabled
   "persistent-volume-claims" $workloads.persistentVolumeClaims

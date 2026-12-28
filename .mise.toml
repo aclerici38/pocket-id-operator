@@ -180,6 +180,7 @@ run = [
     grep -qxF '["configmaps","secrets","secrets","ClusterRoleBinding/pocket-id-operator-manager-role","RoleBinding/pocket-id-operator-workloads-role","--workload-namespaces=a"]'
   ''',
   "helm template charts/pocket-id-operator --set 'features.workloads.namespaces={a}' --set 'namespaces={b}' 2>&1 | grep -q 'missing from namespaces'",
+  "helm template charts/pocket-id-operator -n a --set 'namespaces={b}' --set 'pocket-id-instance.users[0].name=x' 2>&1 | grep -q 'missing from namespaces'",
   # Without leader election, its RBAC is dropped and updates must not run two operators at once.
   '''
   helm template charts/pocket-id-operator --set operator.leaderElection=false |
