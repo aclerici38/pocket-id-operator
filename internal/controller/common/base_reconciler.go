@@ -136,7 +136,8 @@ func RemoveFinalizers(ctx context.Context, c client.Client, obj client.Object, f
 	if !removed {
 		return nil
 	}
-	return MergePatch(ctx, c, obj, base)
+	// The cache can still return an object whose last finalizer was just removed.
+	return client.IgnoreNotFound(MergePatch(ctx, c, obj, base))
 }
 
 // ReconcileDeleteWithPocketID provides a common deletion pattern for PocketID-backed resources
