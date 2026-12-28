@@ -108,7 +108,7 @@ func ResolveUserGroupReferences(
 		case ref.Name != "":
 			id, err = userGroupCRGroupID(ctx, c, ref, defaultNamespace)
 		default:
-			err = fmt.Errorf("user group reference must set one of name, groupName, or groupID")
+			err = fmt.Errorf("user group reference must set one of name, groupName, groupID, or all")
 		}
 		if err != nil {
 			return nil, err

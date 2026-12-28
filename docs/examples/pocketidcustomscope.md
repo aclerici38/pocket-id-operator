@@ -46,6 +46,8 @@ metadata:
 spec:
   callbackUrls:
     - https://billing.example.com/auth/callback
+  allowedUserGroups:
+    - all: true
   claimMappingPolicyRef:
     name: billing-portal
 ```
@@ -120,6 +122,8 @@ oidcClients:
     spec:
       callbackUrls:
         - https://billing.example.com/auth/callback
+      allowedUserGroups:
+        - all: true
       claimMappingPolicyRef:
         name: billing-portal
 ```

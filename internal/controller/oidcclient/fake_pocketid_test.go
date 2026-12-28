@@ -66,7 +66,7 @@ type fakeOIDCClient struct {
 
 func newFakeOIDCClient(tb testing.TB, id, name string) *fakeOIDCClient {
 	tb.Helper()
-	return &fakeOIDCClient{t: tb, client: pid.ClientWithAllowedUserGroupsDto{ID: id, Name: name}}
+	return &fakeOIDCClient{t: tb, client: pid.ClientWithAllowedUserGroupsDto{ID: id, Name: name, IsGroupRestricted: true}}
 }
 
 // routes serves the client's endpoints, for combining with others in fakeAPI.

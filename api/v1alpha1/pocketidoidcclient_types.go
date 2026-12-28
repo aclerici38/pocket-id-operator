@@ -22,8 +22,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// NamespacedUserGroupReference selects a Pocket-ID user group, either by the PocketIDUserGroup CR that manages it or, for groups managed outside this cluster, by their name or ID in Pocket-ID.
-// +kubebuilder:validation:XValidation:rule="(has(self.name) ? 1 : 0) + (has(self.groupName) ? 1 : 0) + (has(self.groupID) ? 1 : 0) == 1",message="exactly one of name, groupName, or groupID must be set"
+// NamespacedUserGroupReference selects a Pocket-ID user group, either by the PocketIDUserGroup CR that manages it or, for groups managed outside this cluster, by their name or ID in Pocket-ID. Set all to select every user instead.
+// +kubebuilder:validation:XValidation:rule="(has(self.name) ? 1 : 0) + (has(self.groupName) ? 1 : 0) + (has(self.groupID) ? 1 : 0) + (has(self.all) ? 1 : 0) == 1",message="exactly one of name, groupName, groupID, or all must be set"
 // +kubebuilder:validation:XValidation:rule="!has(self.namespace) || has(self.name)",message="namespace may only be set together with name"
 type NamespacedUserGroupReference struct {
 	// Name is the name of the PocketIDUserGroup CR
@@ -50,6 +50,11 @@ type NamespacedUserGroupReference struct {
 	// +kubebuilder:validation:MaxLength=64
 	// +optional
 	GroupID string `json:"groupID,omitempty"`
+
+	// All gives every user access, even if a PocketIDUserGroup lists the client. It must be the only entry.
+	// +kubebuilder:validation:Enum=true
+	// +optional
+	All bool `json:"all,omitempty"`
 }
 
 // NamespacedOIDCClientReference references a PocketIDOIDCClient by name and namespace.
@@ -457,6 +462,8 @@ type PocketIDOIDCClientSpec struct {
 
 	// AllowedUserGroups restricts access to the listed user groups.
 	// Each entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID.
+	// Nobody has access until a group is listed here or a PocketIDUserGroup lists this client in its allowedOIDCClients. Use "all: true" to give every user access.
+	// +kubebuilder:validation:XValidation:rule="size(self) <= 1 || !self.exists(r, has(r.all))",message="all must be the only entry"
 	// +optional
 	AllowedUserGroups []NamespacedUserGroupReference `json:"allowedUserGroups,omitempty"`
 

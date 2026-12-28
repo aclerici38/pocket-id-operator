@@ -677,6 +677,21 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 				pocketidinternalv1alpha1.NamespacedUserGroupReference{GroupName: "developers"}))
 		})
 
+		It("accepts all as the only entry", func() {
+			expectAccepted(newClient("ug-cel-all", pocketidinternalv1alpha1.NamespacedUserGroupReference{All: true}))
+		})
+
+		It("rejects all next to another entry", func() {
+			expectRejected(newClient("ug-cel-all-mixed",
+				pocketidinternalv1alpha1.NamespacedUserGroupReference{All: true},
+				pocketidinternalv1alpha1.NamespacedUserGroupReference{Name: "group-a"}))
+		})
+
+		It("rejects an entry setting both all and name", func() {
+			expectRejected(newClient("ug-cel-all-name",
+				pocketidinternalv1alpha1.NamespacedUserGroupReference{All: true, Name: "group-a"}))
+		})
+
 		It("rejects an empty reference", func() {
 			expectRejected(newClient("ug-cel-empty", pocketidinternalv1alpha1.NamespacedUserGroupReference{}))
 		})

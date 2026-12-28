@@ -884,6 +884,7 @@ func TestPushOIDCClientState_AllowedGroupsOrdering(t *testing.T) {
 	}
 
 	groupARef := []pocketidinternalv1alpha1.NamespacedUserGroupReference{{Name: "group-a"}}
+	allUsers := []pocketidinternalv1alpha1.NamespacedUserGroupReference{{All: true}}
 	for _, tc := range []struct {
 		name, clientName string
 		groups           []pocketidinternalv1alpha1.NamespacedUserGroupReference
@@ -897,7 +898,7 @@ func TestPushOIDCClientState_AllowedGroupsOrdering(t *testing.T) {
 	}{
 		{name: "steady restricted", clientName: "groups-client", groups: groupARef, restricted: true, stored: []string{"gid-a"},
 			wantCalls: []string{"PATCH"}, wantGroups: 1},
-		{name: "steady unrestricted", clientName: "groups-client", sentRestriction: false,
+		{name: "steady unrestricted", clientName: "groups-client", groups: allUsers, sentRestriction: false,
 			wantCalls: []string{"PATCH"}},
 		{name: "restricting", clientName: "groups-client", groups: groupARef,
 			wantCalls: []string{"PATCH", "groups [gid-a]", "PATCH"}, wantGroups: 1},
@@ -905,8 +906,14 @@ func TestPushOIDCClientState_AllowedGroupsOrdering(t *testing.T) {
 			wantCalls: []string{"PATCH", "groups [gid-reverse]", "PATCH"}, wantGroups: 1},
 		{name: "changing groups", clientName: "groups-client", groups: groupARef, restricted: true, stored: []string{"gid-old"},
 			wantCalls: []string{"PATCH", "groups [gid-a]", "PATCH"}, wantGroups: 1},
-		{name: "unrestricting", clientName: "groups-client", restricted: true, stored: []string{"gid-old"}, sentRestriction: false,
+		{name: "unrestricting", clientName: "groups-client", groups: allUsers, restricted: true, stored: []string{"gid-old"}, sentRestriction: false,
 			wantCalls: []string{"PATCH"}},
+		{name: "all users wins over a reverse reference", clientName: "reverse-client", groups: allUsers, sentRestriction: false,
+			wantCalls: []string{"PATCH"}},
+		{name: "no groups restricts", clientName: "groups-client",
+			wantCalls: []string{"PATCH", "groups []", "PATCH"}},
+		{name: "losing the last group stays restricted", clientName: "groups-client", restricted: true, stored: []string{"gid-old"},
+			wantCalls: []string{"PATCH", "groups []", "PATCH"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			oidcClientCR := &pocketidinternalv1alpha1.PocketIDOIDCClient{
@@ -931,7 +938,7 @@ func TestPushOIDCClientState_AllowedGroupsOrdering(t *testing.T) {
 			if got := f.patches[0]["isGroupRestricted"]; got != tc.sentRestriction {
 				t.Errorf("spec write isGroupRestricted = %v, want %v", got, tc.sentRestriction)
 			}
-			if wantRestricted := tc.wantGroups > 0; current.IsGroupRestricted != wantRestricted || len(current.AllowedUserGroups) != tc.wantGroups {
+			if wantRestricted := tc.sentRestriction == nil; current.IsGroupRestricted != wantRestricted || len(current.AllowedUserGroups) != tc.wantGroups {
 				t.Errorf("returned restricted=%v groups=%v, want %v and %d groups",
 					current.IsGroupRestricted, current.AllowedUserGroups, wantRestricted, tc.wantGroups)
 			}

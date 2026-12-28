@@ -421,6 +421,10 @@ var _ = Describe("Group-OIDC Reference Removal", Ordered, func() {
 				output := getField("pocketidoidcclient", revRemovalClient, userNS, ".status.allowedUserGroupIDs[*]")
 				g.Expect(output).NotTo(ContainSubstring(groupID))
 			}).Should(Succeed())
+
+			By("verifying the client is still restricted")
+			clientID := getField("pocketidoidcclient", revRemovalClient, userNS, ".status.clientID")
+			Expect(getOIDCClientFromPocketID(clientID)).To(ContainSubstring(`"isGroupRestricted":true`))
 		})
 	})
 })

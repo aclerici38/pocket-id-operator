@@ -190,7 +190,7 @@ Number of members in each `PocketIDUserGroup`, including those not managed by th
 
 **Type:** Gauge · **Labels:** `namespace`, `name`
 
-Number of user groups allowed to access each `PocketIDOIDCClient`, from both `spec.allowedUserGroups` and groups listing the client in `spec.allowedOIDCClients`. `0` means the client is not group-restricted. The series is removed when the client is deleted.
+Number of user groups allowed to access each `PocketIDOIDCClient`, from both `spec.allowedUserGroups` and groups listing the client in `spec.allowedOIDCClients`. `0` means nobody has access, or everyone if `spec.allowedUserGroups` sets `all: true`. The series is removed when the client is deleted.
 
 #### `pocketid_operator_oidcclient_pkce_supported`
 

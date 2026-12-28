@@ -68,6 +68,8 @@ var _ = Describe("OIDC Client Group Restriction Back-Channel Logout", Ordered, f
 		outsiderName = "test-bcl-outsider"
 		receiverName = "bcl-receiver"
 		callbackURL  = "https://bcl-restriction.example.com/callback"
+
+		allUsersPatch = `{"spec":{"allowedUserGroups":[{"all":true}]}}`
 	)
 
 	var clientID, memberID, outsiderID string
@@ -91,6 +93,8 @@ var _ = Describe("OIDC Client Group Restriction Back-Channel Logout", Ordered, f
 			BackchannelLogoutURL: fmt.Sprintf("http://%s.%s.svc:8080/logout", receiverName, userNS),
 			SkipConsent:          true,
 		})
+		Expect(patchObject("pocketidoidcclient", clientName, userNS, allUsersPatch)).To(Succeed())
+		waitForReconciled("pocketidoidcclient", clientName, userNS)
 		clientID = waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 
 		for _, user := range []string{memberName, outsiderName} {
@@ -123,8 +127,7 @@ var _ = Describe("OIDC Client Group Restriction Back-Channel Logout", Ordered, f
 	})
 
 	It("should log out no one when lifting the restriction", func() {
-		Expect(patchObject("pocketidoidcclient", clientName, userNS,
-			`{"spec":{"allowedUserGroups":null}}`)).To(Succeed())
+		Expect(patchObject("pocketidoidcclient", clientName, userNS, allUsersPatch)).To(Succeed())
 		waitForReconciled("pocketidoidcclient", clientName, userNS)
 
 		Expect(getOIDCClientFromPocketID(clientID)).To(ContainSubstring(`"isGroupRestricted":false`))

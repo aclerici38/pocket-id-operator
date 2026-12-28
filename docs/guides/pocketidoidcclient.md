@@ -17,6 +17,8 @@ metadata:
 spec:
   callbackUrls:
     - "https://app.example.com/auth/callback"
+  allowedUserGroups:
+    - all: true
 ```
 
 ## Callback URLs
@@ -126,6 +128,8 @@ In window-driven mode, if an opening is missed entirely (the operator was down, 
 Every reference is resolved against Pocket-ID on each reconcile. If a referenced group does not exist, including one later deleted in Pocket-ID, the `Ready` condition reports reason `UserGroupNotFound` and reconciliation retries until it appears. Pocket-ID accepts unknown group IDs, so without this check a stale `groupID` would leave the client restricted to nothing while still reporting `Ready`.
 
 Groups can also be attached from the other direction with [`spec.allowedOIDCClients`](pocketidusergroup.md#allowed-oidc-clients) on a `PocketIDUserGroup`. The final set is the union of both.
+
+With no groups from either side, nobody can sign in to the client. To let every user sign in, set `all: true` as the only entry. It also applies when a `PocketIDUserGroup` lists the client. See [example](../examples/pocketidoidcclient.md#all-users).
 
 ## Federated Identities
 

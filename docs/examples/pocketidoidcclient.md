@@ -16,6 +16,8 @@ spec:
     - "https://app.example.com/auth/callback"
   logoutCallbackUrls:
     - "https://app.example.com/logout"
+  allowedUserGroups:
+    - all: true
 ```
 
 ## Confidential Client With Secret Customization
@@ -125,6 +127,14 @@ spec:
       namespace: pocket-id        # optional, defaults to the client's namespace
     - groupName: developers       # an existing Pocket-ID group, by name
     - groupID: 4f8c1b2e-...       # an existing Pocket-ID group, by ID
+```
+
+### All Users
+
+```yaml
+spec:
+  allowedUserGroups:
+    - all: true
 ```
 
 ## Federated Identities
@@ -357,6 +367,8 @@ metadata:
 spec:
   callbackUrls:
     - "https://hr.example.com/auth/callback"
+  allowedUserGroups:
+    - all: true
   scim:
     endpoint: "https://hr.example.com/scim/v2"
     tokenSecretRef:

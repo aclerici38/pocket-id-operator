@@ -25,7 +25,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -426,7 +425,7 @@ func (r *Reconciler) createOrAdoptOIDCClient(ctx context.Context, oidcClient *po
 	resource, created, err := common.CreateOrAdopt(ctx, "PocketIDOIDCClient", resourceID,
 		func() (*pid.ClientCreatedDto, error) {
 			return pid.Decode[*pid.ClientCreatedDto](apiClient.CreateClient(ctx,
-				oidcClientCreate(oidcClient, oidcClientPatch(oidcClient, len(groupIDs) > 0, identities))))
+				oidcClientCreate(oidcClient, oidcClientPatch(oidcClient, groupIDs != nil, identities))))
 		},
 		// Only the ID of an adopted client is used.
 		func() (*pid.ClientCreatedDto, error) {
@@ -487,7 +486,7 @@ func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocket
 	// For an already restricted client, skip a matching groups write because even
 	// an unchanged write logs out users outside the allowed groups.
 	id := pid.ClientID(oidcClient.Status.ClientID)
-	restricted := len(groupIDs) > 0
+	restricted := groupIDs != nil
 	patch := oidcClientPatch(oidcClient, restricted, identities)
 	// An unset ref sends "", which moves the client to the default policy.
 	patch.ClaimMappingPolicyID = &policyID
@@ -544,57 +543,42 @@ func updateAllowedGroups(ctx context.Context, apiClient *pocketid.Client, id pid
 	return nil
 }
 
-// aggregateAllowedUserGroupIDs returns the union of:
+// aggregateAllowedUserGroupIDs returns the sorted, unique union of:
 // 1. Direct refs from spec.allowedUserGroups
 // 2. UserGroups whose spec.allowedOIDCClients references this client
-// Returns nil if neither source contributes.
+// Returns nil only when spec.allowedUserGroups allows all users.
 //
 // The reverse direction can only come from a PocketIDUserGroup in this cluster, so
 // only the direct refs need lookup to resolve groups that have no CR here.
 func (r *Reconciler) aggregateAllowedUserGroupIDs(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient, lookup *pocketid.Client) ([]string, error) {
+	refs := oidcClient.Spec.AllowedUserGroups
+	if slices.ContainsFunc(refs, func(ref pocketidinternalv1alpha1.NamespacedUserGroupReference) bool { return ref.All }) {
+		return nil, nil
+	}
+
+	groupIDs, err := helpers.ResolveUserGroupReferences(ctx, r.Client, lookup, refs, oidcClient.Namespace)
+	if err != nil {
+		return nil, fmt.Errorf("resolve allowed user groups: %w", err)
+	}
+
 	// Find UserGroups whose spec.allowedOIDCClients references this client
-	clientKey := fmt.Sprintf("%s/%s", oidcClient.Namespace, oidcClient.Name)
 	userGroups := &pocketidinternalv1alpha1.PocketIDUserGroupList{}
 	if err := r.List(ctx, userGroups, client.MatchingFields{
-		common.UserGroupAllowedOIDCClientIndexKey: clientKey,
+		common.UserGroupAllowedOIDCClientIndexKey: client.ObjectKeyFromObject(oidcClient).String(),
 	}); err != nil {
 		return nil, fmt.Errorf("list user groups referencing OIDC client: %w", err)
 	}
 
-	hasDirectRefs := len(oidcClient.Spec.AllowedUserGroups) > 0
-	hasReverseRefs := len(userGroups.Items) > 0
-
-	if !hasDirectRefs && !hasReverseRefs {
-		return nil, nil
-	}
-
-	groupIDSet := make(map[string]struct{})
-
-	if hasDirectRefs {
-		directIDs, err := helpers.ResolveUserGroupReferences(ctx, r.Client, lookup, oidcClient.Spec.AllowedUserGroups, oidcClient.Namespace)
-		if err != nil {
-			return nil, fmt.Errorf("resolve allowed user groups: %w", err)
-		}
-		for _, id := range directIDs {
-			groupIDSet[id] = struct{}{}
-		}
-	}
-
-	// Extract status.GroupID from UserGroups that reference this client. A group without one
-	// must fail the reconcile: skipping it could leave no groups and lift the restriction.
+	// A group without an ID must fail the reconcile: skipping it would take away its members' access.
 	for _, group := range userGroups.Items {
 		if group.Status.GroupID == "" {
 			return nil, fmt.Errorf("user group %s/%s has no GroupID in status", group.Namespace, group.Name)
 		}
-		groupIDSet[group.Status.GroupID] = struct{}{}
+		groupIDs = append(groupIDs, group.Status.GroupID)
 	}
 
-	groupIDs := make([]string, 0, len(groupIDSet))
-	for id := range groupIDSet {
-		groupIDs = append(groupIDs, id)
-	}
-	sort.Strings(groupIDs)
-	return groupIDs, nil
+	slices.Sort(groupIDs)
+	return slices.Compact(groupIDs), nil
 }
 
 // reconcileErrorReason classifies a reconcile failure for the Ready condition, so a

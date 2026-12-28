@@ -37,11 +37,21 @@
           ]
         },
         "allowedUserGroups": {
-          "description": "AllowedUserGroups restricts access to the listed user groups.\nEach entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID.",
+          "description": "AllowedUserGroups restricts access to the listed user groups.\nEach entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID.\nNobody has access until a group is listed here or a PocketIDUserGroup lists this client in its allowedOIDCClients. Use \"all: true\" to give every user access.",
           "items": {
             "additionalProperties": false,
-            "description": "NamespacedUserGroupReference selects a Pocket-ID user group, either by the PocketIDUserGroup CR that manages it or, for groups managed outside this cluster, by their name or ID in Pocket-ID.",
+            "description": "NamespacedUserGroupReference selects a Pocket-ID user group, either by the PocketIDUserGroup CR that manages it or, for groups managed outside this cluster, by their name or ID in Pocket-ID. Set all to select every user instead.",
             "properties": {
+              "all": {
+                "description": "All gives every user access, even if a PocketIDUserGroup lists the client. It must be the only entry.",
+                "enum": [
+                  true
+                ],
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
               "groupID": {
                 "description": "GroupID is the Pocket-ID ID of an existing user group, for groups not managed by a PocketIDUserGroup in this cluster.",
                 "maxLength": 64,
@@ -82,8 +92,8 @@
             "type": "object",
             "x-kubernetes-validations": [
               {
-                "message": "exactly one of name, groupName, or groupID must be set",
-                "rule": "(has(self.name) ? 1 : 0) + (has(self.groupName) ? 1 : 0) + (has(self.groupID) ? 1 : 0) == 1"
+                "message": "exactly one of name, groupName, groupID, or all must be set",
+                "rule": "(has(self.name) ? 1 : 0) + (has(self.groupName) ? 1 : 0) + (has(self.groupID) ? 1 : 0) + (has(self.all) ? 1 : 0) == 1"
               },
               {
                 "message": "namespace may only be set together with name",
@@ -94,6 +104,12 @@
           "type": [
             "array",
             "null"
+          ],
+          "x-kubernetes-validations": [
+            {
+              "message": "all must be the only entry",
+              "rule": "size(self) \u003c= 1 || !self.exists(r, has(r.all))"
+            }
           ]
         },
         "apiAccess": {

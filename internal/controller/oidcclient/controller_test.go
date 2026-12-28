@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"path"
@@ -1178,6 +1179,9 @@ func TestCreateOrAdoptOIDCClient_PendingInitialMint(t *testing.T) {
 					w.Header().Set("Content-Type", "application/json")
 					_, _ = w.Write([]byte(`{"data":[]}`))
 				case req.Method == http.MethodPost && req.URL.Path == "/api/admin/clients":
+					if body, _ := io.ReadAll(req.Body); !strings.Contains(string(body), `"isGroupRestricted":true`) {
+						t.Errorf("a client with no groups must be created restricted, sent %s", body)
+					}
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusCreated)
 					_, _ = w.Write([]byte(`{"id":"new-id","name":"mint-client","callbackURLs":[],"logoutCallbackURLs":[],"createdSecret":{"id":"generated","secret":"generated-value"}}`))
@@ -2407,27 +2411,6 @@ func TestAggregateAllowedUserGroupIDs_KeepsNotReadyGroupID(t *testing.T) {
 	}
 	if len(ids) != 1 || ids[0] != "gid-nr" {
 		t.Errorf("expected [gid-nr] (not-ready group keeps its access), got %v", ids)
-	}
-}
-
-func TestAggregateAllowedUserGroupIDs_NilWhenNoRefs(t *testing.T) {
-	ctx := context.Background()
-	scheme := runtime.NewScheme()
-	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
-
-	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-		ObjectMeta: metav1.ObjectMeta{Name: "client-5", Namespace: testNamespace},
-	}
-
-	fc := newAggregationFakeClient(scheme, oidcClient)
-	reconciler := &Reconciler{BaseReconciler: common.BaseReconciler{Client: fc}}
-
-	ids, err := reconciler.aggregateAllowedUserGroupIDs(ctx, oidcClient, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if ids != nil {
-		t.Errorf("expected nil when no refs from either side, got %v", ids)
 	}
 }
 

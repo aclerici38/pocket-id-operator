@@ -43,7 +43,7 @@ PocketIDOIDCClientSpec defines the desired state of PocketIDOIDCClient
 | `refreshTokenDurationMinutes` | integer |  | `43200` | How long refresh tokens issued to this client stay valid, in minutes.<br />_Maximum: 525600_<br />_Minimum: 1_ |
 | `tokenSigningAlg` | string |  |  | Algorithm that signs this client's tokens, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them. |
 | [`federatedIdentities`](#pocketidoidcclientspecfederatedidentities) | []object |  |  | FederatedIdentities configures JWT assertion identities. |
-| [`allowedUserGroups`](#pocketidoidcclientspecallowedusergroups) | []object |  |  | AllowedUserGroups restricts access to the listed user groups.<br />Each entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID. |
+| [`allowedUserGroups`](#pocketidoidcclientspecallowedusergroups) | []object |  |  | AllowedUserGroups restricts access to the listed user groups.<br />Each entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID.<br />Nobody has access until a group is listed here or a PocketIDUserGroup lists this client in its allowedOIDCClients. Use "all: true" to give every user access. |
 | [`apiAccess`](#pocketidoidcclientspecapiaccess) | []object |  |  | APIAccess grants this client permission to request scoped access on the referenced PocketIDAPIs or the built-in Pocket ID API. The operator owns all of the client's grants: access granted outside the operator is revoked.<br />_MaxItems: 100_ |
 | [`claimMappingPolicyRef`](#pocketidoidcclientspecclaimmappingpolicyref) | object |  |  | ClaimMappingPolicyRef selects the claim mapping policy that releases this client's claims, either a PocketIDClaimMappingPolicy CR or an existing Pocket-ID policy by name or ID. When unset, the client uses the instance's default policy. |
 | [`secret`](#pocketidoidcclientspecsecret) | object |  |  | Secret defines how OIDC client credentials should be stored in a Kubernetes Secret. |
@@ -116,11 +116,11 @@ OIDCClientPublicKeySource selects the ConfigMap or Secret key holding a JWK or J
 
 <sup>[↩ PocketIDOIDCClient.spec](#pocketidoidcclientspec)</sup>
 
-NamespacedUserGroupReference selects a Pocket-ID user group, either by the PocketIDUserGroup CR that manages it or, for groups managed outside this cluster, by their name or ID in Pocket-ID.
+NamespacedUserGroupReference selects a Pocket-ID user group, either by the PocketIDUserGroup CR that manages it or, for groups managed outside this cluster, by their name or ID in Pocket-ID. Set all to select every user instead.
 
 **Validation rules:**
 
-- exactly one of name, groupName, or groupID must be set
+- exactly one of name, groupName, groupID, or all must be set
 - namespace may only be set together with name
 
 | Field | Type | Required | Default | Description |
@@ -129,6 +129,7 @@ NamespacedUserGroupReference selects a Pocket-ID user group, either by the Pocke
 | `namespace` | string |  |  | Namespace is the namespace of the PocketIDUserGroup CR.<br />Defaults to the PocketIDOIDCClient namespace.<br />_MaxLength: 63_<br />_MinLength: 1_ |
 | `groupName` | string |  |  | GroupName is the name of an existing user group in Pocket-ID, for groups not managed by a PocketIDUserGroup in this cluster.<br />_MaxLength: 255_<br />_MinLength: 2_ |
 | `groupID` | string |  |  | GroupID is the Pocket-ID ID of an existing user group, for groups not managed by a PocketIDUserGroup in this cluster.<br />_MaxLength: 64_<br />_MinLength: 1_ |
+| `all` | boolean |  |  | All gives every user access, even if a PocketIDUserGroup lists the client. It must be the only entry.<br />_Enum: [true]_ |
 
 ## `PocketIDOIDCClient.spec.apiAccess[]`
 

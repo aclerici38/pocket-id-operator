@@ -30,6 +30,8 @@ metadata:
 spec:
   callbackUrls:
     - https://wiki.example.com/oauth/callback
+  allowedUserGroups:
+    - all: true
   claimMappingPolicyRef:
     name: roles
 ```
@@ -93,6 +95,8 @@ spec:
   pkceEnabled: true
   callbackUrls:
     - https://orders.example.com/callback
+  allowedUserGroups:
+    - all: true
   claimMappingPolicyRef:
     name: orders-frontend
   apiAccess:
