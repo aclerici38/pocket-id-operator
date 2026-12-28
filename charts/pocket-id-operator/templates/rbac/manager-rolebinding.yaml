@@ -1,7 +1,7 @@
 {{- if .Values.rbac.create }}
 {{- $bindings := dict "manager" (.Values.namespaces | default (list "")) }}
-{{- if .Values.features.workloads.enabled }}
-{{- $_ := set $bindings "workloads" .Values.features.workloads.namespaces }}
+{{- if .Values.workloads.enabled }}
+{{- $_ := set $bindings "workloads" .Values.workloads.namespaces }}
 {{- end }}
 {{- range $role, $namespaces := $bindings }}
 {{- range $namespaces }}

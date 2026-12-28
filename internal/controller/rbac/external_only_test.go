@@ -74,7 +74,7 @@ func must(t *testing.T) func(error) {
 	}
 }
 
-// workloadRoles are the roles the chart only binds in features.workloads.namespaces.
+// workloadRoles are the roles the chart only binds in workloads.namespaces.
 var workloadRoles = []string{
 	"pocket-id-operator-workloads-role",
 	"pocket-id-operator-persistentvolumeclaims-role",
