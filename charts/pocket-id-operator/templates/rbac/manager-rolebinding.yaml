@@ -17,7 +17,7 @@ metadata:
   {{- end }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
+  kind: {{ if . }}Role{{ else }}ClusterRole{{ end }}
   name: pocket-id-operator-{{ $role }}-role
 subjects:
   - kind: ServiceAccount

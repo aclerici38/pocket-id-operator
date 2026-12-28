@@ -163,11 +163,11 @@ run = [
     --set features.configMapRefs=false --set 'rbac.secretNames={admin-token}' --set 'namespaces={a,b}' \
     --set 'features.workloads.namespaces={c}' |
     yq ea -e -o=json -I0 '[
-      (select(.kind == "ClusterRole") | .rules[] | select(.apiGroups[0] != "pocketid.internal")),
-      (select(.kind == "*RoleBinding" and .metadata.name != "*-leader-election-*") | .kind + "/" + .metadata.namespace),
+      (select(.kind == "*Role" and .metadata.name != "*-leader-election-*") | .rules[] | select(.apiGroups[0] != "pocketid.internal")),
+      (select(.kind == "*RoleBinding" and .metadata.name != "*-leader-election-*") | .kind + "/" + .metadata.namespace + "/" + .roleRef.kind),
       (select(.kind == "Deployment") | .spec.template.spec.containers[0].args[] | select(test("^--enable|namespaces")))
     ]' |
-    grep -qxF '[{"apiGroups":[""],"resourceNames":["admin-token"],"resources":["secrets"],"verbs":["get"]},"RoleBinding/a","RoleBinding/b","--enable-secrets-create=false","--enable-workloads=false","--namespaces=a,b"]'
+    grep -qxF '[{"apiGroups":[""],"resourceNames":["admin-token"],"resources":["secrets"],"verbs":["get"]},{"apiGroups":[""],"resourceNames":["admin-token"],"resources":["secrets"],"verbs":["get"]},"RoleBinding/a/Role","RoleBinding/b/Role","--enable-secrets-create=false","--enable-workloads=false","--namespaces=a,b"]'
   ''',
   # Limiting workloads to a namespace must leave no cluster-wide access to them.
   '''
