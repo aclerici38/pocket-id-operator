@@ -121,7 +121,7 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.7.1
         with:
-          version: "2026.12.14"
+          version: "2026.12.20"
           cache_save: ${{ github.ref == 'refs/heads/main' }}
           install_args: "go kind kubectl kustomize go:sigs.k8s.io/controller-tools/cmd/controller-gen go:github.com/onsi/ginkgo/v2/ginkgo"
 
