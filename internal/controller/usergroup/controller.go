@@ -202,7 +202,7 @@ func (r *Reconciler) pushUserGroupState(ctx context.Context, userGroup *pocketid
 
 	id := userGroup.Status.GroupID
 	name, friendlyName := userGroupNames(userGroup)
-	group, err := pid.Decode[pid.UserGroupDto](apiClient.PatchUserGroup(ctx, id, pid.PatchUserGroupJSONRequestBody{
+	group, err := pid.Decode[pid.UserGroupDto](apiClient.PatchUserGroup(ctx, id, nil, pid.PatchUserGroupJSONRequestBody{
 		Name:         &name,
 		FriendlyName: &friendlyName,
 		Notes:        &userGroup.Spec.Notes,
@@ -217,7 +217,7 @@ func (r *Reconciler) pushUserGroupState(ctx context.Context, userGroup *pocketid
 	}
 
 	if userGroup.Spec.Users != nil {
-		if group, err = pid.Decode[pid.UserGroupDto](apiClient.UpdateUsersInGroup(ctx, id, pid.UserGroupUpdateUsersDto{UserIDs: userIDs})); err != nil {
+		if group, err = pid.Decode[pid.UserGroupDto](apiClient.UpdateUsersInGroup(ctx, id, nil, pid.UserGroupUpdateUsersDto{UserIDs: userIDs})); err != nil {
 			return group, fmt.Errorf("update user group members: %w", err)
 		}
 	}
