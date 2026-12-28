@@ -916,6 +916,14 @@
                     "null"
                   ]
                 },
+                "revocationUrl": {
+                  "default": "revocation_url",
+                  "description": "RevocationURL is the key name for the OIDC token revocation endpoint URL (Pocket ID 3.5+).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "scopes": {
                   "default": "scopes",
                   "description": "Scopes is the key name for the space-delimited scopes apiAccess grants the client-credentials flow. It also prefixes the per-API key \"\u003cscopes\u003e_\u003capiRef.name\u003e\".",

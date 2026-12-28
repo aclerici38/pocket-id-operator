@@ -282,6 +282,11 @@ type OIDCClientSecretKeys struct {
 	// +optional
 	EndSessionURL string `json:"endSessionUrl,omitempty"`
 
+	// RevocationURL is the key name for the OIDC token revocation endpoint URL (Pocket ID 3.5+).
+	// +kubebuilder:default="revocation_url"
+	// +optional
+	RevocationURL string `json:"revocationUrl,omitempty"`
+
 	// Resource is the key name for the audience to request tokens for, taken from the APIs in apiAccess. It also prefixes the per-API key "<resource>_<apiRef.name>".
 	// +kubebuilder:default="resource"
 	// +optional

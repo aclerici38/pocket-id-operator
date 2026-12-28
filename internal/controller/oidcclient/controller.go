@@ -1817,6 +1817,7 @@ func addInstanceURLData(appURL string, keys pocketidinternalv1alpha1.OIDCClientS
 	secretData[keys.UserinfoURL] = []byte(appURL + "/api/oidc/userinfo")
 	secretData[keys.JwksURL] = []byte(appURL + "/.well-known/jwks.json")
 	secretData[keys.EndSessionURL] = []byte(appURL + "/api/oidc/end-session")
+	secretData[keys.RevocationURL] = []byte(appURL + "/api/oidc/revoke")
 }
 
 func (r *Reconciler) GetSecretKeys(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) pocketidinternalv1alpha1.OIDCClientSecretKeys {
@@ -1832,6 +1833,7 @@ func (r *Reconciler) GetSecretKeys(oidcClient *pocketidinternalv1alpha1.PocketID
 		UserinfoURL:        "userinfo_url",
 		JwksURL:            "jwks_url",
 		EndSessionURL:      "end_session_url",
+		RevocationURL:      "revocation_url",
 		Resource:           "resource",
 		Scopes:             "scopes",
 	}
@@ -1874,6 +1876,9 @@ func (r *Reconciler) GetSecretKeys(oidcClient *pocketidinternalv1alpha1.PocketID
 	}
 	if keys.EndSessionURL == "" {
 		keys.EndSessionURL = defaults.EndSessionURL
+	}
+	if keys.RevocationURL == "" {
+		keys.RevocationURL = defaults.RevocationURL
 	}
 	if keys.Resource == "" {
 		keys.Resource = defaults.Resource
