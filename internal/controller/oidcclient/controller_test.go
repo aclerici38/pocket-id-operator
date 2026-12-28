@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"path"
@@ -1178,6 +1179,9 @@ func TestCreateOrAdoptOIDCClient_PendingInitialMint(t *testing.T) {
 					w.Header().Set("Content-Type", "application/json")
 					_, _ = w.Write([]byte(`{"data":[]}`))
 				case req.Method == http.MethodPost && req.URL.Path == "/api/admin/clients":
+					if body, _ := io.ReadAll(req.Body); !strings.Contains(string(body), `"isGroupRestricted":true`) {
+						t.Errorf("an empty allowedUserGroups must create a restricted client, sent %s", body)
+					}
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusCreated)
 					_, _ = w.Write([]byte(`{"id":"new-id","name":"mint-client","callbackURLs":[],"logoutCallbackURLs":[],"createdSecret":{"id":"generated","secret":"generated-value"}}`))
@@ -1221,7 +1225,8 @@ func TestCreateOrAdoptOIDCClient_PendingInitialMint(t *testing.T) {
 			oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
 				ObjectMeta: metav1.ObjectMeta{Name: "mint-client", Namespace: testNamespace},
 				Spec: pocketidinternalv1alpha1.PocketIDOIDCClientSpec{
-					CallbackURLs: []string{"https://example.com/cb"},
+					CallbackURLs:      []string{"https://example.com/cb"},
+					AllowedUserGroups: []pocketidinternalv1alpha1.NamespacedUserGroupReference{},
 				},
 			}
 

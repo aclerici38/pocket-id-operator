@@ -64,6 +64,7 @@ spec:
                 description: |-
                   AllowedUserGroups restricts access to the listed user groups.
                   Each entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID.
+                  When unset, everyone has access unless a PocketIDUserGroup lists this client in its allowedOIDCClients. Set to [] to deny access until one does.
                 items:
                   description: NamespacedUserGroupReference selects a Pocket-ID user
                     group, either by the PocketIDUserGroup CR that manages it or,

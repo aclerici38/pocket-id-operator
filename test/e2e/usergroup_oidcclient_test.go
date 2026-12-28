@@ -404,6 +404,9 @@ var _ = Describe("Group-OIDC Reference Removal", Ordered, func() {
 		It("should remove the group from the OIDCClient's allowedUserGroupIDs after reverse reference is dropped", func() {
 			groupID := getField("pocketidusergroup", revRemovalGroup, userNS, ".status.groupID")
 
+			By("setting an empty allowedUserGroups on the OIDC client")
+			Expect(patchObject("pocketidoidcclient", revRemovalClient, userNS, `{"spec":{"allowedUserGroups":[]}}`)).To(Succeed())
+
 			By("updating the user group to remove the OIDC client from allowedOIDCClients")
 			createUserGroup(UserGroupOptions{
 				Name:         revRemovalGroup,
@@ -421,6 +424,10 @@ var _ = Describe("Group-OIDC Reference Removal", Ordered, func() {
 				output := getField("pocketidoidcclient", revRemovalClient, userNS, ".status.allowedUserGroupIDs[*]")
 				g.Expect(output).NotTo(ContainSubstring(groupID))
 			}).Should(Succeed())
+
+			By("verifying the client is still restricted")
+			clientID := getField("pocketidoidcclient", revRemovalClient, userNS, ".status.clientID")
+			Expect(getOIDCClientFromPocketID(clientID)).To(ContainSubstring(`"isGroupRestricted":true`))
 		})
 	})
 })

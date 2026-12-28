@@ -884,6 +884,7 @@ func TestPushOIDCClientState_AllowedGroupsOrdering(t *testing.T) {
 	}
 
 	groupARef := []pocketidinternalv1alpha1.NamespacedUserGroupReference{{Name: "group-a"}}
+	noGroups := []pocketidinternalv1alpha1.NamespacedUserGroupReference{}
 	for _, tc := range []struct {
 		name, clientName string
 		groups           []pocketidinternalv1alpha1.NamespacedUserGroupReference
@@ -907,6 +908,12 @@ func TestPushOIDCClientState_AllowedGroupsOrdering(t *testing.T) {
 			wantCalls: []string{"PATCH", "groups [gid-a]", "PATCH"}, wantGroups: 1},
 		{name: "unrestricting", clientName: "groups-client", restricted: true, stored: []string{"gid-old"}, sentRestriction: false,
 			wantCalls: []string{"PATCH"}},
+		{name: "empty list restricts", clientName: "groups-client", groups: noGroups,
+			wantCalls: []string{"PATCH", "groups []", "PATCH"}},
+		{name: "empty list stays restricted without its last group", clientName: "groups-client", groups: noGroups, restricted: true, stored: []string{"gid-old"},
+			wantCalls: []string{"PATCH", "groups []", "PATCH"}},
+		{name: "empty list with a reverse reference", clientName: "reverse-client", groups: noGroups, restricted: true, stored: []string{"gid-reverse"},
+			wantCalls: []string{"PATCH"}, wantGroups: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			oidcClientCR := &pocketidinternalv1alpha1.PocketIDOIDCClient{
@@ -931,7 +938,7 @@ func TestPushOIDCClientState_AllowedGroupsOrdering(t *testing.T) {
 			if got := f.patches[0]["isGroupRestricted"]; got != tc.sentRestriction {
 				t.Errorf("spec write isGroupRestricted = %v, want %v", got, tc.sentRestriction)
 			}
-			if wantRestricted := tc.wantGroups > 0; current.IsGroupRestricted != wantRestricted || len(current.AllowedUserGroups) != tc.wantGroups {
+			if wantRestricted := tc.groups != nil || tc.wantGroups > 0; current.IsGroupRestricted != wantRestricted || len(current.AllowedUserGroups) != tc.wantGroups {
 				t.Errorf("returned restricted=%v groups=%v, want %v and %d groups",
 					current.IsGroupRestricted, current.AllowedUserGroups, wantRestricted, tc.wantGroups)
 			}
