@@ -1242,7 +1242,7 @@ func addUserToGroupInPocketID(groupID, userID string) {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	Expect(pid.Check(pocketID.UpdateUsersInGroup(ctx, groupID, pid.UserGroupUpdateUsersDto{
+	Expect(pid.Check(pocketID.UpdateUsersInGroup(ctx, groupID, nil, pid.UserGroupUpdateUsersDto{
 		UserIDs: append(groupMemberIDs(groupID), userID),
 	}))).To(Succeed(), "adding user %s to group %s", userID, groupID)
 }
@@ -1371,7 +1371,7 @@ func groupMemberIDs(groupID string) []string {
 	ctx, cancel := testCtx()
 	defer cancel()
 
-	group, err := pid.Decode[pid.UserGroupDto](pocketID.GetUserGroupByID(ctx, groupID))
+	group, err := pid.Decode[pid.UserGroupDto](pocketID.GetUserGroupByID(ctx, groupID, nil))
 	Expect(err).NotTo(HaveOccurred(), "reading group %s", groupID)
 	ids := make([]string, 0, len(group.Users))
 	for _, user := range group.Users {

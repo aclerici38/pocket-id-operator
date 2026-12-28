@@ -180,7 +180,7 @@ func lookupUserGroupByID(ctx context.Context, lookup *pocketid.Client, id string
 		return "", fmt.Errorf("cannot resolve user group %q by ID without a Pocket-ID client", id)
 	}
 
-	group, err := pid.Decode[pid.UserGroupDto](lookup.GetUserGroupByID(ctx, id))
+	group, err := pid.Decode[pid.UserGroupDto](lookup.GetUserGroupByID(ctx, id, &pid.GetUserGroupByIDParams{IncludeUsers: new(false)}))
 	if err != nil {
 		if pocketid.IsNotFoundError(err) {
 			return "", fmt.Errorf("%w: no group with ID %q", ErrUserGroupNotFound, id)
