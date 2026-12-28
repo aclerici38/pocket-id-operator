@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -113,6 +114,10 @@ func TestPushUserGroupState(t *testing.T) {
 			}
 			if tt.wantErr != nil {
 				return
+			}
+			// Without a member update, the patch response is the only source of the member count.
+			if want := strconv.FormatBool(tt.users == nil); f.patchIncludeUsers != want {
+				t.Errorf("patch includeUsers = %q, want %q", f.patchIncludeUsers, want)
 			}
 			if f.bodies["claims"] != tt.wantClaims {
 				t.Errorf("claims body = %s, want %s", f.bodies["claims"], tt.wantClaims)

@@ -202,7 +202,9 @@ func (r *Reconciler) pushUserGroupState(ctx context.Context, userGroup *pocketid
 
 	id := userGroup.Status.GroupID
 	name, friendlyName := userGroupNames(userGroup)
-	group, err := pid.Decode[pid.UserGroupDto](apiClient.PatchUserGroup(ctx, id, nil, pid.PatchUserGroupJSONRequestBody{
+	// The member update below returns the users, so they are only needed here when it is skipped.
+	params := &pid.PatchUserGroupParams{IncludeUsers: new(userGroup.Spec.Users == nil)}
+	group, err := pid.Decode[pid.UserGroupDto](apiClient.PatchUserGroup(ctx, id, params, pid.PatchUserGroupJSONRequestBody{
 		Name:         &name,
 		FriendlyName: &friendlyName,
 		Notes:        &userGroup.Spec.Notes,
