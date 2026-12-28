@@ -38,6 +38,8 @@ type fakeGroups struct {
 	calls   []string
 	patches []map[string]any
 	bodies  map[string]string
+	// patchIncludeUsers is the includeUsers query parameter of the last patch.
+	patchIncludeUsers string
 }
 
 func (f *fakeGroups) find(id string) map[string]any {
@@ -90,6 +92,7 @@ func (f *fakeGroups) handler() http.Handler {
 		pocketidtest.WriteJSON(w, http.StatusCreated, g)
 	})
 	mux.HandleFunc("PATCH /api/admin/user-groups/{id}", func(w http.ResponseWriter, r *http.Request) {
+		f.patchIncludeUsers = r.URL.Query().Get("includeUsers")
 		if g, body, ok := f.write(w, r, "patch"); ok {
 			var patch map[string]any
 			_ = json.Unmarshal([]byte(body), &patch)
