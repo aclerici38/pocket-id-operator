@@ -2,7 +2,7 @@
 
 A `PocketIDUserGroup` manages a user group in Pocket-ID, including its members, custom claims, and the OIDC clients its members may access.
 
-Like the other custom resources, the operator continuously reconciles the group in Pocket-ID to match the custom resource, so edits made in the UI to managed fields are overwritten on the next reconcile. The one exception is Users added to the group outside the operator are left in place. A group deleted in Pocket-ID is recreated.
+Like the other custom resources, the operator continuously reconciles the group in Pocket-ID to match the custom resource, so edits made in the UI to managed fields are overwritten on the next reconcile. The one exception is membership, which is left alone unless [`spec.users`](#members) is set. A group deleted in Pocket-ID is recreated.
 
 For full documentation on each field in this CRD see [the API reference](../reference/pocketidusergroup.md). For common configurations see [the examples](../examples/pocketidusergroup.md).
 
