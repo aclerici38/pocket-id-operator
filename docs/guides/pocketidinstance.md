@@ -248,6 +248,7 @@ The credential also needs `admin-access:write` for any change that decides who h
 - creating a login code for an admin user, which managing their `spec.apiKeys` also does
 - changing which clients may use Pocket ID's own API, through `spec.builtInAPI` or `spec.apiAccess`
 - changing an OIDC client that may use Pocket ID's own API, including which groups may use it
+- adding an admin user to a group that may use such a client (Pocket ID 3.5+)
 
 Creating an API key with `admin-access:write` requires re-authenticating with a passkey, which the operator can't do, so `PocketIDUser` `spec.apiKeys` rejects it. Create it in the Pocket ID UI.
 

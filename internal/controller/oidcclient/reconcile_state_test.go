@@ -195,8 +195,8 @@ func readyForGeneration(oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient,
 	return false
 }
 
-// Every pass syncs the SCIM provider itself, since each write the operator makes postpones
-// Pocket-ID's debounced sync, and the client is only Ready once the endpoint took the sync.
+// Every pass syncs the SCIM provider itself instead of waiting for Pocket-ID's debounced sync,
+// and the client is only Ready once the endpoint took the sync.
 func TestReconcile_SCIMSyncGatesReady(t *testing.T) {
 	for name, tc := range map[string]struct {
 		status int
