@@ -6693,8 +6693,7 @@
                     "type": [
                       "array",
                       "null"
-                    ],
-                    "x-kubernetes-list-type": "set"
+                    ]
                   },
                   "claimMappingPolicyRef": {
                     "additionalProperties": false,
@@ -7164,8 +7163,7 @@
                     "type": [
                       "array",
                       "null"
-                    ],
-                    "x-kubernetes-list-type": "set"
+                    ]
                   },
                   "name": {
                     "description": "Name of the oidc client to create in Pocket ID. If omitted, defaults to metadata.name of the oidcclient resource.",

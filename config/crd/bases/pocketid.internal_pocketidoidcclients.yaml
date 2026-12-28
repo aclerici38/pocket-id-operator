@@ -185,7 +185,6 @@ spec:
                 items:
                   type: string
                 type: array
-                x-kubernetes-list-type: set
               claimMappingPolicyRef:
                 description: ClaimMappingPolicyRef selects the claim mapping policy
                   that releases this client's claims, either a PocketIDClaimMappingPolicy
@@ -509,7 +508,6 @@ spec:
                 items:
                   type: string
                 type: array
-                x-kubernetes-list-type: set
               name:
                 description: Name of the oidc client to create in Pocket ID. If omitted,
                   defaults to metadata.name of the oidcclient resource.

@@ -383,12 +383,10 @@ type PocketIDOIDCClientSpec struct {
 
 	// Callback URLs for the client. Pocket-ID only redirects to registered URLs; unset clears any set outside the operator.
 	// +optional
-	// +listType=set
 	CallbackURLs []string `json:"callbackUrls,omitempty"`
 
 	// Logout callback URLs for the client. Unset clears any set outside the operator.
 	// +optional
-	// +listType=set
 	LogoutCallbackURLs []string `json:"logoutCallbackUrls,omitempty"`
 
 	// Back-channel logout URL Pocket-ID notifies when a user's session for the client ends.
