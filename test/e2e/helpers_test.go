@@ -1114,6 +1114,14 @@ func createUserAndWaitReady(opts UserOptions) {
 	waitForReady("pocketiduser", opts.Name, opts.Namespace)
 }
 
+// allowAllUsers opens a client, which nobody can sign in to without groups.
+func allowAllUsers(clientName string) {
+	GinkgoHelper()
+	Expect(patchObject("pocketidoidcclient", clientName, userNS,
+		`{"spec":{"allowedUserGroups":[{"all":true}]}}`)).To(Succeed())
+	waitForReconciled("pocketidoidcclient", clientName, userNS)
+}
+
 func createUserGroup(opts UserGroupOptions) {
 	applyYAML(buildUserGroupYAML(opts))
 }

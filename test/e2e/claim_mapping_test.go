@@ -40,6 +40,7 @@ var _ = Describe("PocketIDCustomScope and PocketIDClaimMappingPolicy", Ordered, 
 		policyID = waitForStatusFieldNotEmpty("pocketidclaimmappingpolicy", policyName, userNS, ".status.policyID")
 
 		createOIDCClientAndWaitReady(OIDCClientOptions{Name: clientName, ClaimMappingPolicy: policyName})
+		allowAllUsers(clientName)
 		clientID = waitForStatusFieldNotEmpty("pocketidoidcclient", clientName, userNS, ".status.clientID")
 	})
 
