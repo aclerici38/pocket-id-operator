@@ -1,10 +1,13 @@
 package common
 
 import (
+	"bytes"
 	"context"
 	stderrors "errors"
 	"fmt"
+	"maps"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -339,6 +342,19 @@ func InstanceBecameUsable() predicate.Predicate {
 	return predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 		return !usable(e.ObjectOld) && usable(e.ObjectNew)
 	}}
+}
+
+// OwnedSecretChanged passes a deleted Secret, or one whose data changed, so it is repaired without
+// waiting for a resync. Creates are dropped, since the operator makes them.
+func OwnedSecretChanged() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldSecret, okOld := e.ObjectOld.(*corev1.Secret)
+			newSecret, okNew := e.ObjectNew.(*corev1.Secret)
+			return okOld && okNew && !maps.EqualFunc(oldSecret.Data, newSecret.Data, bytes.Equal)
+		},
+	}
 }
 
 var (

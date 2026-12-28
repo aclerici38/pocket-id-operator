@@ -3155,10 +3155,10 @@ func TestOidcClientPredicate_ManualRotationEnqueues(t *testing.T) {
 	}
 }
 
-// The credentials Secret watch repairs deletes and data edits, and ignores the operator's
+// The owned Secret watch repairs deletes and data edits, and ignores the operator's
 // creates and metadata-only updates.
-func TestCredentialsSecretPredicate(t *testing.T) {
-	pred := credentialsSecretPredicate()
+func TestOwnedSecretChanged(t *testing.T) {
+	pred := common.OwnedSecretChanged()
 	secret := func(data map[string][]byte, labels map[string]string) *corev1.Secret {
 		return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "trek-oidc-credentials", Labels: labels}, Data: data}
 	}
