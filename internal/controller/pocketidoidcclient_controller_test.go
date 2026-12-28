@@ -677,6 +677,15 @@ var _ = Describe("PocketIDOIDCClient Controller", func() {
 				pocketidinternalv1alpha1.NamespacedUserGroupReference{GroupName: "developers"}))
 		})
 
+		It("keeps an empty list", func() {
+			resource := newClient("ug-empty-list", []pocketidinternalv1alpha1.NamespacedUserGroupReference{}...)
+			expectAccepted(resource)
+
+			stored := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(resource), stored)).To(Succeed())
+			Expect(stored.Spec.AllowedUserGroups).NotTo(BeNil())
+		})
+
 		It("rejects an empty reference", func() {
 			expectRejected(newClient("ug-cel-empty", pocketidinternalv1alpha1.NamespacedUserGroupReference{}))
 		})

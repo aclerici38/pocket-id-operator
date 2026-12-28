@@ -426,7 +426,7 @@ func (r *Reconciler) createOrAdoptOIDCClient(ctx context.Context, oidcClient *po
 	resource, created, err := common.CreateOrAdopt(ctx, "PocketIDOIDCClient", resourceID,
 		func() (*pid.ClientCreatedDto, error) {
 			return pid.Decode[*pid.ClientCreatedDto](apiClient.CreateClient(ctx,
-				oidcClientCreate(oidcClient, oidcClientPatch(oidcClient, len(groupIDs) > 0, identities))))
+				oidcClientCreate(oidcClient, oidcClientPatch(oidcClient, groupIDs != nil, identities))))
 		},
 		// Only the ID of an adopted client is used.
 		func() (*pid.ClientCreatedDto, error) {
@@ -487,7 +487,7 @@ func (r *Reconciler) pushOIDCClientState(ctx context.Context, oidcClient *pocket
 	// For an already restricted client, skip a matching groups write because even
 	// an unchanged write logs out users outside the allowed groups.
 	id := pid.ClientID(oidcClient.Status.ClientID)
-	restricted := len(groupIDs) > 0
+	restricted := groupIDs != nil
 	patch := oidcClientPatch(oidcClient, restricted, identities)
 	// An unset ref sends "", which moves the client to the default policy.
 	patch.ClaimMappingPolicyID = &policyID
@@ -547,7 +547,8 @@ func updateAllowedGroups(ctx context.Context, apiClient *pocketid.Client, id pid
 // aggregateAllowedUserGroupIDs returns the union of:
 // 1. Direct refs from spec.allowedUserGroups
 // 2. UserGroups whose spec.allowedOIDCClients references this client
-// Returns nil if neither source contributes.
+// Returns nil, meaning unrestricted, if the spec list is unset and no group references the client.
+// An empty spec list returns an empty slice, which restricts the client to nobody.
 //
 // The reverse direction can only come from a PocketIDUserGroup in this cluster, so
 // only the direct refs need lookup to resolve groups that have no CR here.
@@ -561,7 +562,7 @@ func (r *Reconciler) aggregateAllowedUserGroupIDs(ctx context.Context, oidcClien
 		return nil, fmt.Errorf("list user groups referencing OIDC client: %w", err)
 	}
 
-	hasDirectRefs := len(oidcClient.Spec.AllowedUserGroups) > 0
+	hasDirectRefs := oidcClient.Spec.AllowedUserGroups != nil
 	hasReverseRefs := len(userGroups.Items) > 0
 
 	if !hasDirectRefs && !hasReverseRefs {

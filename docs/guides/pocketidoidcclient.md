@@ -127,6 +127,8 @@ Every reference is resolved against Pocket-ID on each reconcile. If a referenced
 
 Groups can also be attached from the other direction with [`spec.allowedOIDCClients`](pocketidusergroup.md#allowed-oidc-clients) on a `PocketIDUserGroup`. The final set is the union of both.
 
+When `spec.allowedUserGroups` is unset and no `PocketIDUserGroup` lists the client, everyone has access. If you only attach groups from the group side, set `allowedUserGroups: []` so the client stays restricted when the last group is removed or hasn't been created yet.
+
 ## Federated Identities
 
 `spec.federatedIdentities` lets workloads authenticate as this client with a JWT assertion from another issuer instead of a client secret.

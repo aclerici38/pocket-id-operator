@@ -457,8 +457,9 @@ type PocketIDOIDCClientSpec struct {
 
 	// AllowedUserGroups restricts access to the listed user groups.
 	// Each entry names either a PocketIDUserGroup CR or, for groups managed outside this cluster, an existing Pocket-ID group by name or ID.
+	// When unset, everyone has access unless a PocketIDUserGroup lists this client in its allowedOIDCClients. Set to [] to deny access until one does.
 	// +optional
-	AllowedUserGroups []NamespacedUserGroupReference `json:"allowedUserGroups,omitempty"`
+	AllowedUserGroups []NamespacedUserGroupReference `json:"allowedUserGroups,omitzero"`
 
 	// APIAccess grants this client permission to request scoped access on the referenced PocketIDAPIs or the built-in Pocket ID API. The operator owns all of the client's grants: access granted outside the operator is revoked.
 	// +kubebuilder:validation:MaxItems=100
