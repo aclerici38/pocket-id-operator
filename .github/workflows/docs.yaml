@@ -74,7 +74,7 @@ jobs:
       - name: Setup mise
         uses: jdx/mise-action@v5.7.1
         with:
-          version: "2026.12.14"
+          version: "2026.12.20"
           install_args: uv pypi:zensical
 
       - name: Build site
