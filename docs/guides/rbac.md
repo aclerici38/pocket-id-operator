@@ -54,7 +54,28 @@ namespaces: ["pocket-id", "grafana"]
 
 The operator can't access any other namespace, and ignores custom resources in them.
 
-Every namespace in either list has to exist. Remove a namespace from the list before deleting it, otherwise the operator won't start the next time it restarts.
+Every namespace in either list has to exist, otherwise the operator won't start the next time it restarts.
+
+### Removing a Namespace
+
+The operator has to clean up a namespace's custom resources before it loses access to it. Otherwise they can't be deleted, and if you delete the namespace it gets stuck in `Terminating`. To remove a namespace from `namespaces`:
+
+1. Delete its custom resources and wait for them to be gone:
+
+    ```sh
+    kubectl delete -n grafana --all pocketidoidcclients,pocketidusers,pocketidusergroups,pocketidapis,pocketidcustomscopes,pocketidclaimmappingpolicies
+    ```
+
+    If the namespace has a `PocketIDInstance`, delete it last.
+
+2. Remove the namespace from the list.
+3. Delete the namespace if you don't need it anymore.
+
+If a custom resource is already stuck, add its namespace back to the list. If the namespace is `Terminating`, that won't work, so remove the finalizers yourself and then delete anything left over in Pocket ID:
+
+```sh
+kubectl patch -n grafana pocketidoidcclient grafana --type=merge -p '{"metadata":{"finalizers":null}}'
+```
 
 ## External Instances Only
 
