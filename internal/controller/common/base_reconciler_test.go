@@ -120,6 +120,16 @@ func TestReconcileDeleteWithPocketID_KeepsFinalizerOnRealFailure(t *testing.T) {
 	}
 }
 
+// A stale cached read can return an object whose finalizers were already removed.
+func TestRemoveFinalizers_ToleratesDeletedObject(t *testing.T) {
+	k8s := fake.NewClientBuilder().WithScheme(deleteScheme(t)).Build()
+	group := deletingUserGroup()
+	group.ResourceVersion = "1"
+	if err := RemoveFinalizers(context.Background(), k8s, group, testFinalizer); err != nil {
+		t.Fatalf("RemoveFinalizers: %v", err)
+	}
+}
+
 func TestRequeueAfterFor(t *testing.T) {
 	tests := []struct {
 		name string
