@@ -58,9 +58,8 @@ spec:
 spec:
   email:
     valueFrom:
-      secretKeyRef:
-        name: jsmith-private
-        key: email
+      name: jsmith-private
+      key: email
 ```
 
 ## Declarative User ID

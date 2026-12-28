@@ -21,7 +21,7 @@ spec:
 
 ## Profile
 
-`username`, `firstName`, `lastName`, `email`, and `displayName` each take either a plain `value` or a `valueFrom.secretKeyRef`. Alternatively, `spec.userInfoSecretRef` names a single Secret holding any of the keys `username`, `firstName`, `lastName`, `email`, and `displayName`. A field set directly on the spec takes precedence over the same key in that Secret, and missing keys are ignored. See examples for a [full profile](../examples/pocketiduser.md#full-profile) and [profiles from a Secret](../examples/pocketiduser.md#profile-from-a-secret).
+`username`, `firstName`, `lastName`, `email`, and `displayName` each take either a plain `value` or a `valueFrom` with the `name` and `key` of a Secret entry. Alternatively, `spec.userInfoSecretRef` names a single Secret holding any of the keys `username`, `firstName`, `lastName`, `email`, and `displayName`. A field set directly on the spec takes precedence over the same key in that Secret, and missing keys are ignored. See examples for a [full profile](../examples/pocketiduser.md#full-profile) and [profiles from a Secret](../examples/pocketiduser.md#profile-from-a-secret).
 
 Unset fields fall back to defaults, since Pocket-ID requires some of them:
 
