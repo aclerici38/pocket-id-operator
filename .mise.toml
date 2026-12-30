@@ -29,7 +29,7 @@ setup-envtest = "0.25.3"
 
 # Linting
 golangci-lint = "2.16.0"
-zizmor = "1.33.1"
+zizmor = "1.34.0"
 # Writes and verifies .github/workflows/actions.lock. Normally a gh extension,
 # but the release binary runs standalone with gh's auth.
 gh-actions-lock = "0.5.1"
