@@ -20,6 +20,7 @@ PocketIDAPISpec defines the desired state of PocketIDAPI
 | [`permissions`](#pocketidapispecpermissions) | []object |  |  | Permissions are the scoped permissions offered by this API.<br />_MaxItems: 100_ |
 | `cimdAccess` | boolean |  |  | CIMDAccess grants every client registered through an OAuth Client ID Metadata Document access to this API.<br />See the documentation for a more in-depth breakdown of the configuration https://pocket-id-operator.pages.dev/guides/pocketidapi/#granting-metadata-document-clients |
 | `accessTokenSigningAlg` | string |  |  | Algorithm that signs access tokens for this API, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them. |
+| [`tokenExchange`](#pocketidapispectokenexchange) | object |  |  | TokenExchange selects the client this API uses for OAuth token exchange (RFC 8693, Pocket ID 3.6+).<br />The client can exchange access tokens issued for this API for tokens to any API it has delegated access to. It must be confidential. |
 
 ## `PocketIDAPI.spec.permissions[]`
 
@@ -34,6 +35,33 @@ APIPermission defines a single scoped permission offered by an API.
 | `description` | string |  |  | Description optionally explains what the permission grants.<br />_MaxLength: 200_ |
 | `icon` | string |  |  | Icon is the name of the icon shown next to the permission on the consent screen.<br />_MaxLength: 64_ |
 | `cimdAccess` | boolean |  |  | CIMDAccess lets clients registered through a Client ID Metadata Document request this permission. |
+
+## `PocketIDAPI.spec.tokenExchange`
+
+<sup>[↩ PocketIDAPI.spec](#pocketidapispec)</sup>
+
+APITokenExchange selects a Pocket-ID client, either by the PocketIDOIDCClient that manages it or, for clients managed outside this cluster, by its name or ID in Pocket-ID.
+
+**Validation rules:**
+
+- exactly one of clientRef, clientName, or clientID must be set
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| [`clientRef`](#pocketidapispectokenexchangeclientref) | object |  |  | ClientRef references a PocketIDOIDCClient custom resource. |
+| `clientName` | string |  |  | ClientName is the name of an existing client in Pocket-ID, for clients not managed by a PocketIDOIDCClient in this cluster. It must match exactly one client. Client ID Metadata Document clients are ignored.<br />_MinLength: 1_ |
+| `clientID` | string |  |  | ClientID is the ID of an existing client in Pocket-ID, for clients not managed by a PocketIDOIDCClient in this cluster.<br />_MaxLength: 512_<br />_MinLength: 1_ |
+
+## `PocketIDAPI.spec.tokenExchange.clientRef`
+
+<sup>[↩ PocketIDAPI.spec.tokenExchange](#pocketidapispectokenexchange)</sup>
+
+NamespacedOIDCClientReference references a PocketIDOIDCClient by name and namespace.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes |  | Name is the name of the PocketIDOIDCClient CR.<br />_MinLength: 1_ |
+| `namespace` | string |  |  | Namespace is the namespace of the PocketIDOIDCClient CR.<br />Defaults to the referencing resource's namespace. |
 
 ## `PocketIDAPI.status`
 

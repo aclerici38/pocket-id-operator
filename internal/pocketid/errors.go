@@ -102,6 +102,13 @@ func IsClaimMappingPolicyNotFoundError(err error) bool {
 	return apiErr != nil && apiErr.Code == client.CodeNotFound && apiErr.Details["resource"] == "Claim mapping policy"
 }
 
+// IsClientNotFoundError reports an API write Pocket-ID rejects because the client it names is
+// gone, which must not be mistaken for the API being gone.
+func IsClientNotFoundError(err error) bool {
+	apiErr := AsAPIError(err)
+	return apiErr != nil && apiErr.Code == client.CodeNotFound && apiErr.Details["resource"] == "Client"
+}
+
 // IsCustomScopeInUseError reports a custom scope delete Pocket-ID refuses because a claim
 // mapping policy still releases claims with the scope. Its message names the policy.
 func IsCustomScopeInUseError(err error) bool {

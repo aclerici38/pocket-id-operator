@@ -1065,17 +1065,24 @@ func (r *Reconciler) UpdateOIDCClientStatus(ctx context.Context, oidcClient *poc
 }
 
 func (r *Reconciler) ReconcileDelete(ctx context.Context, oidcClient *pocketidinternalv1alpha1.PocketIDOIDCClient) (ctrl.Result, error) {
-	referencedByUserGroup, err := common.IsReferenced(ctx, r.Client, &pocketidinternalv1alpha1.PocketIDUserGroupList{},
-		common.UserGroupAllowedOIDCClientIndexKey, client.ObjectKeyFromObject(oidcClient).String())
-	if err != nil {
-		logf.FromContext(ctx).Error(err, "Failed to check PocketIDUserGroup references")
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
-	}
-	if referencedByUserGroup {
-		logf.FromContext(ctx).Info("OIDC client is referenced by PocketIDUserGroup, blocking deletion", "oidcClient", oidcClient.Name)
-		// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
-		_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a PocketIDUserGroup")
-		return ctrl.Result{RequeueAfter: common.Requeue}, nil
+	for _, referrer := range []struct {
+		kind, index string
+		list        client.ObjectList
+	}{
+		{"PocketIDUserGroup", common.UserGroupAllowedOIDCClientIndexKey, &pocketidinternalv1alpha1.PocketIDUserGroupList{}},
+		{"PocketIDAPI", common.APIClientRefIndexKey, &pocketidinternalv1alpha1.PocketIDAPIList{}},
+	} {
+		referenced, err := common.IsReferenced(ctx, r.Client, referrer.list, referrer.index, client.ObjectKeyFromObject(oidcClient).String())
+		if err != nil {
+			logf.FromContext(ctx).Error(err, "Failed to check references", "kind", referrer.kind)
+			return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		}
+		if referenced {
+			logf.FromContext(ctx).Info("OIDC client is referenced, blocking deletion", "oidcClient", oidcClient.Name, "kind", referrer.kind)
+			// The resource still exists in Pocket-ID, so it must stay Ready for dependents to resolve it.
+			_ = r.SetReadyCondition(ctx, oidcClient, metav1.ConditionTrue, "DeletionBlocked", "Deletion is blocked while referenced by a "+referrer.kind)
+			return ctrl.Result{RequeueAfter: common.Requeue}, nil
+		}
 	}
 
 	// SCIM service providers are cascade-deleted by pocket-id when the

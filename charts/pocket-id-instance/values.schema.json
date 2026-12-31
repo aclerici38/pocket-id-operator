@@ -7744,6 +7744,64 @@
                 "maxLength": 350,
                 "minLength": 1,
                 "type": "string"
+              },
+              "tokenExchange": {
+                "additionalProperties": false,
+                "description": "TokenExchange selects the client this API uses for OAuth token exchange (RFC 8693, Pocket ID 3.6+).\nThe client can exchange access tokens issued for this API for tokens to any API it has delegated access to. It must be confidential.",
+                "properties": {
+                  "clientID": {
+                    "description": "ClientID is the ID of an existing client in Pocket-ID, for clients not managed by a PocketIDOIDCClient in this cluster.",
+                    "maxLength": 512,
+                    "minLength": 1,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "clientName": {
+                    "description": "ClientName is the name of an existing client in Pocket-ID, for clients not managed by a PocketIDOIDCClient in this cluster. It must match exactly one client. Client ID Metadata Document clients are ignored.",
+                    "minLength": 1,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "clientRef": {
+                    "additionalProperties": false,
+                    "description": "ClientRef references a PocketIDOIDCClient custom resource.",
+                    "properties": {
+                      "name": {
+                        "description": "Name is the name of the PocketIDOIDCClient CR.",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "namespace": {
+                        "description": "Namespace is the namespace of the PocketIDOIDCClient CR.\nDefaults to the referencing resource's namespace.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "x-kubernetes-validations": [
+                  {
+                    "message": "exactly one of clientRef, clientName, or clientID must be set",
+                    "rule": "[has(self.clientRef), has(self.clientName), has(self.clientID)].exists_one(x, x)"
+                  }
+                ]
               }
             },
             "required": [

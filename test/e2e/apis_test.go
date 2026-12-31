@@ -770,6 +770,61 @@ var _ = Describe("PocketIDAPI deletion blocked by references", Ordered, func() {
 	})
 })
 
+var _ = Describe("PocketIDAPI token exchange", Ordered, func() {
+	const orders, billing = "exchange-orders", "exchange-billing"
+	expectClient := func(name string) {
+		GinkgoHelper()
+		want := `"clientId":"` + getField("pocketidoidcclient", name, userNS, ".status.clientID") + `"`
+		apiID := getField("pocketidapi", orders, userNS, ".status.apiID")
+		Eventually(func() string { return getFromPocketID("/api/admin/apis/" + apiID) }).Should(ContainSubstring(want))
+	}
+
+	It("should set the client on two services that call each other", func() {
+		for self, other := range map[string]string{orders: billing, billing: orders} {
+			createAPI(APIOptions{Name: self, TokenExchange: "{clientRef: {name: " + self + "}}"})
+			createOIDCClient(OIDCClientOptions{Name: self, APIAccess: []APIAccessGrant{{APIRefName: other, DelegatedAccess: new(true)}}})
+		}
+		for _, name := range []string{orders, billing} {
+			waitForReady("pocketidapi", name, userNS)
+			waitForReady("pocketidoidcclient", name, userNS)
+		}
+		expectClient(orders)
+	})
+
+	It("should find a client by its name in Pocket-ID", func() {
+		createAPI(APIOptions{Name: orders, TokenExchange: "{clientName: " + billing + "}"})
+		expectClient(billing)
+	})
+
+	It("should fail the API rather than re-adopt it when Pocket-ID doesn't have the client", func() {
+		createAPI(APIOptions{Name: orders, TokenExchange: "{clientID: unknown}"})
+		Eventually(func(g Gomega) {
+			obj, err := getObject("pocketidapi", orders, userNS)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(conditionField(obj, "Ready", "reason")).To(Equal("ReconcileError"))
+			g.Expect(conditionField(obj, "Ready", "message")).To(ContainSubstring("Client not found"))
+		}).Should(Succeed())
+	})
+
+	It("should clear the client once tokenExchange is removed", func() {
+		createAPI(APIOptions{Name: orders})
+		apiID := getField("pocketidapi", orders, userNS, ".status.apiID")
+		Eventually(func() string { return getFromPocketID("/api/admin/apis/" + apiID) }).Should(ContainSubstring(`"clientId":null`))
+	})
+
+	It("should delete services that reference each other", func() {
+		createAPI(APIOptions{Name: orders, TokenExchange: "{clientRef: {name: " + orders + "}}"})
+		for _, kind := range []string{"pocketidapi", "pocketidoidcclient"} {
+			deleteObject(kind, orders, userNS)
+			deleteObject(kind, billing, userNS)
+		}
+		for _, kind := range []string{"pocketidapi", "pocketidoidcclient"} {
+			waitForResourceDeleted(kind, orders, userNS)
+			waitForResourceDeleted(kind, billing, userNS)
+		}
+	})
+})
+
 var _ = Describe("PocketIDAPI External Deletion Recovery", Ordered, func() {
 	const (
 		apiName  = "external-delete-api"

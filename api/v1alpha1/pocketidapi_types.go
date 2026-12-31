@@ -49,6 +49,25 @@ type APIPermission struct {
 	CIMDAccess bool `json:"cimdAccess,omitempty"`
 }
 
+// APITokenExchange selects a Pocket-ID client, either by the PocketIDOIDCClient that manages it or, for clients managed outside this cluster, by its name or ID in Pocket-ID.
+// +kubebuilder:validation:XValidation:rule="[has(self.clientRef), has(self.clientName), has(self.clientID)].exists_one(x, x)",message="exactly one of clientRef, clientName, or clientID must be set"
+type APITokenExchange struct {
+	// ClientRef references a PocketIDOIDCClient custom resource.
+	// +optional
+	ClientRef *NamespacedOIDCClientReference `json:"clientRef,omitempty"`
+
+	// ClientName is the name of an existing client in Pocket-ID, for clients not managed by a PocketIDOIDCClient in this cluster. It must match exactly one client. Client ID Metadata Document clients are ignored.
+	// +kubebuilder:validation:MinLength=1
+	// +optional
+	ClientName string `json:"clientName,omitempty"`
+
+	// ClientID is the ID of an existing client in Pocket-ID, for clients not managed by a PocketIDOIDCClient in this cluster.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	// +optional
+	ClientID string `json:"clientID,omitempty"`
+}
+
 // PocketIDAPISpec defines the desired state of PocketIDAPI
 // +kubebuilder:validation:XValidation:rule="self.resource == oldSelf.resource",message="resource is immutable"
 type PocketIDAPISpec struct {
@@ -83,6 +102,11 @@ type PocketIDAPISpec struct {
 	// Algorithm that signs access tokens for this API, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them.
 	// +optional
 	AccessTokenSigningAlg string `json:"accessTokenSigningAlg,omitempty"`
+
+	// TokenExchange selects the client this API uses for OAuth token exchange (RFC 8693, Pocket ID 3.6+).
+	// The client can exchange access tokens issued for this API for tokens to any API it has delegated access to. It must be confidential.
+	// +optional
+	TokenExchange *APITokenExchange `json:"tokenExchange,omitempty"`
 }
 
 // ObservedAPIPermission is a permission resolved from Pocket-ID, including its ID.

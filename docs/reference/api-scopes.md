@@ -7,7 +7,7 @@ The scopes an API key or OIDC client needs for the operator to manage each resou
 
 | Resource | Scopes |
 | --- | --- |
-| [PocketIDAPI](pocketidapi.md) | `apis:read`, `apis:write` |
+| [PocketIDAPI](pocketidapi.md) | `apis:read`, `apis:write`, `clients:read` |
 | [PocketIDClaimMappingPolicy](pocketidclaimmappingpolicy.md) | `claim-mapping-policies:read`, `claim-mapping-policies:write` |
 | [PocketIDCustomScope](pocketidcustomscope.md) | `claim-mapping-policies:read`, `claim-mapping-policies:write` |
 | [PocketIDInstance](pocketidinstance.md) | `apis:read`, `apis:write`, `config:write` |

@@ -9,6 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pocketidinternalv1alpha1 "github.com/aclerici38/pocket-id-operator/api/v1alpha1"
 	"github.com/aclerici38/pocket-id-operator/internal/controller/common"
@@ -16,8 +17,24 @@ import (
 )
 
 // An OIDC client whose deletion is blocked still exists in Pocket-ID, so it must
-// report Ready or the user groups granting access to it stop reconciling.
+// report Ready or the user groups and APIs referencing it stop reconciling.
 func TestReconcileDelete_BlockedOIDCClientBecomesReady(t *testing.T) {
+	ref := pocketidinternalv1alpha1.NamespacedOIDCClientReference{Name: "blocked-client"}
+	objectMeta := metav1.ObjectMeta{Name: "referrer", Namespace: "default"}
+	for kind, referrer := range map[string]client.Object{
+		"PocketIDUserGroup": &pocketidinternalv1alpha1.PocketIDUserGroup{ObjectMeta: objectMeta, Spec: pocketidinternalv1alpha1.PocketIDUserGroupSpec{
+			AllowedOIDCClients: []pocketidinternalv1alpha1.NamespacedOIDCClientReference{ref},
+		}},
+		"PocketIDAPI": &pocketidinternalv1alpha1.PocketIDAPI{ObjectMeta: objectMeta, Spec: pocketidinternalv1alpha1.PocketIDAPISpec{
+			TokenExchange: &pocketidinternalv1alpha1.APITokenExchange{ClientRef: &ref},
+		}},
+	} {
+		t.Run(kind, func(t *testing.T) { testBlockedOIDCClientBecomesReady(t, referrer) })
+	}
+}
+
+func testBlockedOIDCClientBecomesReady(t *testing.T, referrer client.Object) {
+	t.Helper()
 	scheme := runtime.NewScheme()
 	_ = pocketidinternalv1alpha1.AddToScheme(scheme)
 
@@ -39,17 +56,8 @@ func TestReconcileDelete_BlockedOIDCClientBecomesReady(t *testing.T) {
 			}},
 		},
 	}
-	group := &pocketidinternalv1alpha1.PocketIDUserGroup{
-		ObjectMeta: metav1.ObjectMeta{Name: "group", Namespace: "default"},
-		Spec: pocketidinternalv1alpha1.PocketIDUserGroupSpec{
-			AllowedOIDCClients: []pocketidinternalv1alpha1.NamespacedOIDCClientReference{
-				{Name: oidcClient.Name, Namespace: oidcClient.Namespace},
-			},
-		},
-	}
-
 	c := commontest.NewClientBuilder(scheme).
-		WithObjects(oidcClient, group).
+		WithObjects(oidcClient, referrer).
 		WithStatusSubresource(oidcClient).
 		Build()
 
