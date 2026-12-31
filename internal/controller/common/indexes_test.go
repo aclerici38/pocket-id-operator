@@ -44,6 +44,10 @@ func TestIndexes(t *testing.T) {
 		{ClaimMappingPolicyScopeIndexKey, &pocketidv1alpha1.PocketIDClaimMappingPolicy{ObjectMeta: meta, Spec: pocketidv1alpha1.PocketIDClaimMappingPolicySpec{
 			ClaimMappings: []pocketidv1alpha1.ClaimMapping{{Scopes: []string{"groups", "profile"}}, {Scopes: []string{"groups"}}},
 		}}, []string{"groups", "profile"}},
+		{APIClientRefIndexKey, &pocketidv1alpha1.PocketIDAPI{ObjectMeta: meta, Spec: pocketidv1alpha1.PocketIDAPISpec{
+			ClientRef: &pocketidv1alpha1.NamespacedOIDCClientReference{Name: "orders"},
+		}}, []string{"apps/orders"}},
+		{APIClientRefIndexKey, &pocketidv1alpha1.PocketIDAPI{ObjectMeta: meta}, nil},
 	} {
 		t.Run(tc.field, func(t *testing.T) {
 			i := slices.IndexFunc(Indexes, func(index Index) bool { return index.Field == tc.field })

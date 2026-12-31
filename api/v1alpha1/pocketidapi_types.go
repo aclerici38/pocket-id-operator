@@ -83,6 +83,11 @@ type PocketIDAPISpec struct {
 	// Algorithm that signs access tokens for this API, for example RS256, PS256, ES256, ES384, ML-DSA-65, or ML-DSA-87. When unset, the instance's default key signs them.
 	// +optional
 	AccessTokenSigningAlg string `json:"accessTokenSigningAlg,omitempty"`
+
+	// ClientRef is the confidential client this API uses for OAuth token exchange (RFC 8693, Pocket ID 3.6+).
+	// The client can exchange access tokens issued for this API for tokens to any API its apiAccess grants delegated access to.
+	// +optional
+	ClientRef *NamespacedOIDCClientReference `json:"clientRef,omitempty"`
 }
 
 // ObservedAPIPermission is a permission resolved from Pocket-ID, including its ID.

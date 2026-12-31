@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,6 +12,9 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
@@ -767,6 +771,56 @@ var _ = Describe("PocketIDAPI deletion blocked by references", Ordered, func() {
 
 	cleanupAfterAll(func() {
 		deleteObject("pocketidoidcclient", clientName, userNS)
+	})
+})
+
+var _ = Describe("PocketIDAPI clientRef", Ordered, func() {
+	const orders, billing, unknown = "exchange-orders", "exchange-billing", "exchange-unknown"
+	apiFromPocketID := func() string {
+		return getFromPocketID("/api/admin/apis/" + getField("pocketidapi", orders, userNS, ".status.apiID"))
+	}
+
+	It("should set the client on two services that call each other", func() {
+		for self, other := range map[string]string{orders: billing, billing: orders} {
+			createAPI(APIOptions{Name: self, ClientRefName: self})
+			createOIDCClient(OIDCClientOptions{Name: self, APIAccess: []APIAccessGrant{{APIRefName: other, DelegatedAccess: new(true)}}})
+		}
+		for _, name := range []string{orders, billing} {
+			waitForReady("pocketidapi", name, userNS)
+			waitForReady("pocketidoidcclient", name, userNS)
+		}
+		Expect(apiFromPocketID()).To(ContainSubstring(`"clientId":"` + getField("pocketidoidcclient", orders, userNS, ".status.clientID") + `"`))
+	})
+
+	It("should fail the API rather than re-adopt it when Pocket-ID doesn't have the client", func() {
+		By("creating a client no instance reconciles, whose status names an ID Pocket-ID doesn't have")
+		createOIDCClient(OIDCClientOptions{Name: unknown, InstanceSelector: map[string]string{"instance": "none"}})
+		waitForConditionReason("pocketidoidcclient", unknown, userNS, "Ready", "InstanceSelectionError")
+		obj := newObjectFor("pocketidoidcclient")
+		obj.SetName(unknown)
+		obj.SetNamespace(userNS)
+		Expect(k8sClient.Status().Patch(context.Background(), obj,
+			client.RawPatch(types.MergePatchType, []byte(`{"status":{"clientID":"unknown"}}`)))).To(Succeed())
+
+		createAPI(APIOptions{Name: orders, ClientRefName: unknown})
+		Eventually(func(g Gomega) {
+			obj, err := getObject("pocketidapi", orders, userNS)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(conditionField(obj, "Ready", "reason")).To(Equal("ReconcileError"))
+			g.Expect(conditionField(obj, "Ready", "message")).To(ContainSubstring("Client not found"))
+		}).Should(Succeed())
+	})
+
+	It("should clear the client once clientRef is removed", func() {
+		createAPI(APIOptions{Name: orders})
+		Eventually(apiFromPocketID).Should(ContainSubstring(`"clientId":null`))
+	})
+
+	cleanupAfterAll(func() {
+		for _, name := range []string{orders, billing, unknown} {
+			deleteObject("pocketidapi", name, userNS)
+			deleteObject("pocketidoidcclient", name, userNS)
+		}
 	})
 })
 

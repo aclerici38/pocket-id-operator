@@ -27,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
@@ -110,7 +111,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 
 	current, err := r.pushAPIState(ctx, api, apiClient)
 	if err != nil {
-		if pocketid.IsNotFoundError(err) {
+		if pocketid.IsNotFoundError(err) && !pocketid.IsClientNotFoundError(err) {
 			log.Info("API was deleted externally, will recreate", "apiID", api.Status.APIID)
 			metrics.ExternalDeletions.WithLabelValues("PocketIDAPI").Inc()
 			if err := r.clearAPIStatus(ctx, api); err != nil {
@@ -185,15 +186,21 @@ func (r *Reconciler) createOrAdoptAPI(ctx context.Context, api *pocketidinternal
 	return true, r.setAPIID(ctx, api, created.ID)
 }
 
-// pushAPIState writes the spec's name, signing algorithm, permissions and CIMD access, and
+// pushAPIState writes the spec's name, signing algorithm, client, permissions and CIMD access, and
 // returns the API as it stands afterwards. The operator is the sole owner: the permission set is
 // replaced with exactly the spec's permissions, so permissions added out-of-band are removed.
 func (r *Reconciler) pushAPIState(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI, apiClient *pocketid.Client) (pid.APIResponseDto, error) {
+	clientID, err := r.resolveClientID(ctx, api)
+	if err != nil {
+		return pid.APIResponseDto{}, err
+	}
+
 	id := api.Status.APIID
 	if err := pid.Check(apiClient.PatchAPI(ctx, id, pid.PatchAPIJSONRequestBody{
 		Name: new(apiName(api)),
 		// An unset algorithm sends "", which moves the API back to the default key.
 		AccessTokenSigningAlg: new(pid.PatchAPIJSONBodyAccessTokenSigningAlg(api.Spec.AccessTokenSigningAlg)),
+		ClientID:              clientID,
 	})); err != nil {
 		return pid.APIResponseDto{}, fmt.Errorf("update API: %w", err)
 	}
@@ -217,6 +224,23 @@ func (r *Reconciler) pushAPIState(ctx context.Context, api *pocketidinternalv1al
 		return pid.APIResponseDto{}, fmt.Errorf("set API CIMD access: %w", err)
 	}
 	return current, nil
+}
+
+// resolveClientID returns the Pocket-ID ID of the client spec.clientRef names, or null when unset.
+func (r *Reconciler) resolveClientID(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI) (nullable.Nullable[string], error) {
+	ref := api.Spec.ClientRef
+	if ref == nil {
+		return nullable.NewNullNullable[string](), nil
+	}
+	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
+	if err := r.Get(ctx, common.RefKey(ref.Namespace, ref.Name, api.Namespace), oidcClient); err != nil {
+		return nil, fmt.Errorf("get OIDC client %s: %w", ref.Name, err)
+	}
+	// Don't require Ready: clients wait for their APIs to be Ready, so the two could deadlock.
+	if oidcClient.Status.ClientID == "" {
+		return nil, fmt.Errorf("OIDC client %s has no ClientID in status", ref.Name)
+	}
+	return nullable.NewNullableWithValue(oidcClient.Status.ClientID), nil
 }
 
 // apiName returns the Pocket-ID name for the API: spec.name if set, else metadata.name.
@@ -291,10 +315,24 @@ func (r *Reconciler) ReconcileDelete(ctx context.Context, api *pocketidinternalv
 	return result, err
 }
 
+// clientIDChanged passes an OIDC client getting a new ID, which is all an API reads from it.
+func clientIDChanged() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc: func(event.CreateEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			oldClient, okOld := e.ObjectOld.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+			newClient, okNew := e.ObjectNew.(*pocketidinternalv1alpha1.PocketIDOIDCClient)
+			return okOld && okNew && newClient.Status.ClientID != "" && newClient.Status.ClientID != oldClient.Status.ClientID
+		},
+	}
+}
+
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&pocketidinternalv1alpha1.PocketIDAPI{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		Watches(&pocketidinternalv1alpha1.PocketIDOIDCClient{}, common.EnqueueReferrers(r.Client, &pocketidinternalv1alpha1.PocketIDAPIList{}, common.APIClientRefIndexKey),
+			builder.WithPredicates(clientIDChanged())).
 		Watches(&pocketidinternalv1alpha1.PocketIDInstance{}, common.EnqueueInstanceDependents(r.Client, &pocketidinternalv1alpha1.PocketIDAPIList{}),
 			builder.WithPredicates(common.InstanceBecameUsable())).
 		Named("pocketidapi").

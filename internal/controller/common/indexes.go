@@ -23,6 +23,7 @@ const (
 	UserGroupUserRefIndexKey             = "pocketidusergroup.userRef"
 	UserGroupAllowedOIDCClientIndexKey   = "pocketidusergroup.allowedOIDCClient"
 	ClaimMappingPolicyScopeIndexKey      = "pocketidclaimmappingpolicy.scope"
+	APIClientRefIndexKey                 = "pocketidapi.clientRef"
 )
 
 // Index is a field index the controllers look references up by.
@@ -78,6 +79,13 @@ var Indexes = []Index{
 	}},
 	{&pocketidv1alpha1.PocketIDClaimMappingPolicy{}, ClaimMappingPolicyScopeIndexKey, func(o client.Object) []string {
 		return ClaimMappingPolicyScopes(o.(*pocketidv1alpha1.PocketIDClaimMappingPolicy))
+	}},
+	{&pocketidv1alpha1.PocketIDAPI{}, APIClientRefIndexKey, func(o client.Object) []string {
+		api := o.(*pocketidv1alpha1.PocketIDAPI)
+		if api.Spec.ClientRef == nil {
+			return nil
+		}
+		return appendRefKey(nil, api.Spec.ClientRef.Namespace, api.Spec.ClientRef.Name, api.Namespace)
 	}},
 }
 

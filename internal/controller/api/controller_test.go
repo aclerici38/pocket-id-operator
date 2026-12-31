@@ -15,6 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	pid "github.com/aclerici38/pocket-id-go-client/v3/client"
 
@@ -211,8 +212,8 @@ func TestPushAPIState_WritesSpec(t *testing.T) {
 	if !reflect.DeepEqual(srv.requests, wantRequests) {
 		t.Fatalf("requests = %v, want %v", srv.requests, wantRequests)
 	}
-	// The resource is immutable, and an unset signing algorithm goes out as "" to reset it.
-	if got := srv.bodies["PATCH /api/admin/apis/api-1"]; got != `{"accessTokenSigningAlg":"","name":"Orders"}` {
+	// The resource is immutable, and an unset signing algorithm and client are reset.
+	if got := srv.bodies["PATCH /api/admin/apis/api-1"]; got != `{"accessTokenSigningAlg":"","clientId":null,"name":"Orders"}` {
 		t.Errorf("PATCH body = %s", got)
 	}
 	// The permission created in this write is the one CIMD access is granted on.
@@ -232,6 +233,50 @@ func TestPushAPIState_WritesSpec(t *testing.T) {
 	}
 	if api.Status.Name != "Orders" || !api.Status.CIMDAccess || api.Status.CreatedAt != createdAt.Format(time.RFC3339) {
 		t.Errorf("status = %+v", api.Status)
+	}
+}
+
+// The client only needs an ID, since waiting for it to be Ready could deadlock. Nothing is
+// written until it has one.
+func TestPushAPIState_ClientRef(t *testing.T) {
+	for name, tt := range map[string]struct {
+		clientName, clientID, wantBody string
+	}{
+		"not ready":  {"orders-client", "client-1", `{"accessTokenSigningAlg":"","clientId":"client-1","name":"Orders"}`},
+		"without ID": {"orders-client", "", ""},
+		"missing":    {"other", "client-1", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, apiClient := newAPIServer(t, pid.APIResponseDto{ID: "api-1"})
+			api := ordersAPI(pocketidinternalv1alpha1.PocketIDAPIStatus{APIID: "api-1"})
+			api.Spec.ClientRef = &pocketidinternalv1alpha1.NamespacedOIDCClientReference{Name: "orders-client", Namespace: "apps"}
+			oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
+				ObjectMeta: metav1.ObjectMeta{Name: tt.clientName, Namespace: "apps"},
+				Status:     pocketidinternalv1alpha1.PocketIDOIDCClientStatus{ClientID: tt.clientID},
+			}
+
+			_, err := newReconciler(t, api, oidcClient).pushAPIState(context.Background(), api, apiClient)
+			if resolved := tt.wantBody != ""; (err == nil) != resolved || (len(srv.requests) > 0) != resolved {
+				t.Fatalf("err = %v, requests = %v", err, srv.requests)
+			}
+			if got := srv.bodies["PATCH /api/admin/apis/api-1"]; got != tt.wantBody {
+				t.Errorf("PATCH body = %s, want %s", got, tt.wantBody)
+			}
+		})
+	}
+}
+
+func TestClientIDChanged(t *testing.T) {
+	withID := func(id string) *pocketidinternalv1alpha1.PocketIDOIDCClient {
+		return &pocketidinternalv1alpha1.PocketIDOIDCClient{Status: pocketidinternalv1alpha1.PocketIDOIDCClientStatus{ClientID: id}}
+	}
+	for _, tt := range []struct {
+		oldID, newID string
+		want         bool
+	}{{"", "a", true}, {"a", "b", true}, {"a", "a", false}, {"a", "", false}} {
+		if got := clientIDChanged().Update(event.UpdateEvent{ObjectOld: withID(tt.oldID), ObjectNew: withID(tt.newID)}); got != tt.want {
+			t.Errorf("%q -> %q = %v, want %v", tt.oldID, tt.newID, got, tt.want)
+		}
 	}
 }
 
