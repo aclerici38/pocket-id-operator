@@ -256,7 +256,7 @@ spec:
 
 Pocket ID downloads each `url` when first set or changed. This requires `config:write` and UI configuration enabled. Change the URL to refresh an image or overwrite a manual edit. For external instances, use URLs and configure any private download hosts on the external server.
 
-Removing an asset deletes the image if its URL is recorded in `status.appliedAssetUrls`, even if someone has since replaced it in the UI. Pocket ID 3.1 has no delete endpoint for the email logo or favicon, so those images stay in place. A `filePath` override locks the API and delays removal of an earlier URL image until the override is removed.
+Removing an asset deletes the image if its URL is recorded in `status.appliedAssetUrls`, even if someone has since replaced it in the UI. Pocket ID has no delete endpoint for the email logo, favicon, or square logo, so those images stay in place. A `filePath` override locks the API and delays removal of an earlier URL image until the override is removed.
 
 ## S3 File Backend
 

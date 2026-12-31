@@ -5459,6 +5459,38 @@
                                 "rule": "has(self.url) != has(self.filePath)"
                               }
                             ]
+                          },
+                          "squareLogo": {
+                            "additionalProperties": false,
+                            "description": "PNG icon for home screens and link previews (Pocket ID 3.6+).",
+                            "properties": {
+                              "filePath": {
+                                "description": "Absolute path inside the Pocket ID container. Locks the image in the UI.\nSets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.",
+                                "pattern": "^/.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "description": "HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.",
+                                "pattern": "^https?://[^/\\s?#]+",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "x-kubernetes-validations": [
+                              {
+                                "message": "set exactly one of url or filePath",
+                                "rule": "has(self.url) != has(self.filePath)"
+                              }
+                            ]
                           }
                         },
                         "type": [
@@ -5676,11 +5708,11 @@
                   },
                   {
                     "message": "ui.assets filePath requires a managed instance",
-                    "rule": "!has(self.external) || [self.?ui.assets.logoLight.filePath, self.?ui.assets.logoDark.filePath, self.?ui.assets.emailLogo.filePath, self.?ui.assets.favicon.filePath, self.?ui.assets.backgroundImage.filePath, self.?ui.assets.defaultProfilePicture.filePath, self.?ui.assets.font.filePath].all(p, !p.hasValue())"
+                    "rule": "!has(self.external) || [self.?ui.assets.logoLight.filePath, self.?ui.assets.logoDark.filePath, self.?ui.assets.emailLogo.filePath, self.?ui.assets.favicon.filePath, self.?ui.assets.squareLogo.filePath, self.?ui.assets.backgroundImage.filePath, self.?ui.assets.defaultProfilePicture.filePath, self.?ui.assets.font.filePath].all(p, !p.hasValue())"
                   },
                   {
                     "message": "ui.assets URLs require uiConfigDisabled to be false or unset",
-                    "rule": "has(self.external) || !self.?uiConfigDisabled.orValue(false) || [self.?ui.assets.logoLight.url, self.?ui.assets.logoDark.url, self.?ui.assets.emailLogo.url, self.?ui.assets.favicon.url, self.?ui.assets.backgroundImage.url, self.?ui.assets.defaultProfilePicture.url].all(u, !u.hasValue())"
+                    "rule": "has(self.external) || !self.?uiConfigDisabled.orValue(false) || [self.?ui.assets.logoLight.url, self.?ui.assets.logoDark.url, self.?ui.assets.emailLogo.url, self.?ui.assets.favicon.url, self.?ui.assets.squareLogo.url, self.?ui.assets.backgroundImage.url, self.?ui.assets.defaultProfilePicture.url].all(u, !u.hasValue())"
                   },
                   {
                     "message": "fileBackend must be 's3' (or unset) when s3 config is present",

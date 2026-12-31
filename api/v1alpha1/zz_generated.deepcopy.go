@@ -2220,6 +2220,11 @@ func (in *UIAssets) DeepCopyInto(out *UIAssets) {
 		*out = new(UIImage)
 		**out = **in
 	}
+	if in.SquareLogo != nil {
+		in, out := &in.SquareLogo, &out.SquareLogo
+		*out = new(UIImage)
+		**out = **in
+	}
 	if in.BackgroundImage != nil {
 		in, out := &in.BackgroundImage, &out.BackgroundImage
 		*out = new(UIImage)
