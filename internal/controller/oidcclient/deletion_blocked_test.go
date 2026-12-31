@@ -25,7 +25,9 @@ func TestReconcileDelete_BlockedOIDCClientBecomesReady(t *testing.T) {
 		"PocketIDUserGroup": &pocketidinternalv1alpha1.PocketIDUserGroup{ObjectMeta: objectMeta, Spec: pocketidinternalv1alpha1.PocketIDUserGroupSpec{
 			AllowedOIDCClients: []pocketidinternalv1alpha1.NamespacedOIDCClientReference{ref},
 		}},
-		"PocketIDAPI": &pocketidinternalv1alpha1.PocketIDAPI{ObjectMeta: objectMeta, Spec: pocketidinternalv1alpha1.PocketIDAPISpec{ClientRef: &ref}},
+		"PocketIDAPI": &pocketidinternalv1alpha1.PocketIDAPI{ObjectMeta: objectMeta, Spec: pocketidinternalv1alpha1.PocketIDAPISpec{
+			TokenExchange: &pocketidinternalv1alpha1.APITokenExchange{ClientRef: &ref},
+		}},
 	} {
 		t.Run(kind, func(t *testing.T) { testBlockedOIDCClientBecomesReady(t, referrer) })
 	}

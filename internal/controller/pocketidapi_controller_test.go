@@ -97,6 +97,16 @@ var _ = Describe("PocketIDAPI Controller", func() {
 			Expect(err.Error()).To(ContainSubstring("should match"))
 		})
 
+		It("should require exactly one client for token exchange", func() {
+			for _, exchange := range []pocketidinternalv1alpha1.APITokenExchange{{}, {ClientName: "orders", ClientID: "orders"}} {
+				err := k8sClient.Create(ctx, &pocketidinternalv1alpha1.PocketIDAPI{
+					ObjectMeta: metav1.ObjectMeta{Name: "test-api-token-exchange", Namespace: namespace},
+					Spec:       pocketidinternalv1alpha1.PocketIDAPISpec{Resource: "https://exchange.example.com", TokenExchange: &exchange},
+				})
+				Expect(err).To(MatchError(ContainSubstring("exactly one of clientRef, clientName, or clientID")))
+			}
+		})
+
 		It("should reject clientPermissions on a public OIDC client", func() {
 			oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
 				ObjectMeta: metav1.ObjectMeta{Name: "test-public-client-m2m", Namespace: namespace},

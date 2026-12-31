@@ -792,7 +792,7 @@ type APIOptions struct {
 	InstanceSelector      map[string]string
 	CIMDAccess            *bool
 	AccessTokenSigningAlg string
-	ClientRefName         string
+	TokenExchange         string // spec.tokenExchange as inline YAML, e.g. "{clientName: grafana}"
 }
 
 // APIPermissionOption configures a spec.permissions entry.
@@ -853,8 +853,8 @@ func buildAPIYAML(opts APIOptions) string {
 	if opts.AccessTokenSigningAlg != "" {
 		fmt.Fprintf(&spec, "  accessTokenSigningAlg: %s\n", opts.AccessTokenSigningAlg)
 	}
-	if opts.ClientRefName != "" {
-		fmt.Fprintf(&spec, "  clientRef:\n    name: %s\n", opts.ClientRefName)
+	if opts.TokenExchange != "" {
+		fmt.Fprintf(&spec, "  tokenExchange: %s\n", opts.TokenExchange)
 	}
 
 	return fmt.Sprintf(`apiVersion: pocketid.internal/v1alpha1

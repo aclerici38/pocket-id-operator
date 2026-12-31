@@ -190,7 +190,7 @@ func (r *Reconciler) createOrAdoptAPI(ctx context.Context, api *pocketidinternal
 // returns the API as it stands afterwards. The operator is the sole owner: the permission set is
 // replaced with exactly the spec's permissions, so permissions added out-of-band are removed.
 func (r *Reconciler) pushAPIState(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI, apiClient *pocketid.Client) (pid.APIResponseDto, error) {
-	clientID, err := r.resolveClientID(ctx, api)
+	clientID, err := r.resolveClientID(ctx, api, apiClient)
 	if err != nil {
 		return pid.APIResponseDto{}, err
 	}
@@ -226,12 +226,20 @@ func (r *Reconciler) pushAPIState(ctx context.Context, api *pocketidinternalv1al
 	return current, nil
 }
 
-// resolveClientID returns the Pocket-ID ID of the client spec.clientRef names, or null when unset.
-func (r *Reconciler) resolveClientID(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI) (nullable.Nullable[string], error) {
-	ref := api.Spec.ClientRef
-	if ref == nil {
+// resolveClientID returns the Pocket-ID ID of the client spec.tokenExchange selects, or null when
+// unset. A clientID is passed through as is: Pocket-ID rejects an unknown one on the API write.
+func (r *Reconciler) resolveClientID(ctx context.Context, api *pocketidinternalv1alpha1.PocketIDAPI, apiClient *pocketid.Client) (nullable.Nullable[string], error) {
+	exchange := api.Spec.TokenExchange
+	switch {
+	case exchange == nil:
 		return nullable.NewNullNullable[string](), nil
+	case exchange.ClientID != "":
+		return nullable.NewNullableWithValue(exchange.ClientID), nil
+	case exchange.ClientName != "":
+		return clientIDByName(ctx, apiClient, exchange.ClientName)
 	}
+
+	ref := exchange.ClientRef
 	oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{}
 	if err := r.Get(ctx, common.RefKey(ref.Namespace, ref.Name, api.Namespace), oidcClient); err != nil {
 		return nil, fmt.Errorf("get OIDC client %s: %w", ref.Name, err)
@@ -241,6 +249,26 @@ func (r *Reconciler) resolveClientID(ctx context.Context, api *pocketidinternalv
 		return nil, fmt.Errorf("OIDC client %s has no ClientID in status", ref.Name)
 	}
 	return nullable.NewNullableWithValue(oidcClient.Status.ClientID), nil
+}
+
+// clientIDByName returns the ID of the only client with the name. CIMD clients are skipped, since
+// they are public and can't exchange tokens.
+func clientIDByName(ctx context.Context, apiClient *pocketid.Client, name string) (nullable.Nullable[string], error) {
+	var ids []string
+	for c, err := range pid.All[pid.ClientWithAllowedGroupsDto](func(page int) (*http.Response, error) {
+		return apiClient.ListClients(ctx, &pid.ListClientsParams{Search: &name, PaginationPage: &page})
+	}) {
+		if err != nil {
+			return nil, fmt.Errorf("list OIDC clients: %w", err)
+		}
+		if c.Name == name && c.ClientType != pocketid.ClientTypeCIMD {
+			ids = append(ids, c.ID)
+		}
+	}
+	if len(ids) != 1 {
+		return nil, fmt.Errorf("%d OIDC clients are named %q, expected exactly one", len(ids), name)
+	}
+	return nullable.NewNullableWithValue(ids[0]), nil
 }
 
 // apiName returns the Pocket-ID name for the API: spec.name if set, else metadata.name.

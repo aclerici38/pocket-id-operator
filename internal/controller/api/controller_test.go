@@ -50,6 +50,12 @@ func newAPIServer(t *testing.T, apis ...pid.APIResponseDto) (*apiServer, *pocket
 		}
 		pocketidtest.WriteJSON(w, http.StatusOK, page)
 	})
+	mux.HandleFunc("GET /api/admin/clients", func(w http.ResponseWriter, _ *http.Request) {
+		pocketidtest.WriteJSON(w, http.StatusOK, pid.PaginatedDtoClientWithAllowedGroupsDto{Data: []pid.ClientWithAllowedGroupsDto{
+			{ID: "client-3", Name: "Orders"}, {ID: "cimd", Name: "Orders", ClientType: pocketid.ClientTypeCIMD},
+			{ID: "twin-1", Name: "Twin"}, {ID: "twin-2", Name: "Twin"},
+		}})
+	})
 	mux.HandleFunc("POST /api/admin/apis", func(w http.ResponseWriter, r *http.Request) {
 		var body pid.APICreateDto
 		srv.decode(r, &body)
@@ -236,31 +242,49 @@ func TestPushAPIState_WritesSpec(t *testing.T) {
 	}
 }
 
-// The client only needs an ID, since waiting for it to be Ready could deadlock. Nothing is
-// written until it has one.
-func TestPushAPIState_ClientRef(t *testing.T) {
+// A referenced client only needs an ID, since waiting for it to be Ready could deadlock. Nothing
+// is written until the client resolves.
+func TestPushAPIState_TokenExchange(t *testing.T) {
+	ref := func(name string) pocketidinternalv1alpha1.APITokenExchange {
+		return pocketidinternalv1alpha1.APITokenExchange{ClientRef: &pocketidinternalv1alpha1.NamespacedOIDCClientReference{Name: name, Namespace: "apps"}}
+	}
 	for name, tt := range map[string]struct {
-		clientName, clientID, wantBody string
+		exchange pocketidinternalv1alpha1.APITokenExchange
+		wantID   string
 	}{
-		"not ready":  {"orders-client", "client-1", `{"accessTokenSigningAlg":"","clientId":"client-1","name":"Orders"}`},
-		"without ID": {"orders-client", "", ""},
-		"missing":    {"other", "client-1", ""},
+		"ref not ready":  {ref("not-ready"), "client-1"},
+		"ref without ID": {ref("without-id"), ""},
+		"ref missing":    {ref("missing"), ""},
+		"ID":             {pocketidinternalv1alpha1.APITokenExchange{ClientID: "client-2"}, "client-2"},
+		"name":           {pocketidinternalv1alpha1.APITokenExchange{ClientName: "Orders"}, "client-3"},
+		"name ambiguous": {pocketidinternalv1alpha1.APITokenExchange{ClientName: "Twin"}, ""},
+		"name missing":   {pocketidinternalv1alpha1.APITokenExchange{ClientName: "Order"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv, apiClient := newAPIServer(t, pid.APIResponseDto{ID: "api-1"})
 			api := ordersAPI(pocketidinternalv1alpha1.PocketIDAPIStatus{APIID: "api-1"})
-			api.Spec.ClientRef = &pocketidinternalv1alpha1.NamespacedOIDCClientReference{Name: "orders-client", Namespace: "apps"}
-			oidcClient := &pocketidinternalv1alpha1.PocketIDOIDCClient{
-				ObjectMeta: metav1.ObjectMeta{Name: tt.clientName, Namespace: "apps"},
-				Status:     pocketidinternalv1alpha1.PocketIDOIDCClientStatus{ClientID: tt.clientID},
-			}
+			api.Spec.TokenExchange = &tt.exchange
+			r := newReconciler(t, api,
+				&pocketidinternalv1alpha1.PocketIDOIDCClient{
+					ObjectMeta: metav1.ObjectMeta{Name: "not-ready", Namespace: "apps"},
+					Status:     pocketidinternalv1alpha1.PocketIDOIDCClientStatus{ClientID: "client-1"},
+				},
+				&pocketidinternalv1alpha1.PocketIDOIDCClient{ObjectMeta: metav1.ObjectMeta{Name: "without-id", Namespace: "apps"}},
+			)
 
-			_, err := newReconciler(t, api, oidcClient).pushAPIState(context.Background(), api, apiClient)
-			if resolved := tt.wantBody != ""; (err == nil) != resolved || (len(srv.requests) > 0) != resolved {
-				t.Fatalf("err = %v, requests = %v", err, srv.requests)
+			_, err := r.pushAPIState(context.Background(), api, apiClient)
+			if tt.wantID == "" {
+				if err == nil || len(srv.bodies) != 0 {
+					t.Fatalf("err = %v, writes = %v, want an error and no writes", err, srv.bodies)
+				}
+				return
 			}
-			if got := srv.bodies["PATCH /api/admin/apis/api-1"]; got != tt.wantBody {
-				t.Errorf("PATCH body = %s, want %s", got, tt.wantBody)
+			if err != nil {
+				t.Fatalf("pushAPIState: %v", err)
+			}
+			want := `{"accessTokenSigningAlg":"","clientId":"` + tt.wantID + `","name":"Orders"}`
+			if got := srv.bodies["PATCH /api/admin/apis/api-1"]; got != want {
+				t.Errorf("PATCH body = %s, want %s", got, want)
 			}
 		})
 	}

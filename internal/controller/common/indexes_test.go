@@ -45,8 +45,11 @@ func TestIndexes(t *testing.T) {
 			ClaimMappings: []pocketidv1alpha1.ClaimMapping{{Scopes: []string{"groups", "profile"}}, {Scopes: []string{"groups"}}},
 		}}, []string{"groups", "profile"}},
 		{APIClientRefIndexKey, &pocketidv1alpha1.PocketIDAPI{ObjectMeta: meta, Spec: pocketidv1alpha1.PocketIDAPISpec{
-			ClientRef: &pocketidv1alpha1.NamespacedOIDCClientReference{Name: "orders"},
+			TokenExchange: &pocketidv1alpha1.APITokenExchange{ClientRef: &pocketidv1alpha1.NamespacedOIDCClientReference{Name: "orders"}},
 		}}, []string{"apps/orders"}},
+		{APIClientRefIndexKey, &pocketidv1alpha1.PocketIDAPI{ObjectMeta: meta, Spec: pocketidv1alpha1.PocketIDAPISpec{
+			TokenExchange: &pocketidv1alpha1.APITokenExchange{ClientID: "id"},
+		}}, nil},
 		{APIClientRefIndexKey, &pocketidv1alpha1.PocketIDAPI{ObjectMeta: meta}, nil},
 	} {
 		t.Run(tc.field, func(t *testing.T) {
