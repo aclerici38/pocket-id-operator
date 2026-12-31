@@ -32,6 +32,7 @@ PocketIDInstanceSpec defines the desired state of PocketIDInstance.
 | [`external`](#pocketidinstancespecexternal) | object |  |  | External adopts an existing Pocket-ID instead of deploying one. When set, no workload/service/PVC is created and the operator manages OIDC clients, users, and groups on that instance via its API.<br />Mutually exclusive with encryptionKey and the other deployment fields. |
 | [`databaseUrl`](#pocketidinstancespecdatabaseurl) | object |  |  | Database connection string.<br />Sets DB_CONNECTION_STRING. See https://pocket-id.org/docs/configuration/environment-variables. |
 | `appUrl` | string |  |  | Public URL of Pocket-ID.<br />Sets APP_URL. See https://pocket-id.org/docs/configuration/environment-variables. |
+| `previousAppUrl` | string |  |  | Old public URL of Pocket-ID while moving to a new domain, so existing passkeys keep working. Must be an HTTPS URL without a port or path.<br />Pocket-ID remains exposed on this URL through the operator's HTTPRoute, unless spec.route.hostnames is set without it.<br />Sets PREVIOUS_APP_URL.<br />_Pattern: `^https://[^/:]+/?$`_ |
 | `env` | [EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array |  |  | Additional environment variables to set. Uses Kubernetes env var syntax (secretKeyRef, configMapKeyRef, etc.). |
 | [`persistence`](#pocketidinstancespecpersistence) | object |  |  | Configures persistence for Pocket-ID. Pocket-ID can be run statelessly; see https://pocket-id-operator.pages.dev/examples/pocketidinstance/#stateless-deployment.<br />If not enabled, an emptyDir is mounted instead. |
 | `podSecurityContext` | [PodSecurityContext](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#podsecuritycontext-v1-core) |  |  | Pod security context. |
@@ -261,7 +262,7 @@ HTTPRouteConfig configures an HTTPRoute (Gateway API) for the instance. Gateway 
 | `labels` | object (keys:string, values:string) |  |  | Additional labels for the HTTPRoute. |
 | `annotations` | object (keys:string, values:string) |  |  | Additional annotations for the HTTPRoute. |
 | `parentRefs` | [ParentReference](https://gateway-api.sigs.k8s.io/reference/spec/#parentreference) array | yes |  | Gateway parent references.<br />_MinItems: 1_ |
-| `hostnames` | [Hostname](https://gateway-api.sigs.k8s.io/reference/spec/#hostname) array |  |  | Hostnames for the route.<br />Automatically set to the hostname from spec.appUrl if not specified. |
+| `hostnames` | [Hostname](https://gateway-api.sigs.k8s.io/reference/spec/#hostname) array |  |  | Hostnames for the route.<br />Automatically set to the hostnames from spec.appUrl and spec.previousAppUrl if not specified. |
 | `template` | [HTTPRouteSpec](https://gateway-api.sigs.k8s.io/reference/spec/#httproutespec) |  |  | Template is merged with the operator-built HTTPRoute spec.<br />Operator-managed fields (parentRefs, hostnames, and the default backend rule to the Service) always take precedence.<br />_Schemaless: \{\}_ |
 
 ## `PocketIDInstance.spec.tls`

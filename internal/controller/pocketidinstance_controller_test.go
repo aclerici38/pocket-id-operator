@@ -1927,6 +1927,27 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		})
 	})
 
+	DescribeTable("Should validate previousAppUrl", func(url string, valid bool) {
+		err := k8sClient.Create(ctx, &pocketidinternalv1alpha1.PocketIDInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "previous-app-url", Namespace: namespace},
+			Spec: pocketidinternalv1alpha1.PocketIDInstanceSpec{
+				EncryptionKey:  &pocketidinternalv1alpha1.SensitiveValue{Value: "test-encryption-key"},
+				PreviousAppURL: url,
+			},
+		}, client.DryRunAll)
+		if valid {
+			Expect(err).NotTo(HaveOccurred())
+		} else {
+			Expect(apierrors.IsInvalid(err)).To(BeTrue(), "got %v", err)
+		}
+	},
+		Entry("HTTPS", "https://old.example.com", true),
+		Entry("trailing slash", "https://old.example.com/", true),
+		Entry("HTTP", "http://old.example.com", false),
+		Entry("port", "https://old.example.com:8443", false),
+		Entry("path", "https://old.example.com/login", false),
+	)
+
 	Context("When updating a PocketIDInstance", func() {
 		const instanceName = "test-update-instance"
 

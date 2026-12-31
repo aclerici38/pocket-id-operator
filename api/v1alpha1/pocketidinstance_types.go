@@ -623,7 +623,7 @@ type HTTPRouteConfig struct {
 	ParentRefs []gatewayv1.ParentReference `json:"parentRefs"`
 
 	// Hostnames for the route.
-	// Automatically set to the hostname from spec.appUrl if not specified.
+	// Automatically set to the hostnames from spec.appUrl and spec.previousAppUrl if not specified.
 	// +optional
 	Hostnames []gatewayv1.Hostname `json:"hostnames,omitempty"`
 
@@ -777,6 +777,13 @@ type PocketIDInstanceSpec struct {
 	// Sets APP_URL. See https://pocket-id.org/docs/configuration/environment-variables.
 	// +optional
 	AppURL string `json:"appUrl,omitempty"`
+
+	// Old public URL of Pocket-ID while moving to a new domain, so existing passkeys keep working. Must be an HTTPS URL without a port or path.
+	// Pocket-ID remains exposed on this URL through the operator's HTTPRoute, unless spec.route.hostnames is set without it.
+	// Sets PREVIOUS_APP_URL.
+	// +kubebuilder:validation:Pattern=`^https://[^/:]+/?$`
+	// +optional
+	PreviousAppURL string `json:"previousAppUrl,omitempty"`
 
 	// Additional environment variables to set. Uses Kubernetes env var syntax (secretKeyRef, configMapKeyRef, etc.).
 	// +optional
