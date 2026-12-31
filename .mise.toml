@@ -63,7 +63,7 @@ postinstall = "command -v lefthook >/dev/null 2>&1 && lefthook install || true"
 [env]
 # Default image for the docker/deploy tasks. Override with `IMG=… mise run …`.
 # Kept separate from IMG so it never leaks into the e2e suite's image logic.
-DEFAULT_IMG = "ghcr.io/aclerici38/pocket-id-operator:v1.3.0@sha256:3ae5c17edc1772a255d8d3feeabfe100c9e7300b1a84b436bb62b221b1ec96fa"
+DEFAULT_IMG = "ghcr.io/aclerici38/pocket-id-operator:v1.4.0@sha256:aa93b5245c88bd3a86f1ed120697108ca10129af3caa316095cbb162e057e59b"
 KIND_CLUSTER = "pocket-id-operator-test-e2e"
 # Host port the shared e2e Pocket-ID instance is published on, in the NodePort range (30000-32767).
 POCKET_ID_NODE_PORT = "31411"
