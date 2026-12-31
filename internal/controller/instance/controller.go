@@ -1009,6 +1009,10 @@ func buildHTTPRouteSpec(instance *pocketidinternalv1alpha1.PocketIDInstance) gat
 	} else if instance.Spec.AppURL != "" {
 		if u, err := url.Parse(instance.Spec.AppURL); err == nil && u.Host != "" {
 			spec.Hostnames = []gatewayv1.Hostname{gatewayv1.Hostname(u.Hostname())}
+			// Old passkeys only work while browsers can reach Pocket-ID on the previous domain.
+			if prev, err := url.Parse(instance.Spec.PreviousAppURL); err == nil && prev.Host != "" {
+				spec.Hostnames = append(spec.Hostnames, gatewayv1.Hostname(prev.Hostname()))
+			}
 		}
 	}
 

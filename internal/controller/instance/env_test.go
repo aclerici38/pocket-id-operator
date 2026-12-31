@@ -70,6 +70,7 @@ func minimalInstance() *pocketidinternalv1alpha1.PocketIDInstance {
 func TestBuildEnvVars_CoreAlwaysSet(t *testing.T) {
 	inst := minimalInstance()
 	inst.Spec.AppURL = "https://id.example.com"
+	inst.Spec.PreviousAppURL = "https://old.example.com"
 
 	env := buildEnvVars(inst)
 
@@ -80,6 +81,7 @@ func TestBuildEnvVars_CoreAlwaysSet(t *testing.T) {
 	requireEnv(t, env, "TRUST_PROXY", "false")
 	requireEnvAbsent(t, env, "DISABLE_RATE_LIMITING")
 	requireEnv(t, env, "APP_URL", "https://id.example.com")
+	requireEnv(t, env, "PREVIOUS_APP_URL", "https://old.example.com")
 	requireEnvFromSecret(t, env, "STATIC_API_KEY", "test-instance-static-api-key", "token")
 	requireEnvAbsent(t, env, "HA_ENABLED")
 	requireEnvAbsent(t, env, "CLUSTER_ADDRESS")

@@ -1,6 +1,7 @@
 package instance
 
 import (
+	"slices"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -254,11 +255,18 @@ func TestBuildHTTPRouteSpec_HostnamesFromAppURL(t *testing.T) {
 	if len(spec.Hostnames) != 1 || spec.Hostnames[0] != "id.example.com" {
 		t.Errorf("hostname should derive from appUrl, got %+v", spec.Hostnames)
 	}
+
+	inst.Spec.PreviousAppURL = "https://old.example.com"
+	spec = buildHTTPRouteSpec(inst)
+	if !slices.Equal(spec.Hostnames, []gatewayv1.Hostname{"id.example.com", "old.example.com"}) {
+		t.Errorf("hostnames should include previousAppUrl, got %+v", spec.Hostnames)
+	}
 }
 
 func TestBuildHTTPRouteSpec_ExplicitHostnamesWin(t *testing.T) {
 	inst := minimalInstance()
 	inst.Spec.AppURL = "https://id.example.com"
+	inst.Spec.PreviousAppURL = "https://old.example.com"
 	inst.Spec.Route = &pocketidinternalv1alpha1.HTTPRouteConfig{
 		Enabled:    true,
 		ParentRefs: []gatewayv1.ParentReference{{Name: "gateway"}},

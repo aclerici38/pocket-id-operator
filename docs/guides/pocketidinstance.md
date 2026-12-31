@@ -129,7 +129,8 @@ Requirements:
 - At least one `parentRef` is required.
 
 Behavior:
-- If `spec.route.hostnames` is omitted, the operator derives the hostname from `spec.appUrl`.
+- If `spec.route.hostnames` is omitted, the operator derives the hostnames from `spec.appUrl` and `spec.previousAppUrl`. If you set it, keep the old hostname in the list while `spec.previousAppUrl` is set.
+- The Gateway's listeners and certificates must cover every hostname, including the old one.
 - If Gateway API CRDs were missing when the operator started and route is enabled, reconcile logs an error and does not create the route. Once the CRDs are installed, the operator restarts itself to manage the route.
 - Created HTTPRoute defaults to the name of the PocketIDInstance
 - Enabling the route also sets a sensible `TRUST_PROXY` default of private CIDRs (see [Trusted Proxies](#trusted-proxies)).
@@ -262,6 +263,7 @@ Creating an API key with `admin-access:write` requires re-authenticating with a 
 - Conditionally set from spec fields:
   - `DB_CONNECTION_STRING` (from `spec.databaseUrl`)
   - `APP_URL` (from `spec.appUrl`)
+  - `PREVIOUS_APP_URL` (from `spec.previousAppUrl`)
   - `INTERNAL_APP_URL` (from `spec.internalAppUrl`)
   - `FILE_BACKEND` (from `spec.fileBackend`) NOTE: `FILE_BACKEND` is set to `s3` if `spec.s3` is configured
   - `FILE_BACKEND=s3` + `S3_*` (from `spec.s3`)

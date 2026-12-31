@@ -95,6 +95,9 @@ func buildCoreEnv(instance *pocketidinternalv1alpha1.PocketIDInstance) []corev1.
 	if instance.Spec.AppURL != "" {
 		env = append(env, corev1.EnvVar{Name: envAppURL, Value: instance.Spec.AppURL})
 	}
+	if instance.Spec.PreviousAppURL != "" {
+		env = append(env, corev1.EnvVar{Name: "PREVIOUS_APP_URL", Value: instance.Spec.PreviousAppURL})
+	}
 
 	// Rate limiting is on by default; opt out via spec.rateLimitingDisabled.
 	if instance.Spec.RateLimitingDisabled != nil {

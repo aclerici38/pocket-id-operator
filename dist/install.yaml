@@ -3550,6 +3550,13 @@ spec:
                   Operator-managed fields including the pocket-id container always
                   take precedence.
                 x-kubernetes-preserve-unknown-fields: true
+              previousAppUrl:
+                description: |-
+                  Old public URL of Pocket-ID while moving to a new domain, so existing passkeys keep working. Must be an HTTPS URL without a port or path.
+                  Pocket-ID remains exposed on this URL through the operator's HTTPRoute, unless spec.route.hostnames is set without it.
+                  Sets PREVIOUS_APP_URL.
+                pattern: ^https://[^/:]+/?$
+                type: string
               rateLimitingDisabled:
                 description: |-
                   Disable rate limiting. Pocket-ID's rate limits are permissive enough for the operator, so keeping them is recommended.
@@ -3801,7 +3808,7 @@ spec:
                   hostnames:
                     description: |-
                       Hostnames for the route.
-                      Automatically set to the hostname from spec.appUrl if not specified.
+                      Automatically set to the hostnames from spec.appUrl and spec.previousAppUrl if not specified.
                     items:
                       description: |-
                         Hostname is the fully qualified domain name of a network host. This matches

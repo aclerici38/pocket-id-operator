@@ -5320,6 +5320,14 @@
                             "description": "Pod template to merge with the operator-built pod spec. Operator-managed fields including the pocket-id container always take precedence.",
                             "x-kubernetes-preserve-unknown-fields": true
                           },
+                          "previousAppUrl": {
+                            "description": "Old public URL of Pocket-ID while moving to a new domain, so existing passkeys keep working. Must be an HTTPS URL without a port or path.\nPocket-ID remains exposed on this URL through the operator's HTTPRoute, unless spec.route.hostnames is set without it.\nSets PREVIOUS_APP_URL.",
+                            "pattern": "^https://[^/:]+/?$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "rateLimitingDisabled": {
                             "description": "Disable rate limiting. Pocket-ID's rate limits are permissive enough for the operator, so keeping them is recommended.\nSets DISABLE_RATE_LIMITING. See https://pocket-id.org/docs/configuration/environment-variables.",
                             "type": [
@@ -5661,7 +5669,7 @@
                                 "type": "boolean"
                               },
                               "hostnames": {
-                                "description": "Hostnames for the route.\nAutomatically set to the hostname from spec.appUrl if not specified.",
+                                "description": "Hostnames for the route.\nAutomatically set to the hostnames from spec.appUrl and spec.previousAppUrl if not specified.",
                                 "items": {
                                   "description": "Hostname is the fully qualified domain name of a network host. This matches\nthe RFC 1123 definition of a hostname with 2 notable exceptions:\n\n 1. IPs are not allowed.\n 2. A hostname may be prefixed with a wildcard label (`*.`). The wildcard\n    label must appear by itself as the first label.\n\nHostname can be \"precise\" which is a domain name without the terminating\ndot of a network host (e.g. \"foo.example.com\") or \"wildcard\", which is a\ndomain name prefixed with a single wildcard label (e.g. `*.example.com`).\n\nNote that as per RFC1035 and RFC1123, a *label* must consist of lower case\nalphanumeric characters or '-', and must start and end with an alphanumeric\ncharacter. No other punctuation is allowed.",
                                   "maxLength": 253,

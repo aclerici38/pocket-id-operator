@@ -86,6 +86,7 @@ metadata:
 spec:
   image: %[3]s
   appUrl: "http://%[1]s.%[2]s.svc:1411"
+  previousAppUrl: "https://old.example.com"
   internalAppUrl: "http://%[1]s.%[2]s.svc:1411"
   encryptionKey:
     valueFrom:
