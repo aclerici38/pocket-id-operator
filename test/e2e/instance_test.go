@@ -22,21 +22,24 @@ var _ = Describe("PocketIDInstance", Ordered, func() {
 
 	})
 
-	It("applies and removes a custom logo when its URL is added and removed", func() {
+	It("applies and removes custom logos when their URLs are added and removed", func() {
 		const logo = "/api/application-assets/logo?light=true&default=false"
 		const url = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/grafana.png"
 		const field = ".status.appliedAssetUrls.logoLight"
+		const squareField = ".status.appliedAssetUrls.squareLogo"
 
 		DeferCleanup(func() {
 			Expect(patchObject("pocketidinstance", instanceName, instanceNS,
-				`{"spec":{"ui":{"assets":{"logoLight":null}}}}`)).To(Succeed())
+				`{"spec":{"ui":{"assets":{"logoLight":null,"squareLogo":null}}}}`)).To(Succeed())
 			waitForStatusField("pocketidinstance", instanceName, instanceNS, field, "")
+			waitForStatusField("pocketidinstance", instanceName, instanceNS, squareField, "")
 			Expect(getStatusFromPocketID(logo)).To(Equal(http.StatusNotFound))
 		})
 
 		Expect(patchObject("pocketidinstance", instanceName, instanceNS,
-			fmt.Sprintf(`{"spec":{"ui":{"assets":{"logoLight":{"url":%q}}}}}`, url))).To(Succeed())
+			fmt.Sprintf(`{"spec":{"ui":{"assets":{"logoLight":{"url":%[1]q},"squareLogo":{"url":%[1]q}}}}}`, url))).To(Succeed())
 		waitForStatusField("pocketidinstance", instanceName, instanceNS, field, url)
+		waitForStatusField("pocketidinstance", instanceName, instanceNS, squareField, url)
 		Expect(getStatusFromPocketID(logo)).To(Equal(http.StatusOK))
 	})
 

@@ -1880,6 +1880,9 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		assets.LogoDark = &pocketidinternalv1alpha1.UIImage{FilePath: "/dark.svg"}
 		Expect(validate()).To(MatchError(ContainSubstring("ui.assets filePath requires a managed instance")))
 		assets.LogoDark = nil
+		assets.SquareLogo = &pocketidinternalv1alpha1.UIImage{FilePath: "/square.png"}
+		Expect(validate()).To(MatchError(ContainSubstring("ui.assets filePath requires a managed instance")))
+		assets.SquareLogo = nil
 		assets.Font = &pocketidinternalv1alpha1.UIFont{FilePath: "/title.woff2"}
 		Expect(validate()).To(MatchError(ContainSubstring("ui.assets filePath requires a managed instance")))
 		instance.Spec.External = nil
@@ -1889,6 +1892,8 @@ var _ = Describe("PocketIDInstance Controller", func() {
 		Expect(validate()).To(MatchError(ContainSubstring("ui.assets URLs require uiConfigDisabled to be false or unset")))
 		assets.LogoLight = &pocketidinternalv1alpha1.UIImage{FilePath: "/light.svg"}
 		Expect(validate()).To(Succeed())
+		assets.SquareLogo = &pocketidinternalv1alpha1.UIImage{URL: "https://cdn.example.org/square.png"}
+		Expect(validate()).To(MatchError(ContainSubstring("ui.assets URLs require uiConfigDisabled to be false or unset")))
 	})
 
 	It("requires exactly one source for each UI image", func() {

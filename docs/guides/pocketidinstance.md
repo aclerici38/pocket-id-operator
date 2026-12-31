@@ -284,7 +284,7 @@ Creating an API key with `admin-access:write` requires re-authenticating with a 
   - `AUDIT_LOG_STREAM_URL`, `AUDIT_LOG_STREAM_KEY`, `AUDIT_LOG_STREAM_AUTH_HEADER`, `AUDIT_LOG_STREAM_FORMAT` (from `spec.auditLogStream`)
   - `TZ` (from `spec.timezone`)
   - `TRUSTED_PLATFORM` (from `spec.trustedPlatform`)
-  - `LOGO_LIGHT_PATH`, `LOGO_DARK_PATH`, `EMAIL_LOGO_PATH`, `FAVICON_PATH`, `BACKGROUND_IMAGE_PATH`, `DEFAULT_PROFILE_PICTURE_PATH`, `FONT_PATH` (from [`spec.ui.assets`](../examples/pocketidinstance.md#branding-assets) file paths)
+  - `LOGO_LIGHT_PATH`, `LOGO_DARK_PATH`, `EMAIL_LOGO_PATH`, `FAVICON_PATH`, `SQUARE_LOGO_PATH`, `BACKGROUND_IMAGE_PATH`, `DEFAULT_PROFILE_PICTURE_PATH`, `FONT_PATH` (from [`spec.ui.assets`](../examples/pocketidinstance.md#branding-assets) file paths)
   - `UI_CONFIG_DISABLED` (from `spec.uiConfigDisabled`)
   - `LOCAL_IPV6_RANGES` (from `spec.localIPv6Ranges`)
   - `TRUST_PROXY` (from `spec.trustedProxies`; when unset, defaults to the private/loopback ranges if `spec.route.enabled` is set, otherwise left unset)

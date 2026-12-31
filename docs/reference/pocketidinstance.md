@@ -473,6 +473,7 @@ UIAssets configures application branding.
 | [`logoDark`](#pocketidinstancespecuiassetslogodark) | object |  |  |  |
 | [`emailLogo`](#pocketidinstancespecuiassetsemaillogo) | object |  |  |  |
 | [`favicon`](#pocketidinstancespecuiassetsfavicon) | object |  |  |  |
+| [`squareLogo`](#pocketidinstancespecuiassetssquarelogo) | object |  |  | PNG icon for home screens and link previews (Pocket ID 3.6+). |
 | [`backgroundImage`](#pocketidinstancespecuiassetsbackgroundimage) | object |  |  |  |
 | [`defaultProfilePicture`](#pocketidinstancespecuiassetsdefaultprofilepicture) | object |  |  |  |
 | [`font`](#pocketidinstancespecuiassetsfont) | object |  |  |  |
@@ -523,6 +524,21 @@ UIImage sets one application image.
 | `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
 
 ## `PocketIDInstance.spec.ui.assets.favicon`
+
+<sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
+
+UIImage sets one application image.
+
+**Validation rules:**
+
+- set exactly one of url or filePath
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string |  |  | HTTP(S) URL downloaded by Pocket ID. The URL is sent to Pocket ID only when it's changed.<br />_Pattern: `^https?://[^/\s?#]+`_ |
+| `filePath` | string |  |  | Absolute path inside the Pocket ID container. Locks the image in the UI.<br />Sets the image's environment variable, such as LOGO_LIGHT_PATH for logoLight.<br />_Pattern: `^/.`_ |
+
+## `PocketIDInstance.spec.ui.assets.squareLogo`
 
 <sup>[↩ PocketIDInstance.spec.ui.assets](#pocketidinstancespecuiassets)</sup>
 

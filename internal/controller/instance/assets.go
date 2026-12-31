@@ -26,6 +26,7 @@ func images(a *v1alpha1.UIAssets) []imageAsset {
 		{"logoDark", "LOGO_DARK_PATH", a.LogoDark},
 		{"emailLogo", "EMAIL_LOGO_PATH", a.EmailLogo},
 		{"favicon", "FAVICON_PATH", a.Favicon},
+		{"squareLogo", "SQUARE_LOGO_PATH", a.SquareLogo},
 		{"backgroundImage", "BACKGROUND_IMAGE_PATH", a.BackgroundImage},
 		{"defaultProfilePicture", "DEFAULT_PROFILE_PICTURE_PATH", a.DefaultProfilePicture},
 	}
@@ -77,7 +78,7 @@ func (image imageAsset) remove(ctx context.Context, c *pocketid.Client) error {
 	case "defaultProfilePicture":
 		return pid.Check(c.DeleteDefaultProfilePictureImage(ctx))
 	}
-	// Pocket ID has no DELETE endpoint for the email logo or favicon.
+	// Pocket ID has no DELETE endpoint for the email logo, favicon, or square logo.
 	return nil
 }
 
@@ -99,6 +100,8 @@ func (image imageAsset) update(ctx context.Context, c *pocketid.Client) error {
 		return pid.Check(c.UpdateEmailLogoWithBody(ctx, contentType, &body))
 	case "favicon":
 		return pid.Check(c.UpdateFaviconWithBody(ctx, contentType, &body))
+	case "squareLogo":
+		return pid.Check(c.UpdateSquareLogoWithBody(ctx, contentType, &body))
 	case "backgroundImage":
 		return pid.Check(c.UpdateBackgroundImageWithBody(ctx, contentType, &body))
 	case "defaultProfilePicture":

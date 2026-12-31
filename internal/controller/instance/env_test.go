@@ -631,6 +631,7 @@ func TestBuildEnvVars_UIAssets(t *testing.T) {
 		LogoDark:              &image{FilePath: "/dark.svg"},
 		EmailLogo:             &image{FilePath: "/email.png"},
 		Favicon:               &image{FilePath: "/favicon.ico"},
+		SquareLogo:            &image{FilePath: "/square.png"},
 		BackgroundImage:       &image{FilePath: "/background.webp"},
 		DefaultProfilePicture: &image{FilePath: "/profile.jpg"},
 		Font:                  &pocketidinternalv1alpha1.UIFont{FilePath: "/title.woff2"},
@@ -641,6 +642,7 @@ func TestBuildEnvVars_UIAssets(t *testing.T) {
 	requireEnv(t, env, "LOGO_DARK_PATH", "/dark.svg")
 	requireEnv(t, env, "EMAIL_LOGO_PATH", "/email.png")
 	requireEnv(t, env, "FAVICON_PATH", "/favicon.ico")
+	requireEnv(t, env, "SQUARE_LOGO_PATH", "/square.png")
 	requireEnv(t, env, "BACKGROUND_IMAGE_PATH", "/background.webp")
 	requireEnv(t, env, "DEFAULT_PROFILE_PICTURE_PATH", "/profile.jpg")
 	requireEnv(t, env, "FONT_PATH", "/title.woff2")
