@@ -39,7 +39,7 @@ spec:
 
 A permission key may not be a [custom scope](pocketidcustomscope.md#key-conflicts)'s key. Pocket-ID rejects the permissions while one is, and the API reports `Ready=False` with reason `KeyConflict`.
 
-See [the API reference](../reference/pocketidapi.md) for full documentation on each available field.
+See [the API reference](../reference/pocketidapi.md) for full documentation on each available field. For common configurations see [the examples](../examples/pocketidapi.md).
 
 ## Granting Client Access
 
@@ -120,6 +120,40 @@ Notes:
 
 - This grants **every** CIMD client. To limit access to just a subset of CIMD clients create a custom resource for each CIMD client and use the [PocketIDOIDCClient's `spec.apiAccess`](../reference/pocketidoidcclient.md#pocketidoidcclientspecapiaccess) instead.
 - Access granted here is not visible from a client's `spec.apiAccess`, so removing an `apiAccess` entry for an API that also sets `cimdAccess` does **not** revoke the client's access. The client's `status.cimdGrantedAPIs` lists what it reaches this way.
+
+## Token Exchange
+
+Sometimes an API needs to call another API as the signed-in user, e.g. an orders API that calls a billing API. It can't pass the user's token along, since that token was only issued for the orders API. It can't log in as itself either, since then it would act as the orders API rather than as the user. Instead it exchanges the user's token for a new one, using OAuth 2.0 Token Exchange ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)):
+
+1. An app signs the user in with Pocket-ID and gets an access token for the orders API.
+2. The orders API sends that token to Pocket-ID, along with its own client credentials, and asks for a token for the billing API.
+3. Pocket-ID returns an access token for the same user, issued for the billing API.
+
+See [Pocket-ID's docs](https://pocket-id.org/docs/guides/apis#call-another-api-for-the-same-person) for more info.
+
+To set this up, set `spec.tokenExchange` to the orders API's own client:
+
+```yaml
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDAPI
+metadata:
+  name: orders-api
+  namespace: pocket-id
+spec:
+  resource: https://orders.example.com
+  tokenExchange:
+    clientRef:
+      name: orders-api
+```
+
+Then [grant that client](#granting-client-access) `delegatedAccess` or `delegatedPermissions` on the billing API. See [the OpenCloud MCP server example](../examples/pocketidapi.md#opencloud-mcp-server) for a full setup.
+
+Notes:
+
+- This requires Pocket-ID 3.6+ and a confidential client (`spec.isPublic: false`).
+- If the client isn't managed by the operator, set `clientName` or `clientID` instead of `clientRef`. `clientName` must match exactly one client in Pocket-ID.
+- A `PocketIDOIDCClient` can't be deleted while a `PocketIDAPI` references it.
+- Leaving `spec.tokenExchange` unset turns token exchange off for the API, even if it was set up in the UI.
 
 ## Migrating from an existing setup
 
