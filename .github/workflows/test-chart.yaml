@@ -126,6 +126,7 @@ jobs:
             --values .github/helm-test-values.yaml \
             --set "operator.image.repository=${IMAGE_REPO}" \
             --set "operator.image.tag=${IMAGE_TAG}" \
+            --set "pocket-id-instance.instance.spec.image=ghcr.io/pocket-id/pocket-id:next" \
             --wait \
             --timeout 2m
 
