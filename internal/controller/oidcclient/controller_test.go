@@ -1878,8 +1878,11 @@ func TestRotationDue(t *testing.T) {
 		}
 	}
 
-	// closedWindow opens at midnight Jan 1 and stays open 1h — effectively always closed.
-	closedWindow := &pocketidinternalv1alpha1.RotationWindow{Opens: "0 0 1 1 *", ClosesAfter: metav1.Duration{Duration: time.Hour}}
+	// closedWindow opens for 1h about six months from now, so it is always closed.
+	closedWindow := &pocketidinternalv1alpha1.RotationWindow{
+		Opens:       fmt.Sprintf("0 0 1 %d *", now.AddDate(0, -6, 0).Month()),
+		ClosesAfter: metav1.Duration{Duration: time.Hour},
+	}
 
 	tests := []struct {
 		name       string
@@ -1908,7 +1911,7 @@ func TestRotationDue(t *testing.T) {
 		// window_missed — distinct from interval mode's window_closed, which is healthy waiting for
 		// an upcoming window rather than an opening that came and went unserved.
 		{name: "window-driven missed opening defers as window_missed", rotation: winRot(missedWindow()), secretAnn: ann(-48 * time.Hour), wantDefer: "window_missed"},
-		// No opening has occurred since the last rotation (closedWindow last fired Jan 1, before the
+		// No opening has occurred since the last rotation (closedWindow last fired months ago, before the
 		// recent rotation), so nothing is owed and there is no deferral.
 		{name: "window-driven not owed when no opening since last rotation", rotation: winRot(closedWindow), secretAnn: ann(-48 * time.Hour)},
 		{name: "window-driven invalid window errors", rotation: winRot(&pocketidinternalv1alpha1.RotationWindow{Opens: "* * * * *", ClosesAfter: metav1.Duration{Duration: 2 * time.Minute}}), secretAnn: ann(-48 * time.Hour), wantErr: true, wantDefer: "window_error"},
